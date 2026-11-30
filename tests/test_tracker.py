@@ -384,11 +384,14 @@ class TrackerTest(unittest.TestCase):
         self.write("submitted_answers", [
             {"role_url": self.external, "question": question, "answer_entered": "Private", "recovered_from": "form"}
             for question in ("Name", "Postal Code", "What year were you born?", "I have a preferred name",
-                             "What city or town do you live in?", "Do you require any adjustments?")
+                             "What city or town do you live in?", "Do you require any adjustments?",
+                             "Title", "Po Box", "Emirate", "Citizenship From Date", "Current Location: (City, Country)")
         ] + [
             {"role_url": self.external, "question": "Upload your resume", "answer_entered": "Uploaded",
              "recovered_from": "form"},
             {"role_url": self.external, "question": "Cover letter", "answer_entered": "Joe Example.pdf",
+             "recovered_from": "form"},
+            {"role_url": self.external, "question": "Portfolio", "answer_entered": "https://private.example.test/",
              "recovered_from": "form"},
         ])
         self.assertEqual(self.roles()["Analyst"]["submitted_answers"], [])

@@ -374,18 +374,27 @@ PRIVATE_ANSWER = re.compile(
     r"\b(?:password|otp|passcode|national id|emirates id|passport|birth|born|dob|phone|mobile|"
     r"e[- ]?mail|address|postal code|zip code|salary|compensation|marital|gender|disability|"
     r"accommodation|adjustments|preferred name|legal name|first name|last name|given name|family name|"
-    r"full name|middle name|surname|profile url|websites?|resume|résumé|cv|attachment|additional files)\b"
-    r"|^(?:name|city|state|country)\b|\b(?:city or town|country) do you live in\b",
+    r"full name|middle name|surname|profile url|websites?|resume|résumé|cv|attachment|additional files|"
+    r"citizenship|nationality|p\.?\s*o\.?\s+box|current location|home location)\b"
+    r"|^(?:name|city|state|country|emirate|link\s*\d*|upload cover letter)\b"
+    r"|^title[\s:?.]*$|\b(?:city or town|country) do you live in\b",
     re.I,
 )
-PRIVATE_FILE = re.compile(r"\.(?:pdf|docx?|rtf|odt)(?:[\s,;)'\"]|$)", re.I)
+PRIVATE_ANSWER_VALUE = re.compile(
+    r"\.(?:pdf|docx?|rtf|odt)(?:[\s,;)'\"]|$)|(?:https?://|www\.)\S+",
+    re.I,
+)
+
+
+def shareable_answer(question, answer):
+    return not PRIVATE_ANSWER.search(question) and not PRIVATE_ANSWER_VALUE.search(answer)
 
 
 def reviewable_answer(row, role):
     question = row.get("question", "")
     answer = row.get("answer_given", "")
     if (role and token(row.get("answer_visibility", "")) == "reviewed_shareable"
-            and question and answer and not PRIVATE_ANSWER.search(question) and not PRIVATE_FILE.search(answer)):
+            and question and answer and shareable_answer(question, answer)):
         return {"question": audit_text(question), "answer": audit_text(answer)}
     return None
 
@@ -422,10 +431,8 @@ def submitted_answers(roles, rows):
     key_for = evidence_role_lookup(roles)
     for row in rows:
         key, question = key_for(row["role_url"]), row["question"].strip()
-        if not key or not question or PRIVATE_ANSWER.search(question):
-            continue
         given = row["answer_entered"].strip()
-        if PRIVATE_FILE.search(given):
+        if not key or not question or not shareable_answer(question, given):
             continue
         answer = audit_text(given) if token(given) not in {"", "not_recoverable"} and row["recovered_from"].strip() else ""
         field = question.casefold()
