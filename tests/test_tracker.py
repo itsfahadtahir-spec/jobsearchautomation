@@ -256,7 +256,11 @@ class TrackerTest(unittest.TestCase):
 
     def test_hard_eligibility_blocks_actions_but_preserves_role_and_reason(self):
         self.write("eligibility", [{"role_url": self.linkedin, "reason": "UAE nationals only"}])
+        self.write("applications", [{
+            "role_url": self.linkedin, "apply_channel": "linkedin_easy_apply", "status": "listed_for_fahad",
+        }])
         self.assertEqual(self.roles()["Finance Manager"]["ineligible_reason"], "UAE nationals only")
+        self.assertEqual(self.roles()["Finance Manager"]["action_label"], "View listing")
         status, _, _ = self.request("/api/progress", "POST", {
             "step": "easy_apply", "role_id": "linkedin:123", "checked": True,
         })

@@ -479,12 +479,13 @@ function prepRows() {
 }
 
 function updatePrepProgress() {
-  const eligible = prepRows().filter((row) => !isSubmitted(row));
+  const displayed = new Set([...byId("records").querySelectorAll("[data-role-id]")].map((card) => card.dataset.roleId));
+  const eligible = prepRows().filter((row) => !isSubmitted(row) && displayed.has(row.id));
   const total = eligible.filter((row) => reviewed.has(row.id)).length;
-  byId("prep-progress").textContent = total + " of " + eligible.length + " prep reviews on this device";
-  byId("next-prep").disabled = ![...document.querySelectorAll("[data-role-id]")].some((c) =>
-    eligible.some((r) => r.id === c.dataset.roleId && !reviewed.has(r.id))
-  );
+  byId("prep-progress").textContent = eligible.length
+    ? total + " of " + eligible.length + " visible roles reviewed on this device"
+    : "No prep to do in this view";
+  byId("next-prep").disabled = total === eligible.length;
 }
 
 function renderPrep(selection) {

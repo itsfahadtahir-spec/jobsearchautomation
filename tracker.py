@@ -166,6 +166,8 @@ def roles_data(rows, applications, linkedin_prep=(), eligibility=()):
             route = "check"
         if route == "check" and not linkedin_url:
             action_label = "View source listing"
+        if key in ineligible:
+            action_label, action_url = "View listing", url
         results[key] = {
             "id": key, "title": row["title"], "company": row.get("company", ""),
             "location": row.get("location", ""), "posted": row.get("posted", ""),
