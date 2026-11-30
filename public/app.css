@@ -266,13 +266,21 @@ h2 { font-size: clamp(22px, 3vw, 28px); font-weight: 600; letter-spacing: -.02em
 .bar-data > .bar-data-body { inset-inline: auto 0; }
 .bar-data-body p { margin: 2px 0; font-size: 14px; }
 @media (max-width: 520px) {
-  .workspace-links { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding-inline: 3px; }
-  .workspace-links .view { text-align: center; padding-inline: 3px; line-height: 1.2; }
+  .workspace-links { flex-wrap: wrap; gap: 2px; padding-inline: 3px; }
+  .workspace-links .view { flex: 1 0 auto; padding-inline: 3px; font-size: clamp(.75rem, 3.3vw, .875rem); white-space: nowrap; }
+  .workspace-tools { flex-wrap: wrap; }
+  .back-link { white-space: nowrap; }
   #view-menu { position: static; }
   #view-menu nav { inset-inline-start: 6px; }
   .workspace-tools :is(.bar-menu > summary, .back-link) { padding-inline: 5px; }
 }
+@media (max-width: 360px) {
+  .compact-bar { margin-inline: -8px; }
+  .workspace-links { column-gap: 1px; padding-inline: 1px; }
+  .workspace-links .view { padding-inline: 1px; }
+}
 .panel-head { padding-block: 14px; margin-block-end: 6px; border-block-end: 1px solid var(--border); background: #faf7ef; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+#view-title:focus-visible { outline: none; text-decoration: underline; text-underline-offset: .18em; }
 .panel-copy, .detail { color: #4c5361; }
 .open-linkedin { background: var(--text); color: white; }
 .open-linkedin:hover { background: var(--primary-action-hover); color: white; }
