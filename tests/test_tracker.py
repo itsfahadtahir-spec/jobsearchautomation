@@ -332,15 +332,17 @@ class TrackerTest(unittest.TestCase):
     def test_private_voice_slots_caveats_and_media_ranges_are_explicit(self):
         source = self.write("voice", [
             {"title": "Review this", "format": "reel", "review_status": "approved",
-             "media_file": "correct.mp4", "media_url": "https://example.com/wrong.mp4", "caveat": "Past result"},
+             "media_file": "correct.mp4", "media_url": "https://example.com/wrong.mp4",
+             "poster_file": "cover.jpg", "caveat": "Past result"},
             {"title": "Scheduled placeholder", "format": "slot", "review_status": "approved",
-             "media_file": "not-approved.png", "caption": "Planning notes, not a caption"},
+             "media_file": "not-approved.png", "poster_file": "not-approved.png", "caption": "Planning notes, not a caption"},
             {"title": "Do not show", "format": "image", "review_status": "draft", "media_file": "not-approved.png"},
         ])
         directory = source.parent / "media"
         directory.mkdir()
         clip = b"\x00\x00\x00\x10ftyp12345678"
         (directory / "correct.mp4").write_bytes(clip)
+        (directory / "cover.jpg").write_bytes(b"\xff\xd8\xff")
         (directory / "not-approved.png").write_bytes(b"\x89PNG\r\n\x1a\n")
         path = "/voice-media/correct.mp4"
         self.assertEqual(self.request(path)[0], "404 Not Found")
@@ -348,8 +350,11 @@ class TrackerTest(unittest.TestCase):
         proposals = json.loads(self.request("/api/tracker")[2])["workspace"]["voice"]
         self.assertEqual([p["format"] for p in proposals], ["reel", "slot"])
         self.assertEqual(proposals[0]["media_url"], path)
+        self.assertEqual(proposals[0]["poster_url"], "/voice-media/cover.jpg")
+        self.assertEqual(self.request(proposals[0]["poster_url"])[0], "200 OK")
         self.assertEqual(proposals[0]["caveat"], "Past result")
         self.assertNotIn("media_url", proposals[1])
+        self.assertNotIn("poster_url", proposals[1])
         self.assertEqual(self.request("/voice-media/not-approved.png")[0], "404 Not Found")
         self.assertEqual(self.request("/voice-media/../correct.mp4")[0], "404 Not Found")
         self.assertEqual(self.request("/workspace/linkedin-voice.csv")[0], "404 Not Found")

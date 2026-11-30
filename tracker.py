@@ -130,6 +130,9 @@ def approved_workspace_content(community, voice):
                 and re.fullmatch(r"/attachments/[0-9a-f-]{36}/[a-z0-9_.%-]+\." + extension, media.path, re.I)):
             proposal["media_url"] = media.geturl()
         proposal["id"] = sha256(json.dumps(proposal, sort_keys=True).encode()).hexdigest()[:24]
+        poster = row.get("poster_file", "")
+        if proposal.get("media_url", "").startswith(VOICE_PREFIX) and row["format"] == "reel" and PROOF_FILENAME.fullmatch(poster):
+            proposal["poster_url"] = VOICE_PREFIX + poster
         proposals.append(proposal)
     return {"community": events, "voice": proposals}
 
@@ -654,7 +657,7 @@ class Store:
         filename = path.removeprefix(VOICE_PREFIX)
         if not self.voice_source or not VOICE_FILENAME.fullmatch(filename):
             raise FileNotFoundError
-        if not any(path == entry.get("media_url") for entry in self.read()["workspace"]["voice"]):
+        if not any(path in (entry.get("media_url"), entry.get("poster_url")) for entry in self.read()["workspace"]["voice"]):
             raise FileNotFoundError
         directory = self.voice_source.parent / "media"
         media = directory / filename

@@ -1525,12 +1525,16 @@ function voiceProposal(proposal) {
   } else if (proposal.media_url && proposal.format === "reel") {
     if (proposal.media_url.startsWith("/voice-media/")) {
       const video = el("video");
+      if (proposal.poster_url) video.poster = proposal.poster_url;
       video.src = proposal.media_url;
       video.controls = true;
       video.playsInline = true;
       video.preload = "metadata";
       video.setAttribute("aria-label", proposal.title);
-      item.append(video);
+      const fallback = action("Open video file", proposal.media_url, proposal.title);
+      fallback.hidden = true;
+      video.addEventListener("error", () => { fallback.hidden = false; });
+      item.append(video, fallback);
       if (proposal.media_alt) item.append(el("p", proposal.media_alt, "detail"));
     } else item.append(action("Open reel preview", proposal.media_url, proposal.title));
   }
@@ -1640,16 +1644,14 @@ function render() {
   const careers = view !== "voice" && !isCommunityView();
   const simple = view === "sprint" || !careers;
   document.body.dataset.view = view;
-  document.body.classList.toggle("compact-view", view !== "sprint");
-  byId("compact-bar").hidden = view === "sprint";
   byId("section-menu-title").textContent = careers ? "Careers" : view === "voice" ? "LinkedIn Voice" : "Community";
   byId("view-menu").hidden = view === "voice";
-  if (view !== "sprint" && view !== "voice") {
-    byId("view-menu-title").textContent = careers ? pageInfo[view][0] : communityViews[view];
+  if (view !== "voice") {
+    byId("view-menu-title").textContent = view === "sprint" ? "Overview" : careers ? pageInfo[view][0] : communityViews[view];
   }
   const section = careers ? "careers" : "community";
   const compactViews = byId("compact-views");
-  if (view !== "sprint" && view !== "voice" && compactViews.dataset.section !== section) {
+  if (view !== "voice" && compactViews.dataset.section !== section) {
     compactViews.dataset.section = section;
     const options = careers
       ? ["sprint", "linkedin", "applied", "people", "external", "roles", "audit"].map((key) => [key, key === "sprint" ? "Overview" : pageInfo[key][0]])
@@ -1669,8 +1671,6 @@ function render() {
     if (current) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
-  byId("career-navigation").hidden = !careers;
-  if (careers && byId("more-views").querySelector('a[aria-current="page"]')) byId("more-views").open = true;
   byId("panel-navigation").hidden = !focusedRole && !focusedPerson;
   const backView = Object.hasOwn(pageInfo, drillFrom) ? drillFrom : view;
   byId("back-view").textContent = "← Back to " + (backView === "sprint" ? "Sprint overview" : pageInfo[backView][0]);
@@ -1760,7 +1760,6 @@ function render() {
 async function refresh(manual = false) {
   if (refreshing) return;
   refreshing = true;
-  byId("refresh").disabled = true;
   byId("compact-refresh").disabled = true;
   if (isCommunityView() || view === "voice") refreshCommunity();
   try {
@@ -1781,18 +1780,15 @@ async function refresh(manual = false) {
     const time = dubaiTime.format(new Date(payload.source_synced_at));
     const freshness = payload.stale ? "Source update unavailable · showing the last good snapshot"
       : (manual && !changed ? "Up to date on this server · " : "Source snapshot · ") + time + " UAE";
-    if (byId("freshness").textContent !== freshness) byId("freshness").textContent = freshness;
     if (byId("compact-freshness").textContent !== freshness) byId("compact-freshness").textContent = freshness;
     if (changed || progressChanged || manual) {
       render();
     }
   } catch {
-    byId("freshness").textContent = payload
+    byId("compact-freshness").textContent = payload
       ? "Couldn’t refresh · showing the last good snapshot"
       : "Couldn’t load workspace data. Try Refresh data.";
-    byId("compact-freshness").textContent = byId("freshness").textContent;
   } finally {
-    byId("refresh").disabled = false;
     byId("compact-refresh").disabled = false;
     refreshing = false;
   }
@@ -1833,7 +1829,6 @@ for (const id of ["query", "category", "status", "fit"]) {
     render();
   });
 }
-byId("refresh").addEventListener("click", () => refresh(true));
 byId("compact-refresh").addEventListener("click", () => refresh(true));
 window.setInterval(() => {
   if (!document.hidden) refresh();

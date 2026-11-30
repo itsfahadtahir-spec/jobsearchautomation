@@ -9,7 +9,7 @@ Official website or employer careers page artwork, stored as local PNGs for iden
 - [baker-hughes](https://www.bakerhughes.com/sites/bakerhughes/files/logo-dark_0.png)
 - [alfa-laval](https://www.alfalaval.com/ui/css/img/logo-alfalaval.svg)
 - [carma](https://carma.com/wp-content/uploads/2020/08/cropped-sublogo-192x192.png)
-- [dubai-holding](https://cdn.prod.website-files.com/68f5cbe21e1b5a51012ad187/6928344904053d17587ba7b6_Icon-1.png)
+- [Dubai Holding](https://cdn.prod.website-files.com/68f5cbe21e1b5a51012ad187/691dd0ad61fb42f26b5b5acd_Logo.svg)
 - [choithrams](https://www.choithrams.com/assets/brand/curated/Choithrams-logo_1920-x-1080.jpg)
 - [edenred](https://edenred.ae/wp-content/uploads/2021/11/cropped-favicon-192x192.png)
 - [michael-page](https://www.michaelpage.ae/themes/custom/mp_theme/logo.svg)
