@@ -467,7 +467,9 @@ function logistics(plan, choices) {
   }
   section.append(venues, el("p", "Review drafts before contacting partners yourself. A reply is not a commitment.", "detail"));
   for (const [title, partners] of [["Sponsor targets", plan.sponsors], ["Co-host options", plan.cohost_options]]) {
-    section.append(el("h3", title));
+    const group = el("details", "", "community-detail workspace-block");
+    rememberDisclosure(group, "partners:" + title);
+    group.append(el("summary", title + " (" + partners.length + ")"));
     const list = el("div", "", "community-cards");
     for (const partner of partners) {
       const card = communityCard(partner.name, partner.best_nights.map((number) => "Night " + number).join(" · "));
@@ -484,7 +486,8 @@ function logistics(plan, choices) {
       }
       list.append(card);
     }
-    section.append(list);
+    group.append(list);
+    section.append(group);
   }
   return section;
 }
