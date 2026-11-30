@@ -30,6 +30,7 @@ ASSETS = {"/": "index.html", **{
     f"/{name}": name for name in (
         "app.css", "app.js", "icon.svg", "icon-192.png", "icon-512.png", "manifest.webmanifest",
         "geist.woff2", "geist-mono.woff2", "geist-OFL.txt",
+        "company-amazon.png", "company-chalhoub.png", "company-damen.png", "company-transguard.png",
     )
 }}
 CHANNELS = {"linkedin_easy_apply": "linkedin", "linkedin_redirect": "external", "external": "external"}
@@ -347,6 +348,21 @@ def audit_time(event):
         return datetime.min.replace(tzinfo=timezone.utc)
 
 
+PRIVATE_ANSWER = re.compile(
+    r"\b(?:password|otp|passcode|national id|emirates id|passport|birth|dob|phone|email|address|salary|marital|gender)\b",
+    re.I,
+)
+
+
+def reviewable_answer(row, role):
+    question = row.get("question", "")
+    answer = row.get("answer_given", "")
+    if (role and token(row.get("answer_visibility", "")) == "reviewed_shareable"
+            and question and answer and not PRIVATE_ANSWER.search(question)):
+        return {"question": audit_text(question), "answer": audit_text(answer)}
+    return None
+
+
 def application_audit(roles, rows, directory):
     by_id = {role["id"]: role for role in roles}
     portal_roles = defaultdict(list)
@@ -361,6 +377,7 @@ def application_audit(roles, rows, directory):
             "at": row["at"], "step": row["step"], "company": row["company"],
             "text": audit_text(row["site_said"]), "title": role["title"] if role else "",
             "proof": image_ref(row, directory),
+            "form_answer": reviewable_answer(row, role),
         }
         entries.append(event)
         if role:

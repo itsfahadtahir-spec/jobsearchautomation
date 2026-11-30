@@ -283,6 +283,22 @@ class TrackerTest(unittest.TestCase):
         self.write("eligibility", [{"role_url": self.external, "reason": "Not eligible"}])
         self.assertIsNone(self.roles()["Analyst"]["owner_action"])
 
+    def test_actual_answers_require_review_and_omit_private_questions(self):
+        event = {"role_url": self.external, "company": "Acme", "step": "submission",
+                 "at": "2026-11-30T07:00:00Z", "site_said": "Application received"}
+        self.write("audit", [
+            {**event, "question": "What is your degree?", "answer_given": "Bachelor of Commerce",
+             "answer_visibility": "reviewed_shareable"},
+            {**event, "question": "What is your home address?", "answer_given": "A private address",
+             "answer_visibility": "reviewed_shareable"},
+            {**event, "question": "What languages are you fluent in?", "answer_given": "draft only"},
+        ])
+        events = self.roles()["Analyst"]["audit"]
+        self.assertEqual([e["form_answer"] for e in events if e["form_answer"]],
+                         [{"question": "What is your degree?", "answer": "Bachelor of Commerce"}])
+        self.assertNotIn("A private address", json.dumps(events))
+        self.assertNotIn("draft only", json.dumps(events))
+
     def test_non_linkedin_source_without_linkedin_destination_requires_route_review(self):
         self.write("applications", [{
             "role_url": self.external, "apply_channel": "linkedin_easy_apply", "status": "listed_for_fahad",
