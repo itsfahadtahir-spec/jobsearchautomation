@@ -1,4 +1,5 @@
 import argparse
+import csv
 import json
 import os
 import re
@@ -8,11 +9,30 @@ from contextlib import closing
 from datetime import datetime, timezone
 from hashlib import sha256
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 
 EVENT_FIELDS = {
     "request_id", "event_id", "event_type", "at", "email", "name", "company",
     "role_title", "role_url", "linkedin_url", "subject", "body", "evidence_ref",
+}
+CONTACT_FIELDS = (
+    "contact_id", "category", "name", "company", "role", "linkedin_url", "email",
+    "verification_ref", "why_contacted", "draft_state", "sent_at", "replied_at",
+    "followed_up_at", "role_url", "linked_opening",
+)
+TRACKER_CATEGORIES = {
+    "job_application": "Application contact", "recruiter_outreach": "Recruiter",
+    "job_outreach": "Job outreach", "planned_outreach (email unverified)": "Planned outreach",
+}
+TRACKER_FIELDS = {"category", "name", "company", "role", "linkedin_url", "email",
+                  "why_contacting", "linked_job", "draft_state", "sent", "sent_date",
+                  "replied", "reply_date", "followed_up"}
+DRAFT_STATES = {
+    "follow-up drafted, unsent": "Follow-up drafted · not sent",
+    "new-template draft, unsent": "Draft ready · not sent",
+    "draft, unsent": "Draft ready · not sent", "empty draft": "Empty draft",
+    "no draft": "No draft", "not drafted": "Not drafted",
 }
 DRAFT_EVENTS = {"draft_ready", "follow_up_draft"}
 PROVIDER_EVENTS = {"sent", "reply_received", "follow_up_sent", "bounced"}
@@ -41,6 +61,83 @@ def event_time(value):
     except (TypeError, ValueError, OverflowError):
         pass
     return ""
+
+
+def log_date(value):
+    if not re.fullmatch(r"\d{4}-\d\d-\d\d", value):
+        return event_time(value)
+    try:
+        return datetime.fromisoformat(value).date().isoformat()
+    except ValueError:
+        return ""
+
+
+def normalize_contacts(rows, roles, label_key, safe_url, profile_url):
+    by_label = defaultdict(list)
+    for role in roles:
+        by_label[(label_key(role["company"]), label_key(role["title"]))].append(role)
+    result = {}
+    for row in rows:
+        category = TRACKER_CATEGORIES.get(row["category"])
+        if not category or not row["name"] or not row["company"]:
+            continue
+        try:
+            email = work_email(row["email"])
+        except ValueError:
+            continue
+        company, opening = row["company"], row["linked_job"]
+        hiring_company = row.get("hiring_company") or company
+        hits = by_label[(label_key(hiring_company), label_key(opening))]
+        requisition = re.search(r"\(Workday (JR\d+)\)$", opening, re.I)
+        if not hits and requisition:
+            marker = re.compile(r"\b" + requisition[1] + r"(?!\d)", re.I)
+            hits = [role for role in roles if marker.search(role["listing_url"].replace("_", "/"))]
+        role_url = safe_url(row.get("role_url")) or (hits[0]["listing_url"] if len(hits) == 1 else "")
+        profile = profile_url(row["linkedin_url"])
+        keys = [profile or label_key(row["name"]), label_key(company), label_key(row["linked_job"])]
+        contact_id = "contact-" + sha256(json.dumps(keys).encode()).hexdigest()[:32]
+        follow_up_date = re.match(r"yes \((\d{4}-\d\d-\d\d)\)", row["followed_up"])
+        result[contact_id] = {
+            "contact_id": contact_id, "category": category, "name": row["name"], "company": company,
+            "role": row["role"], "linkedin_url": profile, "email": email,
+            "verification_ref": row.get("verification_ref", ""),
+            "why_contacted": re.sub(r"\bfor applied role:", "for the opening:", row["why_contacting"], flags=re.I),
+            "draft_state": DRAFT_STATES.get(row["draft_state"], ""),
+            "sent_at": log_date(row["sent_date"]) if row["sent"].startswith("yes") else "",
+            "replied_at": log_date(row["reply_date"]) if row["replied"] == "yes" else "",
+            "followed_up_at": log_date(follow_up_date[1]) if follow_up_date else "",
+            "role_url": role_url, "linked_opening": row["linked_job"],
+        }
+    return list(result.values())
+
+
+def contact_records(rows, roles, key_for, safe_url, profile_url):
+    jobs = {role["id"]: role for role in roles}
+    contacts = {}
+    for row in rows:
+        if not KEY.fullmatch(row["contact_id"]) or not row["name"] or not row["company"]:
+            continue
+        if row["category"] not in TRACKER_CATEGORIES.values():
+            continue
+        try:
+            email = work_email(row["email"])
+        except ValueError:
+            continue
+        role = jobs.get(key_for(safe_url(row["role_url"])))
+        job = {}
+        if role:
+            job = {"id": role["id"], "title": role["title"], "company": role["company"],
+                   "applied": bool(role["submitted_at"] or role["status"] in {"submitted", "applied"}),
+                   "url": role["listing_url"]}
+        contacts[row["contact_id"]] = {
+            "id": row["contact_id"], "source": "tracker", "at": "", "email": email,
+            "linkedin_url": profile_url(row["linkedin_url"]),
+            "email_verified": bool(row["verification_ref"]), "application": job,
+            **{key: row[key][:500] for key in ("category", "name", "company", "role", "why_contacted",
+                                               "draft_state", "linked_opening")},
+            **{key: log_date(row[key]) for key in ("sent_at", "replied_at", "followed_up_at")},
+        }
+    return list(contacts.values())
 
 
 def email_snapshot(requests, rows):
@@ -79,10 +176,16 @@ def email_snapshot(requests, rows):
             continue
         if event["kind"] != "lead_added":
             history[request_id].setdefault(event["id"], event)
-    return {"requests": [
+    records = [
         {**contact, "history": list(history[contact["id"]].values())}
         for contact in sorted(recipients.values(), key=lambda item: (item["at"], item["id"]), reverse=True)
-    ]}
+    ]
+    return {
+        "requests": [contact for contact in records if contact["source"] != "tracker"],
+        "contacts": sorted([contact for contact in records if contact["source"] == "tracker"],
+                           key=lambda contact: (contact["category"] == "Planned outreach",
+                                                contact["company"].casefold(), contact["name"].casefold())),
+    }
 
 
 class EmailOutreach:
@@ -125,7 +228,27 @@ class EmailOutreach:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Read private email outreach requests; no mail is sent.")
-    parser.add_argument("--db", required=True, type=Path)
+    parser.add_argument("--db", type=Path)
     parser.add_argument("--id")
+    parser.add_argument("--import-tracker", type=Path)
+    parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    print(json.dumps(EmailOutreach(args.db).read(args.id), ensure_ascii=False))
+    if args.import_tracker and args.output and not args.db:
+        from tracker import label_key, profile_url, read_rows, safe_url, store
+        data = normalize_contacts(read_rows(args.import_tracker, TRACKER_FIELDS), store.read()["roles"],
+                                  label_key, safe_url, profile_url)
+        with NamedTemporaryFile(mode="w", newline="", encoding="utf-8", dir=args.output.parent,
+                                delete=False) as stream:
+            temporary = Path(stream.name)
+            writer = csv.DictWriter(stream, fieldnames=CONTACT_FIELDS)
+            writer.writeheader()
+            writer.writerows(data)
+        try:
+            temporary.replace(args.output)
+        finally:
+            temporary.unlink(missing_ok=True)
+        print(f"Imported {len(data)} outreach contacts.")
+    elif args.db and not (args.import_tracker or args.output):
+        print(json.dumps(EmailOutreach(args.db).read(args.id), ensure_ascii=False))
+    else:
+        parser.error("Use --db for requests or --import-tracker and --output for contacts.")

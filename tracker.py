@@ -14,7 +14,10 @@ from threading import Lock
 from urllib.parse import unquote, urlsplit, urlunsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from community import Community
-from email_outreach import EVENT_FIELDS as EMAIL_EVENT_FIELDS, EmailOutreach, email_snapshot, work_email
+from email_outreach import (
+    CONTACT_FIELDS as EMAIL_CONTACT_FIELDS, EVENT_FIELDS as EMAIL_EVENT_FIELDS, EmailOutreach,
+    contact_records, email_snapshot, work_email,
+)
 from progress import Progress, validate_event
 
 
@@ -52,6 +55,7 @@ VOICE_PREFIX = "/voice-media/"
 VOICE_FILENAME = re.compile(r"[a-z0-9][a-z0-9_.-]{0,127}\.(?:png|jpe?g|webp|mp4)", re.I)
 RESPONSES_FILE = "uae-job-hunt/responses.csv"
 EMAIL_OUTREACH_FILE = "outreach/email-outreach-events.csv"
+EMAIL_CONTACTS_FILE = "outreach/email-outreach-contacts.csv"
 RESPONSE_FIELDS = {"role_url", "response_status", "checked_at"}
 RESPONSE_STATES = {"application_received", "assessment_invited", "interview_invited", "action_needed",
                    "in_progress", "not_this_time", "no_response", "unclear"}
@@ -944,10 +948,17 @@ def email_outreach_response(environ, method):
                 rows = read_rows(store.root / EMAIL_OUTREACH_FILE, EMAIL_EVENT_FIELDS)
             except FileNotFoundError:
                 rows = []
+            try:
+                contacts = read_rows(store.root / EMAIL_CONTACTS_FILE, set(EMAIL_CONTACT_FIELDS))
+            except FileNotFoundError:
+                contacts = []
+            if contacts:
+                roles = store.read()["roles"]
+                contacts = contact_records(contacts, roles, evidence_role_lookup(roles), safe_url, profile_url)
             for row in rows:
                 row["role_url"] = safe_url(row["role_url"])
                 row["linkedin_url"] = profile_url(row["linkedin_url"])
-            result = email_snapshot(email_outreach.read(), rows)
+            result = email_snapshot([*email_outreach.read(), *contacts], rows)
         except (OSError, ValueError, sqlite3.Error, csv.Error):
             return "503 Service Unavailable", b'{"error":"Email history is temporarily unavailable."}'
     return "200 OK", json.dumps(result, ensure_ascii=False).encode()

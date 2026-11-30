@@ -83,20 +83,29 @@ const pageInfo = {
   people: ["People & outreach", "Find each person’s profile, the role they’re tied to, and what to send right under their link."],
 };
 function hashView() {
-  const hash = location.hash.slice(1);
+  const hash = location.hash.slice(1).split("?")[0];
   return Object.hasOwn(viewState, hash) ? hash : "sprint";
+}
+
+function linkedAppliedRole() {
+  return new URLSearchParams(location.hash.split("?")[1]).get("role") || "";
+}
+
+function appliedRoleHash(role) {
+  return "#applied?role=" + encodeURIComponent(role);
 }
 
 let view = hashView();
 const savedEntry = history.state?.jobHunter;
 if (savedEntry?.view === view) Object.assign(viewState[view], savedEntry.filters);
-let focusedRole = savedEntry?.view === view ? savedEntry.role || "" : "";
+let focusedRole = savedEntry?.view === view ? savedEntry.role || "" : view === "applied" ? linkedAppliedRole() : "";
 let payload = null;
 let responsesSnapshot = null;
 let responsesLoading = false;
 let emailOutreachSnapshot = null;
 let emailOutreachLoading = false;
 const emailSaveFeedback = new Map();
+let emailContactLimit = 12;
 let historyEvents = null;
 let checkoffs = new Map();
 let posts = [];
@@ -979,9 +988,10 @@ async function refreshEmailOutreach() {
 function emailRecord(request) {
   const record = el("div", "", "email-record");
   const latest = request.history.at(-1);
-  record.append(el("p", request.email, "email-address"),
-    el("p", [request.role_title, latest ? emailEvents[latest.kind] : "Saved · not handed off"]
-      .filter(Boolean).join(" · "), "detail"));
+  if (request.source !== "tracker") record.append(el("p", request.email, "email-address"),
+      el("p", [request.role_title, latest ? emailEvents[latest.kind] : "Saved · not handed off"]
+        .filter(Boolean).join(" · "), "detail"));
+  else if (!request.history.length) return record;
   const history = el("details", "", "email-history");
   const events = el("ol");
   const historyItem = (label, at) => {
@@ -991,7 +1001,7 @@ function emailRecord(request) {
     item.append(time);
     return item;
   };
-  events.append(historyItem(request.source === "screenshot" ? "Recruiter lead logged" : "Work email saved", request.at));
+  if (request.at) events.append(historyItem(request.source === "screenshot" ? "Recruiter lead logged" : "Work email saved", request.at));
   for (const event of request.history) {
     const item = historyItem(emailEvents[event.kind], event.at);
     if (event.body) {
@@ -1095,7 +1105,82 @@ function emailRecruiterLeads() {
   return section;
 }
 
-function renderPeople(rows, leads) {
+function emailContactCard(person) {
+  const key = "email-contact:" + person.id;
+  const card = el("details", "", "email-contact");
+  card.open = disclosureState.get(key) || false;
+  card.addEventListener("toggle", () => disclosureState.set(key, card.open));
+  const summary = el("summary");
+  summary.append(el("strong", person.name), el("span", person.company, "detail"));
+  card.append(summary);
+  const info = el("dl", "", "email-contact-details");
+  const details = [
+    ["Role", person.role],
+    ["Why contact them", person.why_contacted],
+    ["Work email", person.email],
+    ["Email verification", person.email_verified ? "Verified" : "Unverified"],
+  ];
+  const draft = person.history.findLast((event) => ["draft_ready", "follow_up_draft", "sent", "follow_up_sent"].includes(event.kind));
+  details.push(["Draft status", draft ? emailEvents[draft.kind] : person.draft_state || "Not recorded"]);
+  for (const [label, kind, value] of [["Sent", "sent", person.sent_at], ["Reply", "reply_received", person.replied_at],
+    ["Follow-up", "follow_up_sent", person.followed_up_at]]) {
+    const at = person.history.findLast((event) => event.kind === kind)?.at || value;
+    details.push([label, at ? activityTime(at).replace(/ UAE$/, "\u00a0UAE") : "Not recorded"]);
+  }
+  const job = person.application;
+  if (job.id) details.push(["Linked job", job.title]);
+  else if (person.linked_opening) details.push(["Linked opening", person.linked_opening]);
+  for (const [label, value] of details) if (value) info.append(el("dt", label), el("dd", value));
+  card.append(info);
+  const links = el("div", "", "inline-links");
+  if (person.linkedin_url) links.append(action("LinkedIn profile", person.linkedin_url, person.name));
+  else links.append(el("span", "No verified LinkedIn profile on file", "detail"));
+  if (job.applied) {
+    const application = el("a", "Open application", "action");
+    application.href = appliedRoleHash(job.id);
+    application.dataset.navAnchor = key;
+    application.addEventListener("click", (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      goTo("applied", { ...defaultViewState.applied }, job.id, application);
+    });
+    links.append(application);
+  } else if (job.url) {
+    links.append(action("Open listing", job.url, job.title), el("span", "No submission logged", "detail"));
+  } else {
+    links.append(el("span", "No linked application on file", "detail"));
+  }
+  card.append(links);
+  if (person.history.length) card.append(emailRecord(person));
+  return card;
+}
+
+function emailContactsPanel() {
+  const { category, query } = viewState.people;
+  const contacts = (emailOutreachSnapshot?.contacts || []).filter((person) =>
+    (category === "active" || category === person.category) &&
+    matches([person.name, person.company, person.role, person.linked_opening, person.application.title], query));
+  if (!contacts.length) return null;
+  const section = el("section", "", "email-contacts");
+  section.dataset.count = contacts.length;
+  section.append(el("h3", "Outreach contacts"),
+    el("p", contacts.length + " email " + (contacts.length === 1 ? "contact" : "contacts") + " · saving details does not send mail.", "detail"));
+  section.append(...contacts.slice(0, emailContactLimit).map(emailContactCard));
+  if (contacts.length > emailContactLimit) {
+    const more = el("button", "Show more email contacts", "button email-contact-more");
+    more.type = "button";
+    more.addEventListener("click", () => {
+      const top = emailContactLimit;
+      emailContactLimit += 12;
+      render();
+      document.querySelectorAll(".email-contact > summary")[top]?.focus();
+    });
+    section.append(more);
+  }
+  return section;
+}
+
+function renderPeople(rows, sections) {
   const grouped = new Map();
   for (const role of payload.roles) {
     for (const draft of role.outreach_drafts) {
@@ -1139,7 +1224,8 @@ function renderPeople(rows, leads) {
     }
     list.append(card);
   }
-  byId("records").replaceChildren(...(leads?.hasChildNodes() ? [leads, list] : [list]));
+  if (rows.length && sections.length) list.prepend(el("h3", "LinkedIn contacts"));
+  byId("records").replaceChildren(...sections, ...(rows.length ? [list] : []));
 }
 
 function renderApplied(roles) {
@@ -1377,7 +1463,8 @@ function goTo(target, settings = {}, role = "", trigger = null, person = "", rep
   Object.assign(viewState[target], settings);
   if (changed) {
     backTo = replace ? "" : before;
-    history[replace ? "replaceState" : "pushState"]({ jobHunter: { view, filters: { ...viewState[view] }, backTo, role, person } }, "", "#" + view);
+    history[replace ? "replaceState" : "pushState"]({ jobHunter: { view, filters: { ...viewState[view] }, backTo, role, person } },
+      "", view === "applied" && role ? appliedRoleHash(role) : "#" + view);
   } else {
     rememberView();
   }
@@ -1396,7 +1483,7 @@ function restoreView() {
   const entry = history.state?.jobHunter;
   const saved = entry?.view === view ? entry : null;
   backTo = saved?.backTo || saved?.drillFrom || "";
-  focusedRole = saved?.role || "";
+  focusedRole = saved?.role || (view === "applied" ? linkedAppliedRole() : "");
   focusedPerson = saved?.person || "";
   if (saved?.filters) Object.assign(viewState[view], saved.filters);
   closeWorkspaceMenus();
@@ -2125,6 +2212,7 @@ function workspaceCopy(label, value, copyLabel) {
 }
 
 function render() {
+  byId("result-count").classList.remove("email-contact-count");
   renderSignal.abort();
   renderSignal = new AbortController();
   const people = view === "people";
@@ -2159,7 +2247,8 @@ function render() {
     if (current) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
-  const from = Object.hasOwn(pageInfo, backTo) ? backTo : isCommunityView() && view !== "community" ? "community" : "sprint";
+  const from = Object.hasOwn(pageInfo, backTo) ? backTo : isCommunityView() && view !== "community"
+    ? "community" : view === "applied" && focusedRole ? "applied" : "sprint";
   const back = byId("back-view");
   back.hidden = !focusedRole && !focusedPerson && (!isCommunityView() || view === "community");
   back.textContent = "← Back to " + ({ sprint: "Overview", people: "Outreach", community: "Community" }[from]
@@ -2179,7 +2268,11 @@ function render() {
   if (byId("query").value !== selection.query) byId("query").value = selection.query;
   byId("category-label").textContent = people || linkedin ? "Show" : "Route";
   byId("category").closest("label").hidden = external || audit;
-  optionList(byId("category"), Object.entries(people ? contactGroups : linkedin ? prepGroups : queues), selection.category);
+  const peopleGroups = emailOutreachSnapshot?.contacts?.length
+    ? { ...contactGroups, "Application contact": "Application contacts",
+      "Job outreach": "Job outreach", "Planned outreach": "Planned email outreach" }
+    : contactGroups;
+  optionList(byId("category"), Object.entries(people ? peopleGroups : linkedin ? prepGroups : queues), selection.category);
   byId("status-filter").hidden = people || linkedin || audit || applied;
   byId("fit-filter").hidden = people || linkedin || audit || applied;
   if (!payload) return;
@@ -2226,7 +2319,15 @@ function render() {
   byId("result-count").textContent = rows.length + " " + noun + (rows.length === 1 ? "" : "s");
   if (people) {
     const leads = focusedPerson ? null : emailRecruiterLeads();
-    if (rows.length || leads?.hasChildNodes()) return renderPeople(rows, leads);
+    const contacts = focusedPerson ? null : emailContactsPanel();
+    const sections = [leads, contacts].filter((section) => section?.hasChildNodes());
+    if (sections.length) {
+      const emailCount = Number(contacts?.dataset.count || 0) + (leads?.querySelectorAll(".email-lead").length || 0);
+      byId("result-count").classList.add("email-contact-count");
+      byId("result-count").textContent = (rows.length ? rows.length + " LinkedIn · " : "") + emailCount +
+        (emailCount === 1 ? " email contact" : " email contacts");
+    }
+    if (rows.length || sections.length) return renderPeople(rows, sections);
   }
   if (!rows.length) {
     const message = !people && selection.category === "linkedin" && !payload.roles.some((r) => r.route === "linkedin")
@@ -2308,7 +2409,7 @@ window.addEventListener("popstate", restoreView);
 byId("back-view").addEventListener("click", () => {
   if (Object.hasOwn(viewState, backTo)) history.back();
   else {
-    const parent = isCommunityView() && view !== "community" ? "community" : "sprint";
+    const parent = isCommunityView() && view !== "community" ? "community" : view === "applied" && focusedRole ? "applied" : "sprint";
     goTo(parent, {}, "", null, "", true);
   }
 });
@@ -2327,6 +2428,7 @@ for (const id of ["query", "category", "status", "fit"]) {
   const input = byId(id);
   input.addEventListener(id === "query" ? "input" : "change", () => {
     viewState[view][id] = input.value;
+    if (view === "people") emailContactLimit = 12;
     rememberView();
     render();
   });

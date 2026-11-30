@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import tracker
+from email_outreach import TRACKER_FIELDS, normalize_contacts
 
 
 class TrackerTest(unittest.TestCase):
@@ -272,6 +273,45 @@ class TrackerTest(unittest.TestCase):
             self.assertNotIn(b"gmail-private", body)
             self.assertNotIn(b"private-source-ref", body)
             self.assertNotIn(b"private reply text", body)
+
+    def test_imported_contacts_exclude_unrelated_mail_and_link_only_logged_applications(self):
+        source = dict.fromkeys(TRACKER_FIELDS, "")
+        source.update(category="planned_outreach (email unverified)", name="Plan Example", company="Acme",
+                      role="Recruiter", linkedin_url="https://www.linkedin.com/in/plan",
+                      email="guessed@example.test", why_contacting="Role introduction", linked_job="Analyst",
+                      draft_state="not drafted", sent="no", sent_date="2026-11-20")
+        verified = {**source, "name": "Other Example", "email": "verified@example.test",
+                    "linkedin_url": "", "linked_job": "Finance Manager",
+                    "category": "recruiter_outreach", "verification_ref": "private-confirmation",
+                    "sent": "yes", "replied": "yes", "reply_date": "2026-11-21",
+                    "followed_up": "yes (2026-11-22), another drafted"}
+        self.write("applications", [{
+            "role_url": self.external, "apply_channel": "external", "status": "submitted",
+            "submitted_at": "2026-11-30",
+        }])
+        contacts = normalize_contacts([source, verified, {**source, "category": "not_outreach"}],
+                                      list(self.roles().values()), tracker.label_key, tracker.safe_url, tracker.profile_url)
+        self.assertEqual(len(contacts), 2)
+        self.assertEqual(contacts[0]["role_url"], self.external)
+        path = self.root / tracker.EMAIL_CONTACTS_FILE
+        with path.open("w", newline="", encoding="utf-8") as stream:
+            writer = csv.DictWriter(stream, fieldnames=tracker.EMAIL_CONTACT_FIELDS)
+            writer.writeheader()
+            writer.writerows(contacts)
+        with patch.dict(tracker.os.environ, {"WORKSPACE_PRIVATE_EMAIL_OUTREACH": "1"}):
+            _, _, body = self.request("/api/email-outreach")
+            actual = {row["name"]: row for row in json.loads(body)["contacts"]}
+            self.assertFalse(actual["Plan Example"]["email_verified"])
+            self.assertEqual(actual["Plan Example"]["sent_at"], "")
+            self.assertTrue(actual["Plan Example"]["application"]["applied"])
+            self.assertTrue(actual["Other Example"]["email_verified"])
+            self.assertFalse(actual["Other Example"]["application"]["applied"])
+            self.assertEqual(actual["Other Example"]["replied_at"], "2026-11-21")
+            self.assertEqual(actual["Other Example"]["followed_up_at"], "2026-11-22")
+            self.assertNotIn(b"private-confirmation", body)
+            self.assertNotIn(source["email"].encode(), self.request("/api/tracker")[2])
+        with patch.dict(tracker.os.environ, {"WORKSPACE_PRIVATE_EMAIL_OUTREACH": ""}):
+            self.assertEqual(self.request("/api/email-outreach")[0], "404 Not Found")
 
     def test_responses_are_gated_read_only_and_keep_email_out_of_tracker_api(self):
         path = self.root / tracker.RESPONSES_FILE

@@ -153,6 +153,9 @@ h2 { font-size: clamp(22px, 3vw, 28px); font-weight: 600; letter-spacing: -.02em
 .table .draft-row td { padding: 12px 18px; text-align: left; background: var(--soft); }
 .draft-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 10px; }
 .outreach-draft { border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius); padding: 12px; }
+.applied-outreach .draft-list { grid-template-columns: minmax(0, 1fr); }
+.applied-outreach .outreach-draft { border: 0; border-radius: 0; background: none; padding-inline: 0; }
+.applied-outreach .outreach-draft + .outreach-draft { border-block-start: 1px solid var(--border); }
 .draft-head { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 8px; }
 .draft-field { max-inline-size: var(--reading-width); font-size: 13px; border-top: 1px solid var(--border); margin-top: 12px; padding-top: 10px; }
 .draft-field-title { font-weight: 660; font-size: 12px; }
@@ -160,7 +163,8 @@ h2 { font-size: clamp(22px, 3vw, 28px); font-weight: 600; letter-spacing: -.02em
 .nested-drafts { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 10px; }
 .nested-drafts > summary { font-weight: 650; cursor: pointer; color: var(--link); }
 .nested-drafts .draft-list { padding-top: 10px; }
-.people-list, .sprint-layout { display: grid; gap: 16px; padding: 0 18px 20px; }
+.people-list, .sprint-layout { display: grid; gap: 16px; }
+.people-list, .sprint-layout, .email-recruiters, .email-contacts { padding: 0 18px 20px; }
 .people-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); }
 .person-card, .sprint-box { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px; background: var(--soft); }
 .person-card h3, .sprint-box h3, .role-audit h3 { margin: 0 0 5px; font-size: 15px; }
@@ -173,7 +177,6 @@ h2 { font-size: clamp(22px, 3vw, 28px); font-weight: 600; letter-spacing: -.02em
 .contact-messages > .outreach-draft + .outreach-draft { border-top: 1px solid var(--border); }
 .contact-messages > .outreach-draft:first-child, .contact-messages > .outreach-draft:first-child > .draft-field:first-child { padding-top: 0; margin-top: 0; border-top: 0; }
 .email-outreach, .email-record, .email-lead { border-block-start: 1px solid var(--border); padding-block: 12px; margin-block-start: 12px; }
-.email-recruiters { margin-block-end: 20px; }
 .email-request { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; max-inline-size: var(--reading-width); }
 .email-request label { display: grid; gap: 4px; flex: 1 1 180px; min-inline-size: 0; font-size: .875rem; }
 .email-request input, .email-request select { inline-size: 100%; min-inline-size: 0; }
@@ -183,6 +186,18 @@ h2 { font-size: clamp(22px, 3vw, 28px); font-weight: 600; letter-spacing: -.02em
 .email-address, .email-body { overflow-wrap: anywhere; }
 .email-body { white-space: pre-wrap; max-inline-size: var(--reading-width); }
 .email-history time { display: block; }
+.email-contact { border-block-start: 1px solid var(--border); }
+.email-contact summary { min-block-size: 44px; align-content: center; overflow-wrap: anywhere; }
+.email-contact summary .detail { margin-inline-start: 8px; }
+.email-contact-details { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(0, 2fr); gap: 8px 12px; max-inline-size: var(--reading-width); }
+.email-contact-details dd { margin: 0; overflow-wrap: anywhere; text-wrap: pretty; }
+.email-contact-details dt { font-weight: 620; }
+.email-contact-more { min-block-size: 44px; margin-block-start: 12px; }
+.contacts-list > h3 { grid-column: 1 / -1; }
+@media (max-width: 440px) {
+  .panel-head:has(.email-contact-count) { flex-wrap: wrap; gap: 6px; }
+  .email-contact-count { flex-basis: 100%; white-space: normal; padding-top: 0; }
+}
 .applied-card { padding: 16px 0; border: 0; border-block-start: 1px solid var(--border); border-radius: 0; background: transparent; }
 .applied-list { grid-template-columns: minmax(0, 1fr); }
 .applied-evidence { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 14px; margin: 13px 0; }
@@ -500,8 +515,12 @@ h2 { font-size: clamp(22px, 3vw, 28px); font-weight: 600; letter-spacing: -.02em
   .receipt.expanded.receipt-tall img { width: 100%; min-width: 0; }
 }
 @media (max-width: 420px) {
-  .people-list, .sprint-layout { padding: 0 10px 10px; }
+  .people-list, .sprint-layout, .email-recruiters, .email-contacts { padding: 0 10px 10px; }
   .post-form { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 360px) {
+  .email-contact-details { grid-template-columns: minmax(0, 1fr); row-gap: 4px; }
+  .email-contact-details dd + dt { margin-block-start: 4px; }
 }
 .empty { border-top: 1px solid var(--border); padding: 36px 18px; text-align: center; color: var(--text-muted); }
 .footer { display: flex; justify-content: space-between; gap: 10px; padding-block: 19px 27px; color: var(--text-muted); font-size: 12px; }
