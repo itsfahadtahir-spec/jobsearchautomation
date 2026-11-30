@@ -1,5 +1,6 @@
 import csv
 import json
+import logging
 import mimetypes
 import os
 import re
@@ -11,6 +12,7 @@ from hashlib import sha256
 from pathlib import Path
 from threading import Lock
 from urllib.parse import unquote, urlsplit, urlunsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 from community import Community
 from progress import Progress, validate_event
 
@@ -117,6 +119,7 @@ def approved_workspace_content(community, voice):
         and row["stage"] in {"upcoming", "idea"}
     ]
     proposals = []
+    versions = defaultdict(list)
     for row in voice:
         if row["review_status"] != "approved" or not row["title"] or row["format"] not in {"post", "image", "reel", "slot"}:
             continue
@@ -129,11 +132,31 @@ def approved_workspace_content(community, voice):
         elif (extension and media.netloc == "app.devin.ai" and not media.query
                 and re.fullmatch(r"/attachments/[0-9a-f-]{36}/[a-z0-9_.%-]+\." + extension, media.path, re.I)):
             proposal["media_url"] = media.geturl()
+        if row["format"] == "image" and row.get("media_files"):
+            images = [name.strip() for name in row["media_files"].split("|")]
+            if (2 <= len(images) <= 3 and len(set(images)) == len(images)
+                    and all(PROOF_FILENAME.fullmatch(name) for name in images)):
+                alts = [alt.strip() for alt in row.get("media_alts", "").split("|")]
+                proposal["media_url"] = VOICE_PREFIX + images[0]
+                proposal["images"] = [
+                    {"url": VOICE_PREFIX + name, "alt": alts[i] if len(alts) == len(images) and alts[i]
+                     else f"{row['title']} — image {i + 1} of {len(images)}"}
+                    for i, name in enumerate(images)
+                ]
+        if row.get("revision"):
+            proposal["revision"] = row["revision"]
         proposal["id"] = sha256(json.dumps(proposal, sort_keys=True).encode()).hexdigest()[:24]
         poster = row.get("poster_file", "")
         if proposal.get("media_url", "").startswith(VOICE_PREFIX) and row["format"] == "reel" and PROOF_FILENAME.fullmatch(poster):
             proposal["poster_url"] = VOICE_PREFIX + poster
-        proposals.append(proposal)
+        if row.get("superseded") == "yes":
+            versions[(row["format"], row["title"])].append(proposal)
+        else:
+            proposals.append(proposal)
+    for proposal in proposals:
+        previous = [old for old in versions[(proposal["format"], proposal["title"])] if old["id"] != proposal["id"]]
+        if previous:
+            proposal["previous_versions"] = previous
     return {"community": events, "voice": proposals}
 
 
@@ -657,7 +680,10 @@ class Store:
         filename = path.removeprefix(VOICE_PREFIX)
         if not self.voice_source or not VOICE_FILENAME.fullmatch(filename):
             raise FileNotFoundError
-        if not any(path in (entry.get("media_url"), entry.get("poster_url")) for entry in self.read()["workspace"]["voice"]):
+        if not any(path in (version.get("media_url"), version.get("poster_url"))
+                   or any(path == image["url"] for image in version.get("images", ()))
+                   for entry in self.read()["workspace"]["voice"]
+                   for version in (entry, *entry.get("previous_versions", ()))):
             raise FileNotFoundError
         directory = self.voice_source.parent / "media"
         media = directory / filename
@@ -714,6 +740,36 @@ def read_json_request(environ):
     return json.loads(environ["wsgi.input"].read(length))
 
 
+class NoWebhookRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def wake_voice_relay():
+    config = os.environ.get("WORKSPACE_VOICE_RELAY_CONFIG")
+    if not config:
+        return
+    try:
+        path = Path(config)
+        if path.is_symlink() or path.stat().st_mode & 0o077:
+            raise ValueError
+        value = json.loads(path.read_text(encoding="utf-8"))
+        url, secret = value["url"], value["secret"]
+        if not isinstance(url, str) or not isinstance(secret, str) or not secret.isascii() or not secret.isprintable() or not secret.strip():
+            raise ValueError
+        target = urlsplit(url)
+        if (target.scheme != "https" or not target.hostname or not target.hostname.endswith(".devin.ai")
+                or target.port not in (None, 443) or target.username or target.password or target.query or target.fragment):
+            raise ValueError
+        request = Request(url, data=b'{"event":"voice_request_pending"}', headers={
+            "Content-Type": "application/json", "X-Webhook-Secret": secret,
+        })
+        with build_opener(NoWebhookRedirect()).open(request, timeout=3):
+            pass
+    except (KeyError, OSError, TypeError, ValueError):
+        logging.getLogger(__name__).warning("Voice feedback saved; the private relay could not be notified.")
+
+
 def write_progress(environ):
     if not is_workspace_write(environ):
         return "403 Forbidden", b'{"error":"Progress can only be updated from the tracker."}'
@@ -721,6 +777,8 @@ def write_progress(environ):
         data = read_json_request(environ)
         event = validate_event(data, store.read(), progress, post_url, audit_text)
         progress.record(event)
+        if event["step"] == "voice_review" and event["decision"] == "changes_requested":
+            wake_voice_relay()
         body = json.dumps(progress.read(), ensure_ascii=False).encode()
     except ValueError:
         return "400 Bad Request", b'{"error":"This entry is not valid for the tracker."}'
@@ -781,7 +839,10 @@ def application(environ, start_response):
     elif path == "/api/tracker":
         kind = "application/json; charset=utf-8"
         try:
-            status, body = "200 OK", json.dumps(store.read(), ensure_ascii=False).encode()
+            snapshot = store.read()
+            snapshot = {**snapshot, "workspace": {**snapshot["workspace"],
+                        "voice_relay_enabled": bool(os.environ.get("WORKSPACE_VOICE_RELAY_CONFIG"))}}
+            status, body = "200 OK", json.dumps(snapshot, ensure_ascii=False).encode()
         except (OSError, ValueError, csv.Error):
             status, body = "503 Service Unavailable", b'{"error":"Tracker data is temporarily unavailable."}'
     elif path.startswith(PROOF_PREFIX):

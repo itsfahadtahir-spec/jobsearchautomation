@@ -372,17 +372,90 @@ class TrackerTest(unittest.TestCase):
         self.store = tracker.Store(self.root, source)
         draft_id = self.store.read()["workspace"]["voice"][0]["id"]
         review = {"step": "voice_review", "draft_id": draft_id}
-        request = {**review, "decision": "changes_requested", "category": "visual"}
+        request = {**review, "decision": "changes_requested"}
         self.assertEqual(self.request("/api/progress", "POST", request)[0], "400 Bad Request")
-        self.assertEqual(self.request("/api/progress", "POST", {**request, "category": "bad", "note": "Use navy"})[0], "400 Bad Request")
-        status, _, body = self.request("/api/progress", "POST", {**request, "note": "Use navy"})
-        self.assertEqual(status, "200 OK")
-        self.assertEqual(json.loads(body)[-1]["note"], "Use navy")
-        status, _, body = self.request("/api/progress", "POST", {**review, "decision": "approved"})
-        self.assertEqual(status, "200 OK")
-        self.assertEqual([e["decision"] for e in json.loads(body)], ["changes_requested", "approved"])
+        self.assertEqual(self.request("/api/progress", "POST", {**request, "note": " "})[0], "400 Bad Request")
+        self.assertEqual(self.request("/api/progress", "POST", {**request, "note": "a" * 601})[0], "400 Bad Request")
+        self.assertEqual(self.request("/api/progress", "POST", {**request, "change": ["unknown"]})[0], "400 Bad Request")
+        with patch.object(tracker, "wake_voice_relay") as relay:
+            status, _, body = self.request("/api/progress", "POST", {
+                **request, "note": "Use navy", "title": "Fake title", "change": ["Hook", "Words"], "how": ["Shorter"],
+            })
+            self.assertEqual(status, "200 OK")
+            saved = json.loads(body)[-1]
+            self.assertEqual((saved["title"], saved["note"]), ("Ready for Fahad", "Use navy"))
+            self.assertEqual((saved["change"], saved["how"]), (["Words", "Hook"], ["Shorter"]))
+            status, _, body = self.request("/api/progress", "POST", {**request, "how": ["Warmer"]})
+            self.assertEqual((status, json.loads(body)[-1]["note"]), ("200 OK", ""))
+            status, _, body = self.request("/api/progress", "POST", {**review, "decision": "approved"})
+            self.assertEqual(status, "200 OK")
+            self.assertEqual([e["decision"] for e in json.loads(body)], ["changes_requested", "changes_requested", "approved"])
+            self.assertEqual(self.request("/api/progress", "POST", {**review, "decision": "skipped"})[0], "200 OK")
+            self.assertEqual(self.request("/api/progress", "POST", {**review, "decision": "reopened"})[0], "200 OK")
+            self.assertEqual(relay.call_count, 2)
         self.write("voice", [{**original, "caption": "Revised draft"}])
         self.assertEqual(self.request("/api/progress", "POST", {**review, "decision": "approved"})[0], "400 Bad Request")
+
+    def test_voice_gallery_keeps_order_and_only_serves_reviewed_images(self):
+        row = {"title": "Reviewed slides", "format": "image", "review_status": "approved",
+               "media_files": "one.png | two.png", "media_alts": "Opening | Next step"}
+        source = self.write("voice", [
+            row, {**row, "title": "Unreviewed", "review_status": "draft", "media_files": "hidden.png | hidden2.png"},
+            {**row, "title": "Invalid paths", "media_files": "hidden.png | ../hidden2.png"},
+        ])
+        directory = source.parent / "media"
+        directory.mkdir()
+        for name in ("one.png", "two.png", "hidden.png", "hidden2.png"):
+            (directory / name).write_bytes(b"\x89PNG\r\n\x1a\n")
+        self.store = tracker.Store(self.root, source)
+        approved, invalid = self.store.read()["workspace"]["voice"]
+        self.assertEqual(approved["images"], [
+            {"url": "/voice-media/one.png", "alt": "Opening"},
+            {"url": "/voice-media/two.png", "alt": "Next step"},
+        ])
+        self.assertNotIn("images", invalid)
+        self.assertEqual(self.request("/voice-media/two.png")[0], "200 OK")
+        self.assertEqual(self.request("/voice-media/hidden.png")[0], "404 Not Found")
+        self.write("voice", [
+            {**row, "superseded": "yes"},
+            {**row, "revision": "2", "caption": "New caption", "media_files": "one.png | three.png"},
+            {**row, "title": "Orphan", "superseded": "yes", "media_files": "hidden.png | hidden2.png"},
+        ])
+        [revision] = self.store.read()["workspace"]["voice"]
+        self.assertNotEqual(approved["id"], revision["id"])
+        self.assertEqual(revision["previous_versions"], [approved])
+        self.assertEqual(self.request("/voice-media/two.png")[0], "200 OK")
+        self.assertEqual(self.request("/voice-media/hidden.png")[0], "404 Not Found")
+
+    def test_voice_relay_queue_keeps_requests_across_revisions_and_acknowledges_once(self):
+        progress = tracker.Progress(self.root / "relay.sqlite3")
+        old_review = {"step": "voice_review", "decision": "changes_requested", "draft_id": "old", "note": "Old note"}
+        first = {**old_review, "title": "Draft title", "request_id": "first"}
+        second = {**first, "request_id": "second", "note": "New note"}
+        for event in (old_review, first, {**old_review, "draft_id": "new", "decision": "approved"}, second):
+            progress.record(event)
+        self.assertEqual(progress.voice_queue(), [first, second])
+        self.assertFalse(progress.voice_queue("absent"))
+        self.assertTrue(progress.voice_queue("first"))
+        self.assertFalse(progress.voice_queue("first"))
+        self.assertEqual(progress.voice_queue(), [second])
+
+    def test_relay_webhook_only_transmits_a_wake_signal(self):
+        path = self.root / "voice-relay.json"
+        path.write_text(json.dumps({"url": "https://api.devin.ai/example", "secret": "test-placeholder"}))
+        path.chmod(0o600)
+        with patch.dict(tracker.os.environ, {"WORKSPACE_VOICE_RELAY_CONFIG": str(path)}):
+            with patch.object(tracker, "build_opener") as build:
+                tracker.wake_voice_relay()
+                request = build.return_value.open.call_args.args[0]
+                self.assertEqual(request.get_method(), "POST")
+                self.assertEqual(json.loads(request.data), {"event": "voice_request_pending"})
+                self.assertEqual(request.get_header("X-webhook-secret"), "test-placeholder")
+                self.assertIsNone(tracker.NoWebhookRedirect().redirect_request(request, None, 307, "", {}, "https://example.test/"))
+                path.chmod(0o644)
+                with self.assertLogs(tracker.__name__, level="WARNING"):
+                    tracker.wake_voice_relay()
+                build.assert_called_once()
 
     def test_private_community_is_explicitly_enabled_and_choices_are_independent(self):
         api = "/api/community-planning"

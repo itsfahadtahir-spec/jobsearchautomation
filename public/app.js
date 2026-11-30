@@ -93,6 +93,7 @@ let historyEvents = null;
 let checkoffs = new Map();
 let posts = [];
 let voiceReviews = new Map();
+let voiceForwarded = new Set();
 const voiceForms = new Map();
 let outreachStatusesByProfile = new Map();
 let outreachHistoryByProfile = new Map();
@@ -168,6 +169,7 @@ function indexProgress(events) {
   outreachStatusesByProfile = new Map();
   outreachHistoryByProfile = new Map();
   voiceReviews = new Map();
+  voiceForwarded = new Set();
   const explicitOutreach = new Map();
   const activePosts = new Map();
   for (const event of events) {
@@ -175,6 +177,7 @@ function indexProgress(events) {
     else if (event.step === "post_removed") activePosts.delete(event.post_id);
     else if (event.step === "outreach_status") explicitOutreach.set(event.profile, event);
     else if (event.step === "voice_review") voiceReviews.set(event.draft_id, event);
+    else if (event.step === "voice_request_forwarded") voiceForwarded.add(event.request_id);
     else {
       const outcomes = ["accepted", "declined", "no_response"];
       if (event.checked && outcomes.includes(event.step)) {
@@ -1498,11 +1501,32 @@ function renderWorkspaceSection() {
   const section = el("div", "", "workspace-section");
   const content = payload?.workspace;
   if (view === "voice") {
-    const proposals = content?.voice?.filter((entry) => entry.format !== "slot");
+    const proposals = content?.voice?.filter((entry) => entry.format !== "slot" && voiceReviews.get(entry.id)?.decision !== "skipped");
+    const skipped = content?.voice?.filter((entry) => entry.format !== "slot" && voiceReviews.get(entry.id)?.decision === "skipped");
     const slots = content?.voice?.filter((entry) => entry.format === "slot");
     const block = workspaceBlock("Proposed content", proposals, "No proposals ready for review yet.", voiceProposal);
     if (proposals?.length) block.querySelector("h3").after(el("p", "Nothing is published here. Fahad reviews and posts on LinkedIn himself.", "detail"));
     section.append(block);
+    if (skipped?.length) {
+      const archive = el("details", "", "workspace-block");
+      rememberDisclosure(archive, "voice-skipped");
+      const summary = el("summary", "Skipped posts · " + skipped.length);
+      summary.id = "voice-skipped";
+      archive.append(summary);
+      for (const entry of skipped) {
+        const item = el("div", "", "workspace-item voice-skipped");
+        const restore = el("button", "Restore to queue", "button");
+        restore.type = "button";
+        restore.addEventListener("click", async () => {
+          if (!await saveEvent({ step: "voice_review", draft_id: entry.id, decision: "reopened" })) return;
+          render();
+          byId("voice-review-" + entry.id)?.focus();
+        });
+        item.append(el("h4", entry.title), restore);
+        archive.append(item);
+      }
+      section.append(archive);
+    }
     if (slots?.length) section.append(workspaceBlock("Finance Nights content calendar", slots, "", voiceProposal));
     const handoff = voiceHandoff();
     if (handoff) section.append(handoff);
@@ -1527,35 +1551,109 @@ function renderWorkspaceSection() {
   byId("records").replaceChildren(section);
 }
 
+function voiceImages(proposal) {
+  const images = proposal.images || (proposal.media_url && proposal.format === "image"
+    ? [{ url: proposal.media_url, alt: proposal.media_alt || proposal.title }] : []);
+  if (!images.length) return null;
+  const gallery = el("div", "", "voice-images");
+  const slides = el("div", "", "voice-slides");
+  for (const { url, alt } of images) {
+    const frame = el("div");
+    const image = el("img");
+    image.src = url;
+    image.alt = alt;
+    image.loading = "lazy";
+    frame.append(image);
+    slides.append(frame);
+  }
+  gallery.append(slides);
+  if (images.length > 1) {
+    slides.tabIndex = 0;
+    slides.role = "region";
+    slides.setAttribute("aria-label", "Slides for " + proposal.title);
+    const controls = el("div", "", "voice-slider-controls");
+    const prev = el("button", "Previous", "button");
+    const next = el("button", "Next", "button");
+    prev.type = next.type = "button";
+    const position = el("span", "", "detail");
+    position.setAttribute("aria-live", "polite");
+    let index = 0;
+    const sync = () => {
+      index = Math.max(0, Math.min(images.length - 1, Math.round(slides.scrollLeft / (slides.clientWidth || 1))));
+      position.textContent = "Slide " + (index + 1) + " of " + images.length;
+      prev.setAttribute("aria-disabled", index === 0);
+      next.setAttribute("aria-disabled", index === images.length - 1);
+    };
+    prev.addEventListener("click", () => slides.scrollTo({ left: Math.max(0, index - 1) * slides.clientWidth }));
+    next.addEventListener("click", () => slides.scrollTo({ left: Math.min(images.length - 1, index + 1) * slides.clientWidth }));
+    slides.addEventListener("scroll", sync, { passive: true });
+    sync();
+    controls.append(prev, position, next);
+    gallery.append(controls);
+  }
+  return gallery;
+}
+
+function voiceComparison(proposal) {
+  const prior = proposal.previous_versions?.at(-1);
+  if (!prior) return null;
+  const details = el("details", "", "voice-details");
+  details.append(el("summary", "Compare versions"));
+  const columns = el("div", "", "voice-comparison");
+  const version = (label, entry) => {
+    const column = el("section");
+    column.append(el("h5", label));
+    const images = voiceImages(entry);
+    if (images) column.append(images);
+    else if (entry.media_url) column.append(action("Open " + label.toLowerCase() + " media", entry.media_url, entry.title));
+    if (entry.caption) column.append(el("p", entry.caption, "draft-text"));
+    return column;
+  };
+  columns.append(version("Previous version", prior), version("New version", proposal));
+  details.append(columns);
+  if (proposal.previous_versions.length > 1) {
+    const earlier = el("details", "", "voice-details");
+    earlier.append(el("summary", "Earlier versions"), ...proposal.previous_versions.slice(0, -1).reverse()
+      .map((entry, i) => version("Earlier version " + (i + 1), entry)));
+    details.append(earlier);
+  }
+  return details;
+}
+
 function voiceProposal(proposal) {
   const slot = proposal.format === "slot";
   const item = el("article", "", "workspace-item voice-item");
   const review = voiceReviews.get(proposal.id);
-  const type = { post: "Post", image: "Image post", reel: "Reel", slot: "Dated placeholder · No final copy" }[proposal.format];
+  const images = proposal.images || (proposal.media_url && proposal.format === "image"
+    ? [{ url: proposal.media_url, alt: proposal.media_alt || proposal.title }] : []);
+  const type = { post: "Post", image: images.length > 1 ? "Image post · " + images.length + " images" : "Image post",
+    reel: "Reel", slot: "Dated placeholder · No final copy" }[proposal.format];
   const identity = el("div", "", "voice-identity");
-  if (proposal.media_url && proposal.format === "image") {
+  if (images.length) {
     const thumb = el("img", "", "voice-thumb");
-    thumb.src = proposal.media_url;
+    thumb.src = images[0].url;
     thumb.alt = "";
     thumb.loading = "lazy";
     identity.append(thumb);
   }
   const title = el("div");
-  title.append(el("p", type, "detail"), el("h4", proposal.title),
-    el("p", !review ? "Awaiting Fahad’s approval" : review.decision === "approved" ? "Approved · not published"
-      : "Change requested · " + statusName(review.category), "tag voice-state " + (review?.decision === "approved" ? "submitted" : "check")));
+  const heading = el("h4", proposal.title);
+  heading.id = "voice-review-" + proposal.id;
+  heading.tabIndex = -1;
+  title.append(el("p", type, "detail"), heading,
+    el("p", review?.decision === "approved" ? "Approved · not published"
+      : review?.decision === "changes_requested" ? "Changes requested"
+      : proposal.previous_versions?.length ? "New version ready" : "Awaiting Fahad’s approval",
+      "tag voice-state " + (review?.decision === "approved" ? "submitted" : "check")));
   identity.append(title);
   item.append(identity);
   if (proposal.caveat) item.append(el("p", proposal.caveat, "voice-caveat"));
   const details = el("details", "", "voice-details");
   rememberDisclosure(details, "voice:" + proposal.id);
-  details.append(el("summary", slot ? "View planning notes" : proposal.format === "image" ? "Review image and caption" : "Review draft"));
-  if (proposal.media_url && proposal.format === "image") {
-    const image = el("img");
-    image.src = proposal.media_url;
-    image.alt = proposal.media_alt || proposal.title;
-    image.loading = "lazy";
-    details.append(image);
+  details.append(el("summary", slot ? "View planning notes"
+    : images.length ? (images.length > 1 ? "Review images and caption" : "Review image and caption") : "Review draft"));
+  if (images.length) {
+    details.append(voiceImages(proposal));
   } else if (proposal.media_url && proposal.format === "reel") {
     if (proposal.media_url.startsWith("/voice-media/")) {
       const video = el("video");
@@ -1576,7 +1674,8 @@ function voiceProposal(proposal) {
     ? el("p", proposal.caption, "draft-text")
     : workspaceCopy("Proposed caption", proposal.caption, "Copy caption"));
   item.append(details);
-  if (review?.note) item.append(el("p", review.note, "voice-review-note voice-caveat draft-text"));
+  const comparison = voiceComparison(proposal);
+  if (comparison) item.append(comparison);
   item.append(voiceReviewControls(proposal, review));
   return item;
 }
@@ -1586,62 +1685,166 @@ function voiceReviewControls(proposal, review) {
   const approve = el("button", review?.decision === "approved" ? "Approved" : "Approve", "button primary");
   approve.type = "button";
   approve.disabled = historyEvents === null || review?.decision === "approved";
-  const request = el("details", "", "voice-request");
+  const skip = el("button", "Skip", "button");
+  skip.type = "button";
+  skip.disabled = historyEvents === null;
   const key = "voice-change:" + proposal.id;
-  rememberDisclosure(request, key);
-  const summary = el("summary", "Request a change");
-  summary.className = "button";
+  const summary = el("button", "Change it", "button");
+  summary.type = "button";
   const form = el("form", "", "voice-feedback-form");
-  const category = el("label", "Change type");
-  const select = el("select");
-  const held = voiceForms.get(proposal.id) || {};
-  optionList(select, [["wording", "Wording"], ["tone", "Tone"], ["visual", "Visual"]], held.category || review?.category || "wording");
-  category.append(select);
-  const label = el("label", "What should change?");
+  form.id = "voice-form-" + proposal.id;
+  summary.setAttribute("aria-controls", form.id);
+  const showForm = (open) => {
+    form.hidden = !open;
+    summary.setAttribute("aria-expanded", String(open));
+    disclosureState.set(key, open);
+  };
+  showForm(disclosureState.get(key) === true);
+  summary.addEventListener("click", () => showForm(form.hidden));
+  const held = voiceForms.get(proposal.id) || { change: [], how: [], note: "" };
+  const rememberForm = () => voiceForms.set(proposal.id, held);
+  const chips = (legend, key, options) => {
+    const group = el("fieldset", "", "voice-picks");
+    group.append(el("legend", legend));
+    for (const value of options) {
+      const label = el("label", "", "voice-chip");
+      const input = el("input");
+      input.type = "checkbox";
+      input.checked = held[key].includes(value);
+      input.addEventListener("change", () => {
+        held[key] = options.filter((option) => option === value ? input.checked : held[key].includes(option));
+        rememberForm();
+      });
+      label.append(input, el("span", value));
+      group.append(label);
+    }
+    return group;
+  };
+  const changes = chips("What to change", "change", ["Words", "Picture", "Reel", "Hook", "Length"]);
+  const directions = chips("How", "how", ["Warmer", "More direct", "Shorter", "Fewer numbers", "Less text on the picture", "More visual", "Different opening"]);
+  const label = el("label", "Anything else? (optional)", "voice-note-label");
   const note = el("textarea");
-  note.required = true;
   note.maxLength = 600;
   note.rows = 3;
-  note.value = held.note ?? review?.note ?? "";
-  const rememberForm = () => voiceForms.set(proposal.id, { category: select.value, note: note.value });
-  select.addEventListener("change", rememberForm);
-  note.addEventListener("input", rememberForm);
+  note.placeholder = "For example: use fewer numbers on slide two.";
+  note.value = held.note;
+  note.addEventListener("input", () => { held.note = note.value; rememberForm(); });
   label.append(note);
-  const send = el("button", "Save change request", "button primary");
+  const mic = el("button", "Dictate note", "button");
+  mic.type = "button";
+  const micStatus = el("p", "", "detail");
+  micStatus.setAttribute("aria-live", "polite");
+  mic.addEventListener("click", async () => {
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const unavailable = "On-device dictation is unavailable here. Type, or use your device’s keyboard dictation.";
+    if (!Recognition?.available) { micStatus.textContent = unavailable; return; }
+    mic.disabled = true;
+    try {
+      if (await Recognition.available({ langs: ["en-US"], processLocally: true }) !== "available") {
+        micStatus.textContent = unavailable;
+        mic.disabled = false;
+        return;
+      }
+      const recognition = new Recognition();
+      recognition.lang = "en-US";
+      recognition.processLocally = true;
+      recognition.onresult = (event) => {
+        note.value = (note.value.trimEnd() + " " + event.results[0][0].transcript.trim()).trimStart().slice(0, note.maxLength);
+        note.dispatchEvent(new Event("input"));
+        micStatus.textContent = "Transcript added. Check it before sending.";
+      };
+      recognition.onerror = () => { micStatus.textContent = unavailable; };
+      recognition.onend = () => { mic.disabled = false; };
+      renderSignal.signal.addEventListener("abort", () => recognition.abort(), { once: true });
+      recognition.start();
+      micStatus.textContent = "Listening on this device…";
+    } catch {
+      micStatus.textContent = unavailable;
+      mic.disabled = false;
+    }
+  });
+  const relayEnabled = payload?.workspace?.voice_relay_enabled;
+  const hint = el("p", relayEnabled
+    ? "Your choices, note and post title go privately through Chief of Staff to LinkedIn Voice. Nothing is published."
+    : "You can save a request now. It won’t be forwarded until you restrict sharing.", "detail");
+  hint.id = "voice-handoff-" + proposal.id;
+  note.setAttribute("aria-describedby", hint.id);
+  const confirmation = el("div", "", "voice-review-result");
+  confirmation.setAttribute("aria-live", "polite");
+  const showRequest = (saved) => {
+    confirmation.replaceChildren();
+    if (saved?.decision !== "changes_requested") return;
+    const forwarded = voiceForwarded.has(saved.request_id);
+    const status = !saved.request_id ? "Saved in Workspace · Not forwarded"
+      : forwarded ? "Forwarded for Chief of Staff to relay" : "Saved · Awaiting private handoff";
+    const quote = [
+      saved.change?.length ? "Change: " + saved.change.join(", ") : "",
+      saved.how?.length ? "How: " + saved.how.join(", ") : "",
+      saved.note ? "Note: " + saved.note : "",
+    ].filter(Boolean).join("\n");
+    confirmation.append(el("p", status, "detail"));
+    if (saved.request_id && !forwarded && !relayEnabled) {
+      confirmation.append(el("p", "To let this reach LinkedIn Voice, open Share and choose Only people with access.", "detail"));
+    }
+    confirmation.append(el("blockquote", quote, "voice-review-note voice-caveat draft-text"));
+  };
+  showRequest(review);
+  const error = el("p", "", "inline-warning");
+  error.setAttribute("role", "alert");
+  error.hidden = true;
+  const send = el("button", "Send", "button primary");
   send.type = "submit";
   send.disabled = historyEvents === null;
   const save = async (values) => {
     if (saving) return;
-    approve.disabled = send.disabled = true;
+    error.hidden = true;
+    approve.disabled = skip.disabled = send.disabled = true;
     if (!await saveEvent({ step: "voice_review", draft_id: proposal.id, ...values })) {
-      approve.disabled = review?.decision === "approved";
-      send.disabled = false;
+      approve.disabled = voiceReviews.get(proposal.id)?.decision === "approved";
+      skip.disabled = send.disabled = false;
+      error.textContent = "Could not save. Try again.";
+      error.hidden = false;
       return;
     }
     voiceForms.delete(proposal.id);
-    disclosureState.set(key, false);
-    request.open = false;
+    note.value = "";
+    showForm(false);
     const item = controls.closest(".voice-item");
     if (!item || view !== "voice") return;
+    if (values.decision === "skipped") {
+      render();
+      byId("voice-skipped")?.focus();
+      return;
+    }
     const status = item.querySelector(".voice-state");
-    status.textContent = values.decision === "approved" ? "Approved · not published" : "Change requested · " + statusName(values.category);
+    status.textContent = values.decision === "approved" ? "Approved · not published" : "Changes requested";
     status.classList.toggle("submitted", values.decision === "approved");
     status.classList.toggle("check", values.decision !== "approved");
-    item.querySelector(".voice-review-note")?.remove();
-    if (values.note) controls.before(el("p", values.note, "voice-review-note voice-caveat draft-text"));
+    showRequest(voiceReviews.get(proposal.id));
     approve.disabled = values.decision === "approved";
     approve.textContent = approve.disabled ? "Approved" : "Approve";
-    send.disabled = false;
+    skip.disabled = send.disabled = false;
+    held.change = [];
+    held.how = [];
+    held.note = "";
+    form.querySelectorAll('input[type="checkbox"]').forEach((input) => { input.checked = false; });
     summary.focus({ preventScroll: true });
   };
   approve.addEventListener("click", () => save({ decision: "approved" }));
+  skip.addEventListener("click", () => save({ decision: "skipped" }));
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    if (note.value.trim()) save({ decision: "changes_requested", category: select.value, note: note.value.trim() });
+    if (held.change.length || held.how.length || note.value.trim()) {
+      save({ decision: "changes_requested", change: held.change, how: held.how, note: note.value.trim() });
+    }
+    else {
+      error.textContent = "Pick a change or add a note.";
+      error.hidden = false;
+      note.focus();
+    }
   });
-  form.append(category, label, send);
-  request.append(summary, form);
-  controls.append(approve, request);
+  form.append(changes, directions, label, mic, micStatus, hint, error, send);
+  controls.append(approve, summary, skip, form, confirmation);
   return controls;
 }
 

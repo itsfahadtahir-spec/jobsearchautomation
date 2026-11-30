@@ -1,14 +1,18 @@
+import argparse
 import json
 import re
 import sqlite3
 from contextlib import closing
 from datetime import date, datetime, timezone
+from pathlib import Path
 from uuid import uuid4
 
 
 ROLE_STEPS = {"easy_apply", "message_sent", "reply_received", "follow_up_due", "referral_received"}
 CONTACT_STEPS = {"request_sent", "accepted", "declined", "no_response"}
 OUTREACH_STATUSES = {"not_started", "sent", "no_reply", "replied"}
+VOICE_CHANGES = ("Words", "Picture", "Reel", "Hook", "Length")
+VOICE_DIRECTIONS = ("Warmer", "More direct", "Shorter", "Fewer numbers", "Less text on the picture", "More visual", "Different opening")
 
 
 class Progress:
@@ -34,9 +38,43 @@ class Progress:
 
     def record(self, event):
         with closing(self.connect()) as db, db:
-            db.execute("INSERT INTO events(at, event) VALUES (?, ?)", (
-                datetime.now(timezone.utc).isoformat(), json.dumps(event, ensure_ascii=False),
-            ))
+            self.insert(db, event)
+
+    @staticmethod
+    def insert(db, event):
+        db.execute("INSERT INTO events(at, event) VALUES (?, ?)", (
+            datetime.now(timezone.utc).isoformat(), json.dumps(event, ensure_ascii=False),
+        ))
+
+    @staticmethod
+    def pending_voice_requests(db):
+        return [
+            json.loads(body) for (body,) in db.execute("""
+                SELECT event FROM events
+                WHERE json_extract(event, '$.step') = 'voice_review'
+                  AND json_extract(event, '$.decision') = 'changes_requested'
+                  AND json_extract(event, '$.request_id') IS NOT NULL
+                  AND json_extract(event, '$.request_id') NOT IN (
+                    SELECT json_extract(event, '$.request_id') FROM events
+                    WHERE json_extract(event, '$.step') = 'voice_request_forwarded'
+                  )
+                ORDER BY id
+            """)
+        ]
+
+    def voice_queue(self, forwarded=None):
+        if not self.path.is_file():
+            raise FileNotFoundError(self.path)
+        with closing(self.connect()) as db, db:
+            if forwarded is not None:
+                db.execute("BEGIN IMMEDIATE")
+            pending = self.pending_voice_requests(db)
+            if forwarded is None:
+                return pending
+            if not any(e["request_id"] == forwarded for e in pending):
+                return False
+            self.insert(db, {"step": "voice_request_forwarded", "request_id": forwarded})
+            return True
 
 
 def validate_event(data, tracker, history, post_url, clean_text):
@@ -67,17 +105,24 @@ def validate_event(data, tracker, history, post_url, clean_text):
         return {"step": step, "post_id": post_id}
     if step == "voice_review":
         draft_id, decision = data.get("draft_id"), data.get("decision")
-        if not any(p["id"] == draft_id for p in tracker["workspace"]["voice"]):
+        proposal = next((p for p in tracker["workspace"]["voice"] if p["id"] == draft_id), None)
+        if not proposal:
             raise ValueError
         event = {"step": step, "draft_id": draft_id, "decision": decision}
-        if decision == "approved":
+        if decision in ("approved", "skipped", "reopened"):
             return event
-        category, note = data.get("category"), data.get("note")
-        if decision != "changes_requested" or category not in ("wording", "tone", "visual"):
+        note = data.get("note", "")
+        change, how = data.get("change", []), data.get("how", [])
+        if (decision != "changes_requested" or not isinstance(note, str) or len(note) > 600
+                or not isinstance(change, list) or len(change) > len(VOICE_CHANGES)
+                or not isinstance(how, list) or len(how) > len(VOICE_DIRECTIONS)
+                or any(value not in VOICE_CHANGES for value in change)
+                or any(value not in VOICE_DIRECTIONS for value in how)
+                or not (note.strip() or change or how)):
             raise ValueError
-        if not isinstance(note, str) or not note.strip() or len(note) > 600:
-            raise ValueError
-        return {**event, "category": category, "note": clean_text(note.strip())}
+        return {**event, "request_id": uuid4().hex, "title": proposal["title"], "note": clean_text(note.strip()),
+                "change": [value for value in VOICE_CHANGES if value in change],
+                "how": [value for value in VOICE_DIRECTIONS if value in how]}
     if step == "outreach_status":
         status, profile = data.get("status"), data.get("profile")
         if not isinstance(status, str) or status not in OUTREACH_STATUSES:
@@ -118,3 +163,15 @@ def validate_event(data, tracker, history, post_url, clean_text):
     if not person:
         raise ValueError
     return {**event, "profile": profile, "person": person["name"]}
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Inspect or acknowledge the private LinkedIn Voice queue.")
+    parser.add_argument("--db", type=Path, required=True)
+    parser.add_argument("--forwarded", metavar="REQUEST_ID")
+    args = parser.parse_args()
+    result = Progress(args.db).voice_queue(args.forwarded)
+    if args.forwarded is None:
+        print(json.dumps(result, ensure_ascii=False))
+    elif not result:
+        parser.exit(1, "No matching pending request.\n")
