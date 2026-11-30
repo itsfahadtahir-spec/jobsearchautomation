@@ -27,22 +27,25 @@
   </header>
   <main class="shell">
     <div class="intro">
-      <p class="eyebrow">Fahad Tahir · Job search workspace</p>
       <h1>Job Hunter</h1>
       <p class="intro-copy">A 25-day sprint for applications, outreach, and LinkedIn activity.</p>
       <p class="freshness" id="freshness" aria-live="polite">Loading tracker data…</p>
     </div>
     <section id="workspace" aria-labelledby="view-title" class="workspace">
-      <div class="navigation" aria-label="Tracker views">
-        <button class="view" type="button" data-view="sprint" aria-pressed="true">Sprint</button>
-        <button class="view" type="button" data-view="applied" aria-pressed="false">Applied roles</button>
-        <button class="view" id="people-view" type="button" data-view="people" aria-pressed="false">People &amp; outreach</button>
-        <button class="view" id="linkedin-view" type="button" data-view="linkedin" aria-pressed="false">LinkedIn apply</button>
-        <button class="view" id="external-view" type="button" data-view="external" aria-pressed="false">External applications</button>
-        <button class="view" id="roles-view" type="button" data-view="roles" aria-pressed="false">All roles</button>
-        <button class="view" type="button" data-view="audit" aria-pressed="false">Application audit</button>
-      </div>
+      <nav class="navigation" aria-label="Tracker views">
+        <a class="view" href="#sprint" data-view="sprint" aria-current="page">Sprint</a>
+        <a class="view" href="#applied" data-view="applied">Applied roles</a>
+        <a class="view" id="people-view" href="#people" data-view="people">People &amp; outreach</a>
+        <a class="view" id="linkedin-view" href="#linkedin" data-view="linkedin">LinkedIn apply</a>
+        <a class="view" id="external-view" href="#external" data-view="external">External applications</a>
+        <a class="view" id="roles-view" href="#roles" data-view="roles">All roles</a>
+        <a class="view" href="#audit" data-view="audit">Application audit</a>
+      </nav>
       <div class="panel">
+        <div class="panel-navigation" id="panel-navigation" hidden>
+          <button type="button" class="button" id="back-view">← Back to Sprint</button>
+          <button type="button" class="button" id="list-view" hidden>All applied roles</button>
+        </div>
         <div class="panel-head">
           <div><h2 id="view-title" tabindex="-1">Sprint</h2><p id="view-description" class="panel-copy">See what’s done, what’s waiting, and what to do next.</p></div>
           <span class="result-count" id="result-count" aria-live="polite"></span>
@@ -70,6 +73,7 @@
               <option value="stretch">Stretch</option>
             </select>
           </label>
+          <button type="button" class="button" id="clear-filters" hidden>Clear filters</button>
         </div>
         <div id="notice" class="notice" role="status" hidden></div>
         <p id="write-error" class="notice" role="alert" hidden></p>

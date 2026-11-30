@@ -34,6 +34,7 @@ const viewState = {
   roles: { query: "", category: "all", status: "all", fit: "all" },
   people: { query: "", category: "active" },
 };
+const defaultViewState = structuredClone(viewState);
 const pageInfo = {
   sprint: ["25-day sprint", "See what’s done, what’s waiting, and what to do next."],
   applied: ["Applied roles", "Recorded submissions by Job Hunter and the Easy Applies you marked done."],
@@ -43,7 +44,16 @@ const pageInfo = {
   roles: ["All roles", "Browse listings by application route, status and fit."],
   people: ["People & outreach", "Find each person’s profile, the role they’re tied to, and what to send right under their link."],
 };
-let view = Object.hasOwn(viewState, location.hash.slice(1)) ? location.hash.slice(1) : "sprint";
+function hashView() {
+  const hash = location.hash.slice(1);
+  return Object.hasOwn(viewState, hash) ? hash : "sprint";
+}
+
+let view = hashView();
+const savedEntry = history.state?.jobHunter;
+if (savedEntry?.view === view) Object.assign(viewState[view], savedEntry.filters);
+let previousView = savedEntry?.view === view ? savedEntry.previousView || "" : "";
+let focusedRole = savedEntry?.view === view ? savedEntry.role || "" : "";
 let payload = null;
 let historyEvents = null;
 let checkoffs = new Map();
@@ -55,7 +65,8 @@ let renderSignal = new AbortController();
 let saveFeedbackTimer;
 let refreshing = false;
 let openPrep = null;
-let openAppliedOutreach = "";
+let postDraft = {};
+const disclosureState = new Map();
 const reviewed = new Set();
 const expandedDrafts = new Set();
 try {
@@ -777,7 +788,21 @@ function renderApplied(roles) {
       fallback.hidden = true;
       image.addEventListener("error", () => { image.hidden = true; fallback.hidden = false; }, { once: true });
       const caption = el("figcaption", role.proof.length > 1 ? "Application receipt " + (i + 1) : "Application receipt");
-      caption.append(action("Open full size", url, role.title));
+      const zoom = el("button", "", "button");
+      zoom.type = "button";
+      const zoomKey = "receipt:" + role.id + ":" + i;
+      const updateZoom = () => {
+        const expanded = disclosureState.get(zoomKey) === true;
+        figure.classList.toggle("expanded", expanded);
+        zoom.setAttribute("aria-expanded", String(expanded));
+        zoom.textContent = expanded ? "Fit receipt" : "Enlarge receipt";
+      };
+      zoom.addEventListener("click", () => {
+        disclosureState.set(zoomKey, !disclosureState.get(zoomKey));
+        updateZoom();
+      });
+      updateZoom();
+      caption.append(zoom);
       figure.append(caption, image, fallback);
       receipts.append(figure);
     }
@@ -802,6 +827,7 @@ function renderApplied(roles) {
       appendAnswers(answers, entries.slice(0, 3));
       if (entries.length > 3) {
         const more = el("details", "", "nested-drafts");
+        rememberDisclosure(more, "answers:" + role.id);
         more.append(el("summary", "Show " + (entries.length - 3) + " more " + (entries.length === 4 ? "answer" : "answers")));
         appendAnswers(more, entries.slice(3));
         answers.append(more);
@@ -812,6 +838,7 @@ function renderApplied(roles) {
     evidence.append(receipts, answers);
     card.append(evidence);
     const trail = el("details", "", "nested-drafts");
+    rememberDisclosure(trail, "trail:" + role.id);
     trail.append(el("summary", "Application trail & form details"), auditPanel(role, false));
     card.append(trail);
     const outreach = el("section", "", "applied-outreach");
@@ -820,7 +847,7 @@ function renderApplied(roles) {
     showDrafts(drafts, role);
     if (drafts.childElementCount) {
       const details = el("details", "", "nested-drafts");
-      details.open = role.id === openAppliedOutreach;
+      rememberDisclosure(details, "drafts:" + role.id, role.id === focusedRole);
       details.append(el("summary", "Messages to send · " + draftCount(role)), drafts);
       outreach.append(details);
     }
@@ -853,6 +880,13 @@ function field(title, type, maxLength) {
   return [label, input];
 }
 
+function rememberDisclosure(details, key, initiallyOpen = false) {
+  details.open = disclosureState.get(key) ?? initiallyOpen;
+  details.addEventListener("toggle", () => {
+    if (details.isConnected) disclosureState.set(key, details.open);
+  });
+}
+
 function postLog(today) {
   const panel = el("section", "", "sprint-box");
   panel.append(el("h3", "LinkedIn Voice posts"),
@@ -862,7 +896,10 @@ function postLog(today) {
   const [topicLabel, topic] = field("Topic", "text", 180);
   const [urlLabel, url] = field("LinkedIn post link", "url", 1000);
   const [observedLabel, observed] = field("Observed impact (optional)", "text", 400);
-  day.value = today;
+  for (const [key, input] of Object.entries({ day, topic, url, observed })) {
+    input.value = postDraft[key] ?? (key === "day" ? today : "");
+    input.addEventListener("input", () => { postDraft[key] = input.value; });
+  }
   day.max = today;
   observed.required = false;
   const submit = el("button", "Log published post", "button primary");
@@ -873,6 +910,7 @@ function postLog(today) {
     evt.preventDefault();
     submit.disabled = true;
     if (await saveEvent({ step: "post_logged", day: day.value, topic: topic.value, url: url.value, observed: observed.value })) {
+      postDraft = {};
       render();
       byId("records").querySelector(".post-form button").focus();
     } else {
@@ -902,23 +940,55 @@ function postLog(today) {
   return panel;
 }
 
-function goTo(target, settings = {}, updateHistory = true) {
+function rememberView(focus = "") {
+  history.replaceState({ jobHunter: {
+    view, filters: { ...viewState[view] }, previousView, role: focusedRole, scroll: window.scrollY, focus,
+  } }, "");
+}
+
+function goTo(target, settings = {}, role = "", trigger = null) {
+  const before = view;
+  const changed = target !== view || role !== focusedRole;
+  if (changed) rememberView(trigger?.dataset.navAnchor);
   view = target;
+  focusedRole = role;
+  if (role) disclosureState.set("drafts:" + role, true);
   Object.assign(viewState[target], settings);
-  if (updateHistory && location.hash !== "#" + target) window.history.pushState(null, "", "#" + target);
+  if (changed) {
+    previousView = before;
+    history.pushState({ jobHunter: { view, filters: { ...viewState[view] }, previousView, role } }, "", "#" + view);
+  } else {
+    rememberView();
+  }
   showWriteError("");
   render();
   byId("view-title").focus({ preventScroll: true });
   byId("workspace").scrollIntoView({ block: "start" });
 }
 
+function restoreView() {
+  view = hashView();
+  const entry = history.state?.jobHunter;
+  const saved = entry?.view === view ? entry : null;
+  previousView = saved?.previousView || "";
+  focusedRole = saved?.role || "";
+  if (saved?.filters) Object.assign(viewState[view], saved.filters);
+  showWriteError("");
+  render();
+  const trigger = saved?.focus && document.querySelector(`[data-nav-anchor="${CSS.escape(saved.focus)}"]`);
+  (trigger || byId("view-title")).focus({ preventScroll: true });
+  if (Number.isFinite(saved?.scroll)) window.scrollTo(0, saved.scroll);
+  else byId("workspace").scrollIntoView({ block: "start" });
+}
+
 function sprintShortcut(label, caption, target, settings = {}) {
   const button = el("button", "", "metric sprint-shortcut");
   button.type = "button";
+  button.dataset.navAnchor = "sprint-" + target;
   button.append(el("strong", label), el("span", caption, "metric-caption"));
   button.addEventListener("click", () => goTo(target, {
     query: "", category: target === "people" ? "active" : "all", status: "all", fit: "all", ...settings,
-  }));
+  }, "", button));
   return button;
 }
 
@@ -933,7 +1003,8 @@ function ownerActions(roles) {
     const item = el("li");
     const audit = el("button", "View application trail", "button");
     audit.type = "button";
-    audit.addEventListener("click", () => goTo("audit", { query: role.company + " " + role.title }));
+    audit.dataset.navAnchor = "audit-" + role.id;
+    audit.addEventListener("click", () => goTo("audit", { query: role.company + " " + role.title }, "", audit));
     item.append(
       el("p", role.company + " · " + role.title, "name"),
       el("p", role.owner_action.reason, "owner-action-reason"),
@@ -961,10 +1032,8 @@ function outreachAfterApplying(roles) {
       heading.append(companyMark(role.company), record);
       const link = el("button", "Receipt & drafts", "button");
       link.type = "button";
-      link.addEventListener("click", () => {
-        openAppliedOutreach = role.id;
-        goTo("applied", { query: role.company + " " + role.title, category: "all", status: "all", fit: "all" });
-      });
+      link.dataset.navAnchor = "receipt-" + role.id;
+      link.addEventListener("click", () => goTo("applied", defaultViewState.applied, role.id, link));
       row.append(heading, contactLinks(role), link);
       rows.append(row);
     }
@@ -973,6 +1042,7 @@ function outreachAfterApplying(roles) {
   section.append(list(roles.slice(0, 3)));
   if (roles.length > 3) {
     const more = el("details", "", "sprint-disclosure");
+    rememberDisclosure(more, "sprint-outreach");
     more.append(el("summary", "See " + (roles.length - 3) + " more applied roles and their contacts"), list(roles.slice(3)));
     section.append(more);
   }
@@ -1011,6 +1081,7 @@ function renderSprint() {
   const start = dates[0] && dates[0] < today ? dates[0] : today;
   const firstDay = new Date(start + "T00:00:00Z");
   const activity = el("details", "", "sprint-box sprint-disclosure");
+  rememberDisclosure(activity, "sprint-activity");
   activity.append(el("summary", "25-day activity log"), el("p", "Days are in UAE time. Checkoffs are self-reported. Site transcripts are in Application audit.", "detail"));
   const list = el("div", "", "sprint-days");
   const dayCount = 25;
@@ -1047,6 +1118,7 @@ function renderSprint() {
       continue;
     }
     const details = el("details", "", "sprint-day");
+    rememberDisclosure(details, "sprint-day:" + day);
     details.append(el("summary", title + " — " + counts));
     const entries = el("ul");
     entries.append(...events.map((event) => el("li", event.text)));
@@ -1062,6 +1134,7 @@ function renderSprint() {
     sprintShortcut("People & outreach", "Open profiles, drafts and follow-ups", "people"),
   );
   const tracking = el("details", "", "sprint-disclosure sprint-box");
+  rememberDisclosure(tracking, "sprint-breakdown");
   const metrics = el("div", "", "sprint-shortcuts secondary-shortcuts");
   metrics.append(
     sprintShortcut(waiting.filter((r) => r.route === "check" && r.linkedin_url).length + " to verify", "Job Hunter checks unconfirmed LinkedIn listings", "linkedin", { category: "check" }),
@@ -1081,6 +1154,7 @@ function renderSprint() {
   const needsOwner = waiting.filter((role) => role.owner_action);
   if (needsOwner.length) grid.append(ownerActions(needsOwner));
   const postsPanel = el("details", "", "sprint-disclosure sprint-box");
+  rememberDisclosure(postsPanel, "sprint-posts");
   postsPanel.append(el("summary", "LinkedIn Voice post log"), postLog(today));
   grid.append(next);
   if (submissions.length) grid.append(outreachAfterApplying(submissions));
@@ -1099,10 +1173,18 @@ function render() {
   const audit = view === "audit";
   const simple = view === "sprint";
   const selection = viewState[view];
-  document.querySelectorAll("[data-view]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.view === view));
+  document.querySelectorAll("[data-view]").forEach((link) => {
+    if (link.dataset.view === view) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  });
+  byId("panel-navigation").hidden = simple;
+  const backView = Object.hasOwn(pageInfo, previousView) && previousView !== view ? previousView : "sprint";
+  byId("back-view").textContent = "← Back to " + (backView === "sprint" ? "Sprint" : pageInfo[backView][0]);
+  byId("list-view").hidden = !applied || !focusedRole;
   byId("view-title").textContent = pageInfo[view][0];
   byId("view-description").textContent = pageInfo[view][1];
-  byId("filters").hidden = simple;
+  byId("filters").hidden = simple || (applied && Boolean(focusedRole));
+  byId("clear-filters").hidden = Object.entries(defaultViewState[view]).every(([key, value]) => value === selection[key]);
   byId("notice").hidden = true;
   if (simple) {
     if (payload) renderSprint();
@@ -1146,6 +1228,7 @@ function render() {
     optionList(byId("status"), options, selection.status);
     byId("fit").value = selection.fit;
     rows = candidates.filter((r) =>
+      (!focusedRole || r.id === focusedRole) &&
       (selection.category === "all" || r.route === selection.category ||
         (selection.category === "no_linkedin" && r.route === "check" && !r.linkedin_url && !isSubmitted(r) && !r.ineligible_reason)) &&
       (selection.status === "all" || recordedStatus(r) === selection.status || (selection.status === "open" && !isSubmitted(r) && !r.ineligible_reason)) &&
@@ -1215,17 +1298,44 @@ async function refresh(manual = false) {
   }
 }
 
-document.querySelectorAll("[data-view]").forEach((button) => button.addEventListener("click", () => {
-  goTo(button.dataset.view);
-}));
-window.addEventListener("hashchange", () => {
-  const target = location.hash.slice(1) || "sprint";
-  if (Object.hasOwn(viewState, target) && view !== target) goTo(target, {}, false);
+document.querySelectorAll("[data-view]").forEach((link) => {
+  link.dataset.navAnchor = "tab-" + link.dataset.view;
+  link.addEventListener("click", (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (view === "applied" && link.dataset.view === view && focusedRole) {
+      byId("list-view").click();
+      return;
+    }
+    goTo(link.dataset.view, {}, "", link);
+  });
+});
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+window.addEventListener("popstate", restoreView);
+byId("back-view").addEventListener("click", () => {
+  if (Object.hasOwn(viewState, previousView) && previousView !== view) history.back();
+  else goTo("sprint");
+});
+byId("list-view").addEventListener("click", () => {
+  focusedRole = "";
+  goTo("applied", defaultViewState.applied);
+});
+byId("clear-filters").addEventListener("click", () => {
+  Object.assign(viewState[view], defaultViewState[view]);
+  rememberView();
+  render();
+  byId("query").focus();
+});
+document.querySelector(".skip").addEventListener("click", (event) => {
+  event.preventDefault();
+  byId("view-title").focus({ preventScroll: true });
+  byId("workspace").scrollIntoView({ block: "start" });
 });
 for (const id of ["query", "category", "status", "fit"]) {
   const input = byId(id);
   input.addEventListener(id === "query" ? "input" : "change", () => {
     viewState[view][id] = input.value;
+    rememberView();
     render();
   });
 }
