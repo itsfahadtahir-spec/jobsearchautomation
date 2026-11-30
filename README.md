@@ -32,6 +32,7 @@ The server detects updated files on the next request. The page checks every minu
 | `uae-job-hunt/application-proof.csv` (optional) | `role_url,screenshot_url` for an authenticated Devin image attachment; optionally use `screenshot_path` for a reviewed image in `uae-job-hunt/confirmations/`. An attachment with a matching local filename is served inline from that directory. Files are only served if mapped to a known role. |
 | `uae-job-hunt/eligibility.csv` (optional) | `role_url,reason` for hard eligibility exclusions. This removes the role from the action queue while preserving its record. |
 | `uae-job-hunt/application-handoffs.csv` (optional) | `role_url,reason,next_step` for cases that explicitly need Fahad. Keep the reason and next step shareable; don't include private form answers. Submitted and ineligible roles do not show an outstanding handoff. |
+| `uae-job-hunt/submitted-answers.csv` (optional) | `role_url,question,answer_entered,recovered_from`. Log exact, reviewed, shareable answers actually entered, or `not recoverable`; never infer from drafts or upload private form data. Rows join only to submitted roles. Provenance stays off the public projection. |
 
 For application status, the last row for a role URL wins. Channels: `linkedin_easy_apply`, `linkedin_redirect`, and `external`. A LinkedIn listing alone is not proof of Easy Apply. Unsupported routes stay unverified until the source changes or Fahad explicitly reports completing Easy Apply.
 

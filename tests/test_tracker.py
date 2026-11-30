@@ -299,6 +299,25 @@ class TrackerTest(unittest.TestCase):
         self.assertNotIn("A private address", json.dumps(events))
         self.assertNotIn("draft only", json.dumps(events))
 
+    def test_recovered_answers_are_role_scoped_and_do_not_invent_missing_values(self):
+        self.write("applications", [{"role_url": self.external, "apply_channel": "external", "status": "submitted"}])
+        self.write("submitted_answers", [
+            {"role_url": self.external, "question": "Degree?", "answer_entered": "Bachelor of Commerce",
+             "recovered_from": "saved form"},
+            {"role_url": self.external, "question": "Degree?", "answer_entered": "not recoverable",
+             "recovered_from": ""},
+            {"role_url": self.external, "question": "Languages?", "answer_entered": "not recoverable",
+             "recovered_from": ""},
+            {"role_url": self.external, "question": "Home address?", "answer_entered": "Private",
+             "recovered_from": "saved form"},
+            {"role_url": self.linkedin, "question": "Degree?", "answer_entered": "Draft",
+             "recovered_from": "saved form"},
+        ])
+        self.assertEqual(self.roles()["Analyst"]["submitted_answers"], [
+            {"question": "Degree?", "answer": "Bachelor of Commerce"}, {"question": "Languages?", "answer": ""},
+        ])
+        self.assertEqual(self.roles()["Finance Manager"]["submitted_answers"], [])
+
     def test_non_linkedin_source_without_linkedin_destination_requires_route_review(self):
         self.write("applications", [{
             "role_url": self.external, "apply_channel": "linkedin_easy_apply", "status": "listed_for_fahad",

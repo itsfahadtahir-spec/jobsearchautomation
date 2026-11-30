@@ -192,9 +192,17 @@ h2 { font-size: clamp(22px, 3vw, 28px); font-weight: 600; letter-spacing: -.02em
 .person-card > .action { margin: 7px 0; }
 .person-card > .outreach-draft { margin-top: 8px; }
 .applied-card { padding: 16px; background: var(--surface); }
+.applied-list { grid-template-columns: minmax(0, 1fr); }
+.applied-evidence { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 14px; margin: 13px 0; }
+.applied-answers { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; overflow-wrap: anywhere; }
+.applied-answers h4 { margin: 0; }
+.applied-answers dl { margin: 7px 0 0; }
+.applied-answers dt { font-weight: 620; padding-top: 6px; border-top: 1px solid var(--border); }
+.applied-answers dd { margin: 2px 0 6px; white-space: pre-wrap; }
 .applied-card > .tag { margin-top: 9px; }
 .applied-summary { margin-top: 8px; }
-.receipt { margin: 13px 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--soft); overflow: hidden; }
+.receipt { margin: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--soft); overflow: hidden; }
+.receipt + .receipt { margin-top: 8px; }
 .receipt figcaption { padding: 6px 9px; display: flex; justify-content: space-between; align-items: center; gap: 5px 8px; flex-wrap: wrap; font-weight: 650; font-size: 12px; }
 .receipt img { display: block; width: 100%; max-height: 330px; object-fit: contain; object-position: top; background: var(--surface); }
 .receipt .proof-missing { padding: 8px; }
@@ -261,6 +269,7 @@ h2 { font-size: clamp(22px, 3vw, 28px); font-weight: 600; letter-spacing: -.02em
 @media (max-width: 760px) {
   .sprint-layout { grid-template-columns: minmax(0, 1fr); }
   .outreach-journey > li { grid-template-columns: minmax(0, 1fr); }
+  .applied-evidence { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 420px) {
   .people-list, .sprint-layout { padding: 0 10px 10px; }

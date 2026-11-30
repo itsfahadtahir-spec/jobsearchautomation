@@ -24,8 +24,9 @@ FILES = {
     "proof": ("uae-job-hunt/application-proof.csv", {"role_url"}),
     "eligibility": ("uae-job-hunt/eligibility.csv", {"role_url", "reason"}),
     "handoffs": ("uae-job-hunt/application-handoffs.csv", {"role_url", "reason", "next_step"}),
+    "submitted_answers": ("uae-job-hunt/submitted-answers.csv", {"role_url", "question", "answer_entered", "recovered_from"}),
 }
-OPTIONAL_FILES = {"applications", "linkedin_prep", "audit", "proof", "eligibility", "handoffs"}
+OPTIONAL_FILES = {"applications", "linkedin_prep", "audit", "proof", "eligibility", "handoffs", "submitted_answers"}
 ASSETS = {"/": "index.html", **{
     f"/{name}": name for name in (
         "app.css", "app.js", "icon.svg", "icon-192.png", "icon-512.png", "manifest.webmanifest",
@@ -349,7 +350,7 @@ def audit_time(event):
 
 
 PRIVATE_ANSWER = re.compile(
-    r"\b(?:password|otp|passcode|national id|emirates id|passport|birth|dob|phone|email|address|salary|marital|gender)\b",
+    r"\b(?:password|otp|passcode|national id|emirates id|passport|birth|dob|phone|email|address|salary|marital|gender|first name|last name|full name)\b",
     re.I,
 )
 
@@ -361,6 +362,22 @@ def reviewable_answer(row, role):
             and question and answer and not PRIVATE_ANSWER.search(question)):
         return {"question": audit_text(question), "answer": audit_text(answer)}
     return None
+
+
+def submitted_answers(roles, rows):
+    by_role = defaultdict(dict)
+    for row in rows:
+        key, question = role_key(row["role_url"]), row["question"].strip()
+        if not key or not question or PRIVATE_ANSWER.search(question):
+            continue
+        given = row["answer_entered"].strip()
+        answer = audit_text(given) if token(given) not in {"", "not_recoverable"} and row["recovered_from"].strip() else ""
+        field = question.casefold()
+        if answer or field not in by_role[key]:
+            by_role[key][field] = {"question": audit_text(question), "answer": answer}
+    for role in roles:
+        has_submission = role["status"] in {"submitted", "applied"} or role["submitted_at"]
+        role["submitted_answers"] = list(by_role[role["id"]].values()) if has_submission else []
 
 
 def application_audit(roles, rows, directory):
@@ -448,6 +465,7 @@ class Store:
                     contacts, missing = contact_data(rows["people"], rows["outreach"])
                     role_outreach(roles, contacts, rows["outreach"])
                     application_proof(roles, rows["proof"], directory)
+                    submitted_answers(roles, rows["submitted_answers"])
                     self.payload = {
                         "roles": roles, "contacts": contacts, "missing_profiles": missing,
                         "audit_log": application_audit(roles, rows["audit"], directory),

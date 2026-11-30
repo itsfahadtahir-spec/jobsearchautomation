@@ -754,6 +754,8 @@ function renderApplied(roles) {
     heading.append(companyMark(role.company), record);
     card.append(heading, el("span", sourceSubmitted(role) ? "Submitted" : "Applied · you marked it", "tag submitted"));
     if (role.result_summary) card.append(el("p", role.result_summary, "applied-summary"));
+    const evidence = el("div", "", "applied-evidence");
+    const receipts = el("div", "", "applied-receipts");
     for (const [i, url] of role.proof.entries()) {
       const figure = el("figure", "", "receipt");
       const image = el("img");
@@ -766,11 +768,26 @@ function renderApplied(roles) {
       const caption = el("figcaption", role.proof.length > 1 ? "Application receipt " + (i + 1) : "Application receipt");
       caption.append(action("Open full size", url, role.title));
       figure.append(caption, image, fallback);
-      card.append(figure);
+      receipts.append(figure);
     }
-    if (!role.proof.length) card.append(el("p", "Confirmation screenshot not on file.", "proof-missing"));
-    const answerCount = role.audit.filter((event) => event.form_answer).length;
-    card.append(el("p", answerCount ? answerCount + " shareable answers recorded in the trail." : "Submitted answers: not recorded for this role.", "detail"));
+    if (!role.proof.length) receipts.append(el("p", "Confirmation screenshot not on file.", "proof-missing"));
+    const answers = el("section", "", "applied-answers");
+    answers.append(el("h4", "Answers entered"));
+    const rows = new Map(role.submitted_answers.map((entry) => [entry.question.toLowerCase(), entry]));
+    for (const { form_answer: entry } of role.audit) {
+      if (entry && !rows.get(entry.question.toLowerCase())?.answer) rows.set(entry.question.toLowerCase(), entry);
+    }
+    if (rows.size) {
+      const list = el("dl");
+      for (const entry of rows.values()) {
+        list.append(el("dt", entry.question), el("dd", entry.answer || "Not recoverable", entry.answer ? "" : "detail"));
+      }
+      answers.append(list);
+    } else {
+      answers.append(el("p", "No shareable answers recorded for this role yet.", "detail"));
+    }
+    evidence.append(receipts, answers);
+    card.append(evidence);
     const trail = el("details", "", "nested-drafts");
     trail.append(el("summary", "Application trail & form details"), auditPanel(role, false));
     card.append(trail);
