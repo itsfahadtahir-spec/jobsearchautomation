@@ -364,7 +364,7 @@ function connectionControls(profile) {
   return group;
 }
 
-function draftFields(draft, role, showPerson = true) {
+function draftFields(draft, role, showPerson = true, scope = "all") {
   const box = el("article", "", "outreach-draft");
   const header = el("div", "", "draft-head");
   const recipient = el("div");
@@ -376,7 +376,7 @@ function draftFields(draft, role, showPerson = true) {
   header.append(recipient);
   if (draft.url) header.append(action("LinkedIn profile", draft.url, name));
   if (showPerson) box.append(header);
-  box.append(el("p", role.title + " · " + roleState(role), "role-context"));
+  if (role) box.append(el("p", role.title + " · " + roleState(role), "role-context"));
   const email = el("details", "", "nested-drafts");
   email.append(el("summary", "Email draft"));
   for (const [key, field, copyLabel] of [
@@ -385,7 +385,9 @@ function draftFields(draft, role, showPerson = true) {
     ["email_subject", "Email subject", "Copy subject"],
     ["email_body", "Email body", "Copy email body"],
   ]) {
-    const value = key === "linkedin_message" ? draft.linkedin_message || draft.linkedin_note : draft[key];
+    if (scope === "linkedin" && key.startsWith("email_")) continue;
+    if (scope === "role" && !key.startsWith("email_")) continue;
+    const value = draft[key];
     if (!value) continue;
     const block = el("div", "", "draft-field");
     const bar = el("div", "", "draft-head");
@@ -399,10 +401,10 @@ function draftFields(draft, role, showPerson = true) {
     (key.startsWith("email_") ? email : box).append(block);
   }
   if (email.childElementCount > 1) box.append(email);
-  if (!draft.linkedin_note && !draft.linkedin_message && !draft.email_body) {
+  if (scope === "all" && !draft.connection_note && !draft.linkedin_message && !draft.email_body) {
     box.append(el("p", "No message draft logged for this role yet.", "detail"));
   }
-  if (draft.url) {
+  if (draft.url && role) {
     if (showPerson) box.append(connectionControls(draft.url));
     if (draft.status && !["drafted", "not_pursuing"].includes(draft.status)) {
       box.append(el("p", "Source outreach status: " + statusName(draft.status), "detail"));
@@ -735,7 +737,11 @@ function renderPeople(rows) {
       card.append(el("p", "Not pursuing", "detail"));
     } else {
       const related = grouped.get(JSON.stringify([person.url, person.company.toLowerCase()])) || [];
-      if (related.length) card.append(...related.map(([role, draft]) => draftFields(draft, role, false)));
+      if (related.length) {
+        const shared = related.map(([, draft]) => draft).find((draft) => draft.connection_note || draft.linkedin_message);
+        if (shared) card.append(draftFields(shared, null, false, "linkedin"));
+        card.append(...related.map(([role, draft]) => draftFields(draft, role, false, "role")));
+      }
       else card.append(el("p", "No uniquely matched opening or message draft logged yet.", "detail"));
       card.append(connectionControls(person.url));
     }
@@ -780,11 +786,21 @@ function renderApplied(roles) {
       }
     }
     if (rows.size) {
-      const list = el("dl");
-      for (const entry of rows.values()) {
-        list.append(el("dt", entry.question), el("dd", entry.answer || "Not recoverable", entry.answer ? "" : "detail"));
+      const entries = [...rows.values()];
+      const appendAnswers = (container, values) => {
+        const list = el("dl");
+        for (const entry of values) {
+          list.append(el("dt", entry.question), el("dd", entry.answer || "Not recoverable", entry.answer ? "" : "detail"));
+        }
+        container.append(list);
+      };
+      appendAnswers(answers, entries.slice(0, 3));
+      if (entries.length > 3) {
+        const more = el("details", "", "nested-drafts");
+        more.append(el("summary", "Show " + (entries.length - 3) + " more " + (entries.length === 4 ? "answer" : "answers")));
+        appendAnswers(more, entries.slice(3));
+        answers.append(more);
       }
-      answers.append(list);
     } else {
       answers.append(el("p", "No shareable answers recorded for this role yet.", "detail"));
     }

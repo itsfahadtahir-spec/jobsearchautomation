@@ -141,7 +141,7 @@ class TrackerTest(unittest.TestCase):
         self.assertFalse(roles["Finance Manager"]["outreach_drafts"])
         linked, unassigned = roles["Analyst"]["outreach_drafts"]
         self.assertEqual((linked["name"], linked["url"]), ("J. Example", "https://www.linkedin.com/in/example"))
-        self.assertEqual((linked["linkedin_note"], linked["email_subject"], linked["email_body"]),
+        self.assertEqual((linked["linkedin_message"], linked["email_subject"], linked["email_body"]),
                          ("Connection note", "Hello", "Draft email"))
         self.assertEqual((unassigned["name"], unassigned["url"]), ("", ""))
         self.assertNotIn("private", json.dumps(roles))
@@ -360,7 +360,31 @@ class TrackerTest(unittest.TestCase):
         draft = self.roles()["Analyst"]["outreach_drafts"][0]
         self.assertEqual(draft["connection_note"],
                          "Hi J, for Acme, a separate price and volume view makes margin shifts easier to explain.")
-        self.assertNotIn("—", draft["linkedin_note"])
+        self.assertNotIn("—", draft["linkedin_message"])
+
+    def test_new_outreach_schema_uses_one_person_note_and_follow_up_across_roles(self):
+        profile = "https://www.linkedin.com/in/example"
+        self.write("outreach", [
+            {"person": "J. Example", "company": "Acme", "related_role": "Analyst", "linkedin_url": profile,
+             "linkedin_note": "A note for both roles.", "post_accept_message": "One follow-up for both roles.",
+             "connection_note": "Outdated", "email_body": "Email for Analyst only."},
+            {"person": "J. Example", "company": "Acme", "related_role": "Finance Manager", "linkedin_url": profile,
+             "linkedin_note": "Outdated role-specific draft.", "email_body": "Email for Finance Manager only."},
+        ])
+        for title, role in self.roles().items():
+            draft = role["outreach_drafts"][0]
+            self.assertEqual(draft["connection_note"], "A note for both roles.")
+            self.assertEqual(draft["linkedin_message"], "One follow-up for both roles.")
+            self.assertEqual(draft["email_body"], f"Email for {title} only.")
+
+    def test_answers_omit_private_field_variants(self):
+        self.write("applications", [{"role_url": self.external, "apply_channel": "external", "status": "submitted"}])
+        self.write("submitted_answers", [
+            {"role_url": self.external, "question": question, "answer_entered": "Private", "recovered_from": "form"}
+            for question in ("Name", "Postal Code", "What year were you born?", "I have a preferred name",
+                             "What city or town do you live in?", "Do you require any adjustments?")
+        ])
+        self.assertEqual(self.roles()["Analyst"]["submitted_answers"], [])
 
     def test_linkedin_post_log_validates_links_and_keeps_observation(self):
         api = "/api/progress"

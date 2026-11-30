@@ -274,6 +274,7 @@ def role_outreach(roles, contacts, outreach):
         role["outreach_drafts"] = []
         by_label[(label_key(role["company"]), label_key(role["title"]))].append(role)
     profiles = defaultdict(set)
+    linkedin_drafts = {}
     for contact in contacts:
         if not contact["inactive"]:
             profiles[(label_key(contact["company"]), label_key(contact["name"]))].add(contact["url"])
@@ -285,7 +286,7 @@ def role_outreach(roles, contacts, outreach):
         if row.get("title", "").casefold().startswith("former "):
             continue
         fields = {key: draft_text(row.get(key, "")) for key in (
-            "connection_note", "linkedin_note", "linkedin_message", "email_subject", "email_body"
+            "connection_note", "linkedin_note", "linkedin_message", "post_accept_message", "email_subject", "email_body"
         )}
         if not any(fields.values()):
             continue
@@ -304,8 +305,19 @@ def role_outreach(roles, contacts, outreach):
                 url = next(iter(matches))
         if named and not url:
             continue
+        if named and (fields["linkedin_note"] or fields["post_accept_message"]):
+            existing = linkedin_drafts.setdefault(url, {})
+            note = short_note(fields["linkedin_note"]) if fields["post_accept_message"] else ""
+            if note and not existing.get("connection_note"):
+                existing["connection_note"] = note
+            if fields["post_accept_message"] and not existing.get("linkedin_message"):
+                existing["linkedin_message"] = fields["post_accept_message"]
         role["outreach_drafts"].append({
-            **fields,
+            "linkedin_message": fields["linkedin_message"] or (
+                fields["linkedin_note"] if not fields["post_accept_message"] else ""
+            ),
+            "email_subject": fields["email_subject"],
+            "email_body": fields["email_body"],
             "connection_note": short_note(fields["connection_note"] or fields["linkedin_note"]) if named else "",
             "name": row["person"] if named else "",
             "title": row.get("title", "") if named else "",
@@ -328,6 +340,8 @@ def role_outreach(roles, contacts, outreach):
                     "status": related["status"],
                 })
     for role in roles:
+        for draft in role["outreach_drafts"]:
+            draft.update(linkedin_drafts.get(draft["url"], {}))
         role["outreach_drafts"].sort(key=lambda draft: not draft["name"])
 
 
@@ -354,7 +368,11 @@ def audit_time(event):
 
 
 PRIVATE_ANSWER = re.compile(
-    r"\b(?:password|otp|passcode|national id|emirates id|passport|birth|dob|phone|email|address|salary|marital|gender|first name|last name|full name)\b",
+    r"\b(?:password|otp|passcode|national id|emirates id|passport|birth|born|dob|phone|mobile|"
+    r"e[- ]?mail|address|postal code|zip code|salary|compensation|marital|gender|disability|"
+    r"accommodation|adjustments|preferred name|legal name|first name|last name|given name|family name|"
+    r"full name|middle name|surname|profile url|websites?)\b"
+    r"|^(?:name|city|state|country)\b|\b(?:city or town|country) do you live in\b",
     re.I,
 )
 
