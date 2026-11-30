@@ -377,6 +377,11 @@ function draftFields(draft, role, showPerson = true, scope = "all") {
   if (draft.url) header.append(action("LinkedIn profile", draft.url, name));
   if (showPerson) box.append(header);
   if (role) box.append(el("p", role.title + " · " + roleState(role), "role-context"));
+  if (role && draft.reporting_line_caveat) {
+    const caveat = el("p", "", "detail");
+    caveat.append(el("strong", "Internal only: "), document.createTextNode(draft.reporting_line_caveat));
+    box.append(caveat);
+  }
   const email = el("details", "", "nested-drafts");
   email.append(el("summary", "Email draft"));
   for (const [key, field, copyLabel] of [
