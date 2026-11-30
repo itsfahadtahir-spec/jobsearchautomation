@@ -9,7 +9,7 @@ const queues = { all: "All routes", linkedin: "Apply on LinkedIn", external: "Ex
 const prepGroups = { todo: "Easy Apply to do", check: "Job Hunter to verify", submitted: "Applied", all: "All LinkedIn roles", reviewed: "Prep reviewed on this device" };
 const contactGroups = { active: "Active contacts", "Hiring manager": "Hiring managers", Recruiter: "Recruiters", "CFO / mentor": "CFOs / mentors", inactive: "Not pursuing" };
 const fitLabels = { strong: "Strong", ok: "Good", stretch: "Stretch" };
-const stateLabels = { no_reply: "No reply", not_pursuing: "Not pursuing", ineligible: "Not eligible", submitted: "Submitted", applied: "Submitted", easy_apply_done: "Easy Apply done", listed_for_fahad: "In your queue", needs_route_review: "Needs route review", owner_action: "Needs your attention" };
+const stateLabels = { no_reply: "No reply", not_pursuing: "Not pursuing", ineligible: "Not eligible", submitted: "Submitted", applied: "Submitted", easy_apply_done: "Easy Apply done", listed_for_fahad: "In your queue", needs_route_review: "Needs route review", owner_action: "Needs your attention", bot_follow_up: "Job Hunter following up" };
 const dubaiTime = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Dubai", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false,
 });
@@ -104,6 +104,7 @@ function statusName(status) {
 function recordedStatus(role) {
   if (role.ineligible_reason && !isSubmitted(role)) return "ineligible";
   if (role.owner_action && !isSubmitted(role)) return "owner_action";
+  if (role.bot_follow_up && !isSubmitted(role)) return "bot_follow_up";
   if (role.route === "check" && !role.linkedin_url && !isSubmitted(role)) return "needs_route_review";
   return checkedEvent("easy_apply", role.id) ? "easy_apply_done" : role.status || (role.submitted_at ? "submitted" : "");
 }
@@ -295,14 +296,16 @@ function roleRow(role) {
   if (status === "owner_action") row.classList.add("owner-action-row");
   const tone = isSubmitted(role) ? "submitted"
     : status === "owner_action" ? "attention"
-    : ["blocked", "needs_login", "pending"].includes(status) ? "check" : "";
+    : ["blocked", "needs_login", "pending", "bot_follow_up"].includes(status) ? "check" : "";
   const progress = cell(el("span", statusName(status), "tag " + tone), "Status");
   const manual = checkedEvent("easy_apply", role.id);
   if (role.submitted_at || manual) progress.append(el("span", activityTime(role.submitted_at || manual.at), "detail"));
   if (manual) progress.append(el("span", "Self-reported", "detail"));
   if (role.ineligible_reason) progress.append(el("span", role.ineligible_reason, "detail"));
-  if (status === "owner_action") {
-    progress.append(el("span", role.owner_action.reason, "detail"), el("span", role.owner_action.next_step, "detail"));
+  const handoff = status === "owner_action" ? role.owner_action : status === "bot_follow_up" ? role.bot_follow_up : null;
+  if (handoff) {
+    if (handoff.completed_work) progress.append(el("span", handoff.completed_work, "detail"));
+    progress.append(el("span", handoff.reason, "detail"), el("span", "Next: " + handoff.next_step, "detail"));
   } else if (role.result_summary) {
     progress.append(el("span", role.result_summary, "detail"));
   }
@@ -665,9 +668,17 @@ function renderPrep(selection) {
 
 function auditEntry(event, includeRole = false) {
   const item = el("li", "", "audit-entry");
-  const meta = [activityTime(event.at), event.step.replaceAll("_", " ")];
-  if (includeRole) meta.push(event.company, event.title);
-  item.append(el("strong", meta.filter(Boolean).join(" · ")));
+  const role = includeRole ? [event.company, event.title].filter(Boolean).join(" · ") : "";
+  const step = statusName(event.step);
+  const meta = el("p", "", "audit-meta");
+  if (event.at) {
+    const time = el("time", activityTime(event.at));
+    time.dateTime = event.at;
+    meta.append(time);
+  }
+  if (role) meta.append(event.at ? " · " + step : step);
+  if (meta.hasChildNodes()) item.append(meta);
+  item.append(el("strong", role || step, "audit-label"));
   if (event.text) item.append(el("blockquote", event.text));
   if (event.form_answer) {
     item.append(el("p", event.form_answer.question, "detail"), el("p", "Answer given: " + event.form_answer.answer, "audit-answer"));
@@ -746,7 +757,7 @@ function renderPeople(rows) {
   }
   const list = el("div", "", "people-list");
   for (const person of rows) {
-    const card = el("article", "", "person-card");
+    const card = el("article", "", "person-card contact-card");
     card.append(el("h3", person.name), el("p", [person.title, person.company, person.type].filter(Boolean).join(" · "), "detail"),
       action("LinkedIn profile", person.url, person.name));
     if (person.inactive) {
@@ -759,7 +770,9 @@ function renderPeople(rows) {
         card.append(...related.map(([role, draft]) => draftFields(draft, role, false, "role")));
       }
       else card.append(el("p", "No uniquely matched opening or message draft logged yet.", "detail"));
-      card.append(connectionControls(person.url));
+      const progress = el("div", "", "contact-progress");
+      progress.append(connectionControls(person.url));
+      card.append(progress);
     }
     list.append(card);
   }
@@ -783,6 +796,9 @@ function renderApplied(roles) {
       const image = el("img");
       image.alt = "Confirmation screenshot for " + role.title;
       image.loading = "lazy";
+      image.addEventListener("load", () => {
+        figure.classList.toggle("receipt-tall", image.naturalHeight > image.naturalWidth);
+      }, { once: true });
       image.src = url;
       const fallback = el("p", "Screenshot couldn’t load.", "proof-missing");
       fallback.hidden = true;
@@ -1004,26 +1020,40 @@ function sprintShortcut(label, caption, target, settings = {}) {
   return button;
 }
 
-function ownerActions(roles) {
-  const section = el("section", "", "sprint-box owner-actions");
-  section.setAttribute("aria-labelledby", "owner-actions-title");
-  const title = el("h3", "Needs your attention");
-  title.id = "owner-actions-title";
-  section.append(title, el("p", "Job Hunter could not complete these applications without you. They are not counted as applied."));
+function applicationHandoffs(roles, forOwner) {
+  const section = el("section", "", "sprint-box " + (forOwner ? "owner-actions" : "bot-follow-ups"));
+  const title = el("h3", forOwner ? "Needs your attention" : "Job Hunter is following up");
+  title.id = forOwner ? "owner-actions-title" : "bot-follow-ups-title";
+  section.setAttribute("aria-labelledby", title.id);
+  section.append(title, el("p", forOwner
+    ? "These applications need something from you and aren’t counted as applied."
+    : "No action needed from you. These aren’t counted as applied until a submission is confirmed."));
   const list = el("ul", "", "owner-action-list");
   for (const role of roles) {
     const item = el("li");
+    const handoff = forOwner ? role.owner_action : role.bot_follow_up;
+    const steps = el("dl", "", "handoff-steps");
+    for (const [label, text] of [
+      ["What Job Hunter did", handoff.completed_work || "Completed steps weren’t logged."],
+      ["Where it stopped", handoff.reason],
+      [forOwner ? "Your next step" : "What Job Hunter will do", handoff.next_step],
+    ]) {
+      const step = el("div");
+      step.append(el("dt", label), el("dd", text));
+      steps.append(step);
+    }
     const audit = el("button", "View application trail", "button");
     audit.type = "button";
-    audit.dataset.navAnchor = "audit-" + role.id;
+    audit.dataset.navAnchor = "handoff-audit-" + role.id;
     audit.addEventListener("click", () => goTo("audit", { query: role.company + " " + role.title }, "", audit));
-    item.append(
-      el("p", role.company + " · " + role.title, "name"),
-      el("p", role.owner_action.reason, "owner-action-reason"),
-      el("p", "Next: " + role.owner_action.next_step),
-      audit,
-    );
-    if (role.employer_url) item.append(action("Open employer listing", role.employer_url, role.title));
+    const links = el("div", "", "owner-action-links");
+    if (forOwner && (handoff.form_url || role.employer_url)) {
+      const open = action(handoff.form_url ? "Open application form" : "Open employer listing", handoff.form_url || role.employer_url, role.title);
+      open.classList.add("button", "primary");
+      links.append(open);
+    }
+    links.append(audit);
+    item.append(el("h4", role.company + " · " + role.title), steps, links);
     list.append(item);
   }
   section.append(list);
@@ -1164,7 +1194,9 @@ function renderSprint() {
   if (historyEvents === null) next.append(el("p", "Saved checkoffs are temporarily unavailable.", "proof-missing"));
   const grid = el("div", "", "sprint-layout");
   const needsOwner = waiting.filter((role) => role.owner_action);
-  if (needsOwner.length) grid.append(ownerActions(needsOwner));
+  const botFollowUps = waiting.filter((role) => role.bot_follow_up);
+  if (needsOwner.length) grid.append(applicationHandoffs(needsOwner, true));
+  if (botFollowUps.length) grid.append(applicationHandoffs(botFollowUps, false));
   const postsPanel = el("details", "", "sprint-disclosure sprint-box");
   rememberDisclosure(postsPanel, "sprint-posts");
   postsPanel.append(el("summary", "LinkedIn Voice post log"), postLog(today));

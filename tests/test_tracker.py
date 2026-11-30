@@ -302,6 +302,36 @@ class TrackerTest(unittest.TestCase):
         self.write("eligibility", [{"role_url": self.external, "reason": "Not eligible"}])
         self.assertIsNone(self.roles()["Analyst"]["owner_action"])
 
+    def test_handoff_includes_only_shareable_work_and_public_same_site_form(self):
+        self.write("applications", [{"role_url": self.external, "apply_channel": "external", "status": "pending"}])
+        handoff = {"role_url": self.external, "reason": "No confirmation",
+                   "next_step": "Check your inbox before retrying", "completed_work": "Sent for applicant@example.test"}
+        form = self.external + "/apply/"
+        self.write("handoffs", [{**handoff, "form_url": form}])
+        self.assertEqual(self.roles()["Analyst"]["owner_action"], {
+            "reason": "No confirmation", "next_step": "Check your inbox before retrying",
+            "completed_work": "Sent for [email redacted]", "form_url": form,
+        })
+        for unsafe in (form + "?token=secret", "https://elsewhere.test/apply/", "javascript:alert(1)"):
+            with self.subTest(unsafe=unsafe):
+                self.write("handoffs", [{**handoff, "form_url": unsafe}])
+                self.assertNotIn("form_url", self.roles()["Analyst"]["owner_action"])
+
+    def test_bot_follow_up_never_requests_owner_action_and_clears_on_submission(self):
+        pending = {"role_url": self.external, "apply_channel": "external", "status": "pending"}
+        self.write("applications", [pending])
+        self.write("handoffs", [{
+            "role_url": self.external, "reason": "Unconfirmed", "next_step": "Job Hunter will check for a receipt",
+            "completed_work": "Application prepared", "form_url": self.external + "/apply/", "next_actor": "job_hunter",
+        }])
+        self.assertIsNone(self.roles()["Analyst"]["owner_action"])
+        self.assertEqual(self.roles()["Analyst"]["bot_follow_up"], {
+            "reason": "Unconfirmed", "next_step": "Job Hunter will check for a receipt",
+            "completed_work": "Application prepared",
+        })
+        self.write("applications", [{**pending, "status": "submitted"}])
+        self.assertIsNone(self.roles()["Analyst"]["bot_follow_up"])
+
     def test_actual_answers_require_review_and_omit_private_questions(self):
         event = {"role_url": self.external, "company": "Acme", "step": "submission",
                  "at": "2026-11-30T07:00:00Z", "site_said": "Application received"}

@@ -177,11 +177,18 @@ def roles_data(rows, applications, linkedin_prep=(), eligibility=(), handoffs=()
         if key in ineligible:
             action_label, action_url = "View listing", url
         handoff = handoff_by_role.get(key, {})
-        needs_owner = status in {"blocked", "needs_login", "pending"} and not outcome.get("submitted_at") and key not in ineligible
-        owner_action = {
+        unresolved = status in {"blocked", "needs_login", "pending"} and not outcome.get("submitted_at") and key not in ineligible
+        next_actor = token(handoff.get("next_actor") or "fahad")
+        handoff_details = {
             "reason": audit_text(handoff["reason"]),
             "next_step": audit_text(handoff["next_step"]),
-        } if needs_owner and handoff.get("reason") and handoff.get("next_step") else None
+        } if unresolved and handoff.get("reason") and handoff.get("next_step") else None
+        if handoff_details:
+            if handoff.get("completed_work"):
+                handoff_details["completed_work"] = audit_text(handoff["completed_work"])
+            form_url = urlsplit(safe_url(handoff.get("form_url")))
+            if next_actor == "fahad" and form_url.netloc and not form_url.query and form_url.netloc == urlsplit(employer_url).netloc:
+                handoff_details["form_url"] = form_url.geturl()
         results[key] = {
             "id": key, "title": row["title"], "company": row.get("company", ""),
             "location": row.get("location", ""), "posted": row.get("posted", ""),
@@ -191,7 +198,8 @@ def roles_data(rows, applications, linkedin_prep=(), eligibility=(), handoffs=()
             "employer_url": employer_url, "result_summary": audit_text(outcome.get("result_summary", "")),
             "screening_questions": audit_text(outcome.get("screening_questions", "")),
             "ineligible_reason": ineligible.get(key, ""),
-            "owner_action": owner_action,
+            "owner_action": handoff_details if next_actor == "fahad" else None,
+            "bot_follow_up": handoff_details if next_actor == "job_hunter" else None,
             "linkedin_url": linkedin_url if route in {"linkedin", "check"} else "",
             "questions": list(prep.get(key, {}).values()) if route in {"linkedin", "check"} else [],
         }
