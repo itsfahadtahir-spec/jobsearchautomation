@@ -68,7 +68,7 @@ const defaultViewState = structuredClone(viewState);
 const pageInfo = {
   sprint: ["Welcome, Fahad", "Your " + sprintLength + "-day sprint at a glance."],
   community: ["Community", "Review event ideas by city and keep upcoming plans in one place."],
-  "community-lineup": ["Lineup brainstorm", "Compare the ideas, then decide what you want to keep."],
+  "community-lineup": ["Lineup & ideas", "Compare the ideas, then decide what you want to keep."],
   "community-logistics": ["Venues & partners", "Compare venue estimates, budget scenarios and potential partners."],
   "community-research": ["City & Dubai research", "See how other cities run finance events and how those formats compare with Dubai."],
   voice: ["LinkedIn Voice", "Review proposed content here and keep a separate record of what you published."],
@@ -394,6 +394,8 @@ async function copyField(value, button, text, label, feedback = "Copied to clipb
     byId("feedback").textContent = feedback;
     window.setTimeout(() => { button.textContent = label; }, 1800);
   } catch {
+    const disclosure = text.closest("details");
+    if (disclosure) disclosure.open = true;
     const range = document.createRange();
     range.selectNodeContents(text);
     const selection = window.getSelection();

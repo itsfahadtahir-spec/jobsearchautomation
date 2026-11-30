@@ -25,7 +25,9 @@ class Community:
                 "calendar_anchors_2027", "recommended_lineup", "ideas", "venues", "sponsors",
                 "cohost_options", "other_city_benchmarks", "dubai_mapped_events",
             )
-        } | {"series": raw["meta"]["series_label"]}
+        } | {"series": raw["meta"]["series_label"],
+             "budget_models": raw.get("budget_models", {}),
+             "dubai_quadrant_points": raw.get("dubai_quadrant_points", [])}
 
     def snapshot(self, plan):
         votes, lineup, venues, targets, readiness, handoffs = {}, {}, {}, {}, {}, {}

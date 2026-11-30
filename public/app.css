@@ -362,6 +362,19 @@ h2 { font-size: clamp(22px, 3vw, 28px); font-weight: 600; letter-spacing: -.02em
 .community-card h4 { margin: 3px 0 6px; font-size: 17px; }
 .community-card p { margin: 5px 0; }
 .night-date, .community-calendar time { font-variant-numeric: tabular-nums; }
+.season-hero { padding: clamp(18px, 3vw, 33px); border-radius: var(--radius-lg); background: var(--primary-action); color: var(--primary-action-fg); }
+.season-hero h3 { margin: 4px 0 8px; font-size: clamp(23px, 4vw, 33px); line-height: 1.2; }
+.season-eyebrow { color: var(--highlight); font-size: 13px; font-weight: 650; }
+.night-card { border-block-start: 3px solid var(--highlight); }
+.night-date { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; }
+.night-ticket-date { padding: 5px 10px; border-radius: var(--radius); background: var(--highlight); font-size: 16px; font-weight: 700; }
+.night-readiness { margin-block: 12px; padding: 10px; border-radius: var(--radius); background: var(--soft); }
+.night-readiness progress { display: block; width: 100%; height: 8px; margin-block: 8px; accent-color: var(--green); }
+.readiness-list { display: grid; gap: 3px; margin: 0; font-size: 13px; }
+.readiness-list > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; }
+.readiness-list dd { margin: 0; color: var(--secondary); }
+.readiness-list .ready dd { color: var(--green); font-weight: 650; }
+.night-card > .button { min-height: 44px; background: var(--primary-action); color: var(--primary-action-fg); }
 .community-field { display: inline-grid; justify-items: start; gap: 4px; min-width: 0; margin: 8px 0; font-size: 12px; font-weight: 650; }
 .community-field select { max-width: 100%; min-height: 40px; padding: 4px 10px; border: 1px solid var(--border-strong); border-radius: var(--radius); color: var(--text); background: var(--soft); font: inherit; font-size: 13px; }
 .community-detail { margin-block-start: 8px; padding-block-start: 8px; border-block-start: 1px solid var(--border); min-width: 0; }
@@ -374,13 +387,17 @@ h2 { font-size: clamp(22px, 3vw, 28px); font-weight: 600; letter-spacing: -.02em
 .community-calendar time { font-weight: 650; }
 .idea-votes, .research-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-block-start: 8px; }
 .idea-votes .button[aria-pressed="true"] { color: var(--primary-action-fg); background: var(--primary-action); border-color: var(--primary-action); }
+.lineup-nights { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.lineup-nights li { display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--radius); background: var(--accent-soft); }
 .handoff-check { display: flex; align-items: baseline; gap: 7px; margin-block: 7px; cursor: pointer; font-size: 13px; }
 .handoff-check input { margin: 0; accent-color: var(--accent); }
+.effort-chart { margin: 0; padding: 12px 15px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
 .effort-chart svg { display: block; width: 100%; max-width: 580px; }
 .effort-chart svg line { stroke: var(--border); stroke-width: 1; }
 .effort-chart svg text { fill: var(--text); font: 14px var(--font); }
 .effort-chart .chart-point circle { fill: var(--soft); stroke: var(--accent); }
 .effort-chart .chart-point.keep circle { fill: var(--green-soft); stroke: var(--green); stroke-width: 2; }
+.effort-chart .chart-point.maybe circle { fill: var(--amber-soft); stroke: var(--amber); stroke-width: 2; stroke-dasharray: 3 2; }
 .effort-chart .chart-point.skip { opacity: .52; }
 .effort-chart .chart-point:focus-visible circle { stroke: var(--text); stroke-width: 3; }
 .effort-chart .chart-point text { font-size: 11px; }
@@ -390,6 +407,25 @@ h2 { font-size: clamp(22px, 3vw, 28px); font-weight: 600; letter-spacing: -.02em
 .research-filters { gap: 8px 16px; }
 .research-insight { padding: 9px; border-radius: var(--radius); background: var(--accent-soft); }
 .community-card .button { margin: 6px 6px 0 0; }
+.funding-toggle { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 10px; }
+.funding-toggle .button { min-height: 44px; }
+.funding-toggle .button[aria-pressed="true"] { background: var(--primary-action); color: var(--primary-action-fg); border-color: var(--primary-action); }
+.funding-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); gap: 6px; }
+.funding-totals > div { padding: 10px; border-radius: var(--radius); background: var(--accent-soft); }
+.funding-totals dt { color: var(--secondary); font-size: 13px; }
+.funding-totals dd { margin: 2px 0 0; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.dubai-quadrants { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); align-items: center; gap: 12px; margin-block: 10px; }
+.dubai-quadrants svg { display: block; width: 100%; max-width: 380px; }
+.dubai-quadrants svg text { fill: var(--text); font: 12px var(--font); }
+.dubai-quadrants .market-grid { fill: none; stroke: var(--border-strong); }
+.dubai-quadrants rect.market-grid { fill: var(--soft); }
+.dubai-quadrants .market-target-zone { fill: var(--accent-soft); }
+.dubai-quadrants .market-point circle { fill: var(--surface); stroke: var(--accent); }
+.dubai-quadrants .market-target circle { fill: var(--primary-action); }
+.dubai-quadrants .market-target text { fill: var(--primary-action-fg); }
+.dubai-legend { margin: 0; padding-inline-start: 2em; }
+.dubai-legend li { margin-block: 3px; padding-inline: 4px; }
+.dubai-legend .detail { display: block; }
 .market-map { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; margin-block: 10px; }
 .market-map > div { padding: 8px; border-radius: var(--radius); border: 1px solid var(--border); }
 .dubai-events { list-style: none; margin: 0; padding: 0; }

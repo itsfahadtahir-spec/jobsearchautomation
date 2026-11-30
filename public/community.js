@@ -6,8 +6,8 @@ let communityError = "";
 let communitySaving = false;
 let checkedCommunity = false;
 const communityViews = {
-  community: "Season pass", "community-lineup": "Lineup", "community-logistics": "Venues & partners",
-  "community-research": "Research",
+  community: "Season pass", "community-lineup": "Lineup & ideas", "community-logistics": "Venues & partners",
+  "community-research": "City & Dubai research",
 };
 const venueGroups = {
   evening_nights_1_and_3: ["Nights 1 & 3 · Evening", [1, 3]],
@@ -15,6 +15,7 @@ const venueGroups = {
 };
 const nightStatuses = { planning: "Planning", venue_booked: "Venue booked", luma_live: "Luma live", done: "Done" };
 const fullDate = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short", year: "numeric" });
+const aed = new Intl.NumberFormat("en-AE", { style: "currency", currency: "AED", maximumFractionDigits: 0 });
 
 function isCommunityView() {
   return Object.hasOwn(communityViews, view);
@@ -140,8 +141,11 @@ function financeNights() {
 
 function seasonPass(plan, choices) {
   const section = el("section", "", "community-section");
-  section.append(el("h3", "Season pass"),
-    el("p", "Three proposed dates. Only your saved choices appear as assigned.", "detail"));
+  const hero = el("header", "", "season-hero");
+  hero.append(el("p", "Dubai · January–April 2027", "season-eyebrow"),
+    el("h3", "Finance Nights season pass"),
+    el("p", "Three proposed nights. Pick your lineup, compare venues and prepare the first events."));
+  section.append(hero);
   const list = el("div", "", "night-list");
   const venues = Object.values(plan.venues).flat();
   for (const night of plan.recommended_lineup) {
@@ -150,17 +154,17 @@ function seasonPass(plan, choices) {
     const suggestion = plan.ideas.find((idea) => idea.id === recommended);
     const other = plan.ideas.find((idea) => idea.id === alternate);
     const venue = venues.find((item) => item.id === choices.venues[number]);
-    const timing = { 1: "Before Ramadan", 2: "Suhoor after taraweeh", 3: "After Eid" };
-    const card = communityCard(pick?.title || "No idea assigned", "Night " + number + " · " + timing[number]);
-    const start = el("time", fullDate.format(new Date(date)));
+    const card = el("article", "", "community-card night-card");
+    const start = el("time", dayLabel.format(new Date(date)), "night-ticket-date");
     start.dateTime = date;
-    const dateLine = el("p", "", "night-date");
-    dateLine.append(start, document.createTextNode(" · " + night.time));
-    card.append(dateLine);
+    const dateLine = el("div", "", "night-date");
+    dateLine.append(start, el("span", "Night " + number + " · " + night.time));
+    card.append(dateLine, el("p", night.subtitle, "detail"), el("h4", pick?.title || "No idea assigned"));
     if (pick) card.append(el("p", "~" + pick.room_size + " seats", "status"));
-    card.append(el("p", "Suggested: " + suggestion.title, "detail"));
+    if (suggestion && pick?.id !== recommended) card.append(el("p", "Suggested: " + suggestion.title, "detail"));
     if (other) card.append(el("p", "Alternative: " + other.title, "detail"));
-    card.append(communitySelect("Status", Object.entries(nightStatuses), choices.readiness[number] || "planning",
+    card.append(nightReadiness(plan, choices, night, pick, venue));
+    card.append(communitySelect("Event status", Object.entries(nightStatuses), choices.readiness[number] || "planning",
       "status-" + number, (value, control) => saveCommunity({ step: "readiness", night: number, value }, control)));
     card.append(el("p", venue ? "Venue pick: " + venue.name + " · " + venue.rough_cost_aed : "Venue not picked", "detail"));
     const suggestedVenues = night.recommended_venues.map((id) => venues.find((item) => item.id === id)?.name).filter(Boolean);
@@ -170,15 +174,21 @@ function seasonPass(plan, choices) {
       el("p", "Suggested venues: " + suggestedVenues.join(" · "), "detail"),
       el("p", "Sponsor and co-host options are in Venues & partners.", "detail"));
     card.append(partners);
-    const luma = el("details", "", "community-detail");
+    const luma = el("details", "", "community-detail luma-preview");
     rememberDisclosure(luma, "luma:" + number);
-    luma.append(el("summary", "Luma page"), el("p", "Registration recommendation: require approval.", "detail"));
+    luma.append(el("summary", "Preview Luma draft"), el("p", "Registration recommendation: require approval.", "detail"));
     const copy = night.luma_copy;
     if (copy?.title && copy?.description) {
       const questions = Array.isArray(copy.questions) && copy.questions.length
         ? "\n\nRegistration questions:\n" + copy.questions.join("\n") : "";
-      luma.append(workspaceCopy("Reviewed Luma copy", copy.title + "\n\n" + copy.description + questions, "Copy Luma page"));
-    } else luma.append(el("p", "No reviewed guest-facing copy has been supplied.", "detail"));
+      const body = copy.title + "\n" + fullDate.format(new Date(date)) + " · " + night.time +
+        "\n\n" + copy.description + questions;
+      const draft = workspaceCopy("Draft for review", body, "Copy Luma page");
+      const button = draft.querySelector("button");
+      if (button) card.append(button);
+      if (pick?.id !== recommended) luma.append(el("p", "This draft is for the suggested idea. Check it against your final lineup.", "detail"));
+      luma.append(draft);
+    } else luma.append(el("p", "No Luma draft supplied.", "detail"));
     card.append(luma);
     const handoff = el("details", "", "community-detail");
     rememberDisclosure(handoff, "night-handoff:" + number);
@@ -222,6 +232,35 @@ function seasonPass(plan, choices) {
   return section;
 }
 
+function nightReadiness(plan, choices, night, idea, venue) {
+  const replied = (partners) => partners.some((person) => person.best_nights.includes(night.night)
+    && choices.targets[person.name] === "replied");
+  const sponsor = replied(plan.sponsors);
+  const cohost = replied(plan.cohost_options);
+  const hasLuma = Boolean(night.luma_copy?.title && night.luma_copy?.description);
+  const steps = [
+    ["Idea", idea ? "Assigned" : "Not assigned", Boolean(idea)],
+    ["Venue", venue ? "Picked" : "Not picked", Boolean(venue)],
+    ["Sponsor", sponsor ? "Reply logged" : "No reply logged", sponsor],
+    ["Co-host", cohost ? "Reply logged" : "No reply logged", cohost],
+    ["Luma", hasLuma ? "Draft ready" : "No draft", hasLuma],
+  ];
+  const count = steps.filter((step) => step[2]).length;
+  const readiness = el("div", "", "night-readiness");
+  const meter = el("progress");
+  meter.max = steps.length;
+  meter.value = count;
+  meter.setAttribute("aria-label", "Night " + night.night + " planning readiness");
+  const checklist = el("dl", "", "readiness-list");
+  for (const [label, value, ready] of steps) {
+    const row = el("div", "", ready ? "ready" : "");
+    row.append(el("dt", label), el("dd", value));
+    checklist.append(row);
+  }
+  readiness.append(el("strong", count + " of " + steps.length + " planning steps"), meter, checklist);
+  return readiness;
+}
+
 function voiceHandoff() {
   if (!communitySnapshot) return null;
   const { plan, choices } = communitySnapshot;
@@ -241,8 +280,15 @@ function voiceHandoff() {
 function lineupBoard(plan, choices) {
   const board = el("section", "", "community-section");
   board.append(el("h3", "Choose the lineup"),
-    el("p", "Recommendations are suggestions, not saved decisions. Keep an idea to assign it to a night.", "detail"),
-    effortChart(plan.ideas, choices.votes));
+    el("p", "Keep an idea to assign it to a night. Suggestions don’t change your lineup.", "detail"));
+  const assigned = el("ol", "", "lineup-nights");
+  for (const { night } of plan.recommended_lineup) {
+    const item = el("li");
+    const idea = plan.ideas.find((entry) => entry.id === choices.lineup[night]);
+    item.append(el("span", "Night " + night, "detail"), el("strong", idea?.title || "Not assigned"));
+    assigned.append(item);
+  }
+  board.append(assigned, effortChart(plan.ideas, choices.votes));
   const list = el("div", "", "community-cards");
   const sources = [...plan.other_city_benchmarks, ...plan.dubai_mapped_events];
   for (const idea of plan.ideas) {
@@ -299,16 +345,18 @@ function lineupBoard(plan, choices) {
   return board;
 }
 
+function communitySVG(tag, attrs, value = "") {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [key, attribute] of Object.entries(attrs)) node.setAttribute(key, attribute);
+  if (value) node.textContent = value;
+  return node;
+}
+
 function effortChart(ideas, votes) {
   const container = el("details", "", "community-detail effort-chart");
-  rememberDisclosure(container, "effort-chart");
-  container.append(el("summary", "Effort vs. room size chart"), el("p", "Open an idea from the chart or the list below.", "detail"));
-  const svg = (tag, attrs, value = "") => {
-    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
-    for (const [key, attribute] of Object.entries(attrs)) node.setAttribute(key, attribute);
-    if (value) node.textContent = value;
-    return node;
-  };
+  rememberDisclosure(container, "effort-chart", true);
+  container.append(el("summary", "Effort vs. room size"), el("p", "Target seats · select a point to open its idea.", "detail"));
+  const svg = communitySVG;
   const graph = svg("svg", { viewBox: "0 0 450 205", role: "group", "aria-label": "Target seats by estimated effort" });
   for (const count of [0, 10, 20, 30, 40, 50]) {
     const y = 172 - count * 3;
@@ -326,7 +374,7 @@ function effortChart(ideas, votes) {
     lastSeatByEffort[idea.effort] = { size: idea.room_size, offset };
     const cx = x[idea.effort] + offset;
     const point = svg("a", { href: "#community-lineup", class: "chart-point " + (votes[idea.id] || ""),
-      "aria-label": idea.title + ", " + idea.room_size + " seats, " + idea.effort + " effort" });
+      "aria-label": idea.title + ", " + idea.room_size + " seats, " + idea.effort + " effort, " + (votes[idea.id] || "not voted") });
     point.append(svg("circle", { cx, cy: y, r: 9 }),
       svg("text", { x: cx, y, "text-anchor": "middle", "dominant-baseline": "middle" }, String(idea.id)));
     point.addEventListener("click", (event) => {
@@ -352,17 +400,52 @@ function effortChart(ideas, votes) {
   return container;
 }
 
+function seasonBudget(models) {
+  const panel = el("section", "", "workspace-block season-budget");
+  const options = [["lean", "Lean", models.lean_self_funded], ["cosponsored", "Co-sponsored", models.co_sponsored]]
+    .filter(([, , model]) => model);
+  panel.append(el("h3", "Three-night budget"));
+  if (!options.length) {
+    panel.append(el("p", "No funding estimates supplied.", "detail"));
+    return panel;
+  }
+  const scenario = options.find(([key]) => key === viewState[view].budget) || options[0];
+  const toggle = el("div", "", "funding-toggle");
+  toggle.setAttribute("role", "group");
+  toggle.setAttribute("aria-label", "Funding scenario");
+  for (const [key, label] of options) {
+    const button = el("button", label, "button");
+    button.type = "button";
+    button.dataset.communityControl = "funding-" + key;
+    button.setAttribute("aria-pressed", String(key === scenario[0]));
+    button.addEventListener("click", () => {
+      if (key === scenario[0]) return;
+      viewState[view].budget = key;
+      rememberView();
+      render();
+      document.querySelector(`[data-community-control="funding-${key}"]`)?.focus({ preventScroll: true });
+    });
+    toggle.append(button);
+  }
+  const [, , budget] = scenario;
+  const totals = el("dl", "", "funding-totals");
+  for (const [label, total] of [
+    ["Night 1", budget.night_1_aed], ["Night 2", budget.night_2_aed], ["Night 3", budget.night_3_aed],
+    ["Series total", budget.total_aed], ["Estimated out of pocket*", budget.out_of_pocket_with_tickets_aed],
+  ]) {
+    const item = el("div");
+    item.append(el("dt", label), el("dd", aed.format(total)));
+    totals.append(item);
+  }
+  panel.append(toggle, totals, el("p", budget.note), el("p",
+    "*Assumes the ticket or sponsorship revenue described above. No funding or bookings confirmed.", "detail"));
+  return panel;
+}
+
 function logistics(plan, choices) {
   const section = el("section", "", "community-section");
   const group = viewState[view].venues;
-  const budget = el("div", "", "workspace-block");
-  budget.append(el("h3", "Three-night budget"),
-    communityFilter("Scenario", [["lean", "Lean"], ["cosponsored", "Co-sponsored"]], "budget"),
-    el("p", viewState[view].budget === "lean"
-      ? "Estimated AED 7,400–8,700 for the series. Ticket revenue could offset costs."
-      : "Target AED 0 out of pocket if funded. Estimate: two sponsors at AED 2,500–3,500 per sponsor, per night.", "detail"),
-    el("p", "Planning estimates only. No bookings or funding confirmed.", "detail"));
-  section.append(budget, el("h3", "Venues"), communityFilter("Night format",
+  section.append(seasonBudget(plan.budget_models), el("h3", "Venues"), communityFilter("Night format",
     Object.entries(venueGroups).map(([key, [label]]) => [key, label]), "venues"));
   const venues = el("div", "", "community-cards venue-cards");
   for (const venue of plan.venues[group]) {
@@ -382,7 +465,7 @@ function logistics(plan, choices) {
     card.append(picks);
     venues.append(card);
   }
-  section.append(venues, el("p", "Partner contact is manual. Only reviewed drafts appear here.", "detail"));
+  section.append(venues, el("p", "Review drafts before contacting partners yourself. A reply is not a commitment.", "detail"));
   for (const [title, partners] of [["Sponsor targets", plan.sponsors], ["Co-host options", plan.cohost_options]]) {
     section.append(el("h3", title));
     const list = el("div", "", "community-cards");
@@ -394,8 +477,9 @@ function logistics(plan, choices) {
       card.append(el("p", partner.category || partner.role_split), privateLink("Reference", partner.url, partner.name), chips.group);
       if (partner.outreach_draft) {
         const draft = el("details", "", "community-detail");
+        rememberDisclosure(draft, "partner-draft:" + partner.name);
         draft.append(el("summary", "Outreach draft"),
-          workspaceCopy("Reviewed draft", partner.outreach_draft, "Copy draft"));
+          workspaceCopy("Draft for review", partner.outreach_draft, "Copy draft"));
         card.append(draft);
       }
       list.append(card);
@@ -403,6 +487,38 @@ function logistics(plan, choices) {
     section.append(list);
   }
   return section;
+}
+
+function dubaiQuadrants(points) {
+  const wrapper = el("div", "", "dubai-quadrants");
+  const svg = communitySVG;
+  const size = 236;
+  const origin = 42;
+  const bottom = 252;
+  const center = size / 2;
+  const map = svg("svg", { viewBox: "0 0 320 295", "aria-hidden": "true" });
+  map.append(svg("rect", { x: origin, y: bottom - size, width: size, height: size, class: "market-grid" }),
+    svg("rect", { x: origin + center, y: bottom - size, width: center, height: center, class: "market-target-zone" }),
+    svg("path", { d: `M${origin + center} ${bottom - size}v${size} M${origin} ${bottom - center}h${size}`, class: "market-grid" }),
+    svg("text", { x: origin, y: 272 }, "Listening"),
+    svg("text", { x: origin + size, y: 272, "text-anchor": "end" }, "Hands-on"),
+    svg("text", { x: -130, y: 20, transform: "rotate(-90)", "text-anchor": "middle" }, "Invite-only  →  Open"));
+  const legend = el("ol", "", "dubai-legend");
+  for (const [index, entry] of points.entries()) {
+    const x = origin + entry.hands_on / 100 * size;
+    const y = bottom - entry.openness / 100 * size;
+    const target = entry.kind === "target";
+    const marker = svg("g", { class: target ? "market-target" : "market-point" });
+    marker.append(svg("circle", { cx: x, cy: y, r: target ? 12 : 9.5 }),
+      svg("text", { x, y, "text-anchor": "middle", "dominant-baseline": "central" }, String(index + 1)));
+    map.append(marker);
+    const item = el("li", entry.name, target ? "research-insight" : "");
+    const format = entry.hands_on >= 50 ? "Hands-on" : "Listening";
+    item.append(el("span", (entry.openness >= 50 ? "Open" : "Invite-only") + " · " + format, "detail"));
+    legend.append(item);
+  }
+  wrapper.append(map, legend);
+  return wrapper;
 }
 
 function cityResearch(plan) {
@@ -441,7 +557,7 @@ function cityResearch(plan) {
     tile.append(el("strong", label), el("p", hint, "detail"));
     matrix.append(tile);
   }
-  dubai.append(matrix,
+  dubai.append(plan.dubai_quadrant_points.length ? dubaiQuadrants(plan.dubai_quadrant_points) : matrix,
     el("p", "Avoid repeating the earlier e-invoicing readiness evening: keep any new session focused on what happened after go-live.", "research-insight"));
   for (const tier of new Set(plan.dubai_mapped_events.map((entry) => entry.tier))) {
     const matching = plan.dubai_mapped_events.filter((entry) => entry.tier === tier);

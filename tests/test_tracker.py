@@ -463,13 +463,16 @@ class TrackerTest(unittest.TestCase):
         path.write_text(json.dumps({
             "meta": {"series_label": "Fixture", "artifact_source": "source-hidden"},
             "calendar_anchors_2027": [], "recommended_lineup": [
-                {"night": 1, "recommended_idea_id": 1}, {"night": 3, "recommended_idea_id": 2}
+                {"night": 1, "recommended_idea_id": 1, "luma_copy": {"title": "Draft", "description": "Review first"}},
+                {"night": 3, "recommended_idea_id": 2}
             ],
             "ideas": [{"id": 1, "verdict": "Keep"}, {"id": 2, "verdict": "Keep"}],
             "venues": {
                 "evening_nights_1_and_3": [{"id": "evening"}], "ramadan_suhoor_night_2": [{"id": "suhoor"}],
             },
-            "sponsors": [{"name": "Sponsor"}], "cohost_options": [],
+            "sponsors": [{"name": "Sponsor", "outreach_draft": "Private draft", "best_nights": [3]}], "cohost_options": [],
+            "budget_models": {"lean_self_funded": {"total_aed": 7770}},
+            "dubai_quadrant_points": [{"name": "Fixture", "hands_on": 80, "openness": 75}],
             "other_city_benchmarks": [], "dubai_mapped_events": [],
         }), encoding="utf-8")
         with patch.object(tracker, "community", tracker.Community(None, self.root / "community.sqlite")):
@@ -480,7 +483,16 @@ class TrackerTest(unittest.TestCase):
             self.assertEqual(status, "200 OK")
             self.assertEqual(headers["Cache-Control"], "no-store")
             self.assertNotIn(b"source-hidden", body)
-            self.assertEqual(json.loads(body)["choices"]["lineup"], {})
+            snapshot = json.loads(body)
+            self.assertEqual(snapshot["choices"]["lineup"], {})
+            self.assertEqual(snapshot["plan"]["budget_models"]["lean_self_funded"]["total_aed"], 7770)
+            self.assertEqual(snapshot["plan"]["dubai_quadrant_points"][0]["hands_on"], 80)
+            self.assertEqual(snapshot["plan"]["recommended_lineup"][0]["luma_copy"]["title"], "Draft")
+            self.assertEqual(snapshot["plan"]["sponsors"][0]["outreach_draft"], "Private draft")
+            reply = {"step": "target", "target": "Sponsor", "value": "replied"}
+            self.assertEqual(self.request(api, "POST", {**reply, "target": "Unknown"})[0], "400 Bad Request")
+            self.assertEqual(self.request(api, "POST", {**reply, "value": "committed"})[0], "400 Bad Request")
+            self.assertEqual(json.loads(self.request(api, "POST", reply)[2])["choices"]["targets"], {"Sponsor": "replied"})
             pick = {"step": "lineup", "night": 3, "value": 1}
             vote = {"step": "vote", "idea": 1, "value": "keep"}
             self.assertEqual(self.request(api, "POST", pick)[0], "400 Bad Request")
