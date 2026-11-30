@@ -172,6 +172,17 @@ h2 { font-size: clamp(22px, 3vw, 28px); font-weight: 600; letter-spacing: -.02em
 .contact-messages > .outreach-draft { padding-inline: 0; border: 0; border-radius: 0; background: none; }
 .contact-messages > .outreach-draft + .outreach-draft { border-top: 1px solid var(--border); }
 .contact-messages > .outreach-draft:first-child, .contact-messages > .outreach-draft:first-child > .draft-field:first-child { padding-top: 0; margin-top: 0; border-top: 0; }
+.email-outreach, .email-record, .email-lead { border-block-start: 1px solid var(--border); padding-block: 12px; margin-block-start: 12px; }
+.email-recruiters { margin-block-end: 20px; }
+.email-request { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; max-inline-size: var(--reading-width); }
+.email-request label { display: grid; gap: 4px; flex: 1 1 180px; min-inline-size: 0; font-size: .875rem; }
+.email-request input, .email-request select { inline-size: 100%; min-inline-size: 0; }
+.email-request :is(input, select, button), .email-record summary { min-block-size: 44px; }
+.email-request button[aria-disabled="true"] { opacity: .62; cursor: wait; }
+.email-feedback { flex-basis: 100%; margin: 0; }
+.email-address, .email-body { overflow-wrap: anywhere; }
+.email-body { white-space: pre-wrap; max-inline-size: var(--reading-width); }
+.email-history time { display: block; }
 .applied-card { padding: 16px 0; border: 0; border-block-start: 1px solid var(--border); border-radius: 0; background: transparent; }
 .applied-list { grid-template-columns: minmax(0, 1fr); }
 .applied-evidence { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 14px; margin: 13px 0; }

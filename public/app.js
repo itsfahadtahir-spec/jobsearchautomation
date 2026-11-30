@@ -94,6 +94,9 @@ let focusedRole = savedEntry?.view === view ? savedEntry.role || "" : "";
 let payload = null;
 let responsesSnapshot = null;
 let responsesLoading = false;
+let emailOutreachSnapshot = null;
+let emailOutreachLoading = false;
+const emailSaveFeedback = new Map();
 let historyEvents = null;
 let checkoffs = new Map();
 let posts = [];
@@ -948,7 +951,151 @@ function auditPanel(role, includeProof = true) {
   return panel;
 }
 
-function renderPeople(rows) {
+const emailEvents = {
+  handed_off: "Handed to Email Drafter", draft_ready: "Draft ready", sent: "Sent",
+  reply_received: "Reply received", follow_up_draft: "Follow-up draft ready",
+  follow_up_sent: "Follow-up sent", bounced: "Delivery failed",
+};
+
+async function refreshEmailOutreach() {
+  if (emailOutreachLoading) return;
+  emailOutreachLoading = true;
+  let next;
+  try {
+    const response = await fetch("/api/email-outreach", { cache: "no-store" });
+    if (response.status === 404) next = null;
+    else if (response.ok) next = await response.json();
+    else throw new Error();
+  } catch {
+    next = { error: true };
+  } finally {
+    emailOutreachLoading = false;
+  }
+  if (JSON.stringify(next) === JSON.stringify(emailOutreachSnapshot)) return;
+  emailOutreachSnapshot = next;
+  if (view === "people") render();
+}
+
+function emailRecord(request) {
+  const record = el("div", "", "email-record");
+  const latest = request.history.at(-1);
+  record.append(el("p", request.email, "email-address"),
+    el("p", [request.role_title, latest ? emailEvents[latest.kind] : "Saved · not handed off"]
+      .filter(Boolean).join(" · "), "detail"));
+  const history = el("details", "", "email-history");
+  const events = el("ol");
+  const historyItem = (label, at) => {
+    const item = el("li", label);
+    const time = el("time", activityTime(at).replace(/ UAE$/, "\u00a0UAE"), "detail");
+    time.dateTime = at;
+    item.append(time);
+    return item;
+  };
+  events.append(historyItem(request.source === "screenshot" ? "Recruiter lead logged" : "Work email saved", request.at));
+  for (const event of request.history) {
+    const item = historyItem(emailEvents[event.kind], event.at);
+    if (event.body) {
+      const draft = el("details", "", "email-draft");
+      draft.append(el("summary", event.kind === "follow_up_draft" ? "Read follow-up draft" : "Read email draft"),
+        el("p", "Subject: " + event.subject), el("p", event.body, "email-body"));
+      item.append(draft);
+    }
+    events.append(item);
+  }
+  history.append(el("summary", "Email history"), events);
+  record.append(history);
+  return record;
+}
+
+function emailOutreachPanel(person, related) {
+  const panel = el("section", "", "email-outreach");
+  panel.append(el("h4", "Work email outreach"), el("p", "Save a work address for a draft. Nothing is sent here.", "detail"));
+  const form = el("form", "", "email-request");
+  const label = el("label");
+  label.append(el("span", "Work email address"));
+  const input = el("input");
+  input.type = "email";
+  input.autocomplete = "off";
+  input.required = true;
+  input.maxLength = 254;
+  label.append(input);
+  form.append(label);
+  const roles = [...new Map(related.map(([role]) => [role.id, role])).values()];
+  const select = el("select");
+  if (roles.length > 1) {
+    const roleLabel = el("label");
+    roleLabel.append(el("span", "Role"), select);
+    select.append(new Option("General outreach", ""), ...roles.map((role) => new Option(role.title, role.id)));
+    form.append(roleLabel);
+  } else if (roles.length === 1) {
+    form.append(el("p", "Role: " + roles[0].title, "detail"));
+  }
+  const save = el("button", "Save for drafting", "button");
+  save.type = "submit";
+  const personKey = JSON.stringify([person.url, person.company]);
+  form.dataset.emailRequest = personKey;
+  const feedback = el("p", emailSaveFeedback.get(personKey), "detail email-feedback");
+  feedback.setAttribute("role", "status");
+  form.append(save, feedback);
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (save.hasAttribute("aria-disabled")) return;
+    save.setAttribute("aria-disabled", "true");
+    try {
+      const result = await fetch("/api/email-outreach", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: input.value, linkedin_url: person.url, company: person.company,
+          role_id: roles.length === 1 ? roles[0].id : select.value,
+        }),
+      });
+      if (!result.ok) throw new Error("Could not save that address. Check it and try again.");
+      input.value = "";
+      const message = "Saved. Nothing has been sent.";
+      emailSaveFeedback.set(personKey, message);
+      feedback.textContent = message;
+      const moveFocus = form.contains(document.activeElement) || document.activeElement === document.body;
+      await refreshEmailOutreach();
+      if (moveFocus && (form.contains(document.activeElement) || document.activeElement === document.body)) {
+        const current = [...document.querySelectorAll(".email-request")]
+          .find((candidate) => candidate.dataset.emailRequest === personKey);
+        current?.querySelector(".email-feedback")?.focus({ preventScroll: true });
+      }
+    } catch (error) {
+      feedback.textContent = error.message;
+    } finally {
+      save.removeAttribute("aria-disabled");
+    }
+  });
+  feedback.tabIndex = -1;
+  panel.append(form);
+  const requests = emailOutreachSnapshot.requests.filter((request) =>
+    request.linkedin_url === person.url && request.company.toLowerCase() === person.company.toLowerCase());
+  panel.append(...requests.map(emailRecord));
+  return panel;
+}
+
+function emailRecruiterLeads() {
+  const section = el("section", "", "email-recruiters");
+  const { query, category } = viewState.people;
+  if (!["active", "Recruiter"].includes(category)) return section;
+  const leads = (emailOutreachSnapshot?.requests || []).filter((request) =>
+    request.source === "screenshot" &&
+    matches([request.name, request.company, request.role_title], query));
+  if (!leads.length) return section;
+  section.append(el("h3", "Recruiter leads by email"));
+  for (const lead of leads) {
+    const card = el("article", "", "email-lead");
+    card.append(el("h4", lead.name), el("p", [lead.company, lead.role_title].filter(Boolean).join(" · "), "detail"));
+    if (lead.linkedin_url) card.append(action("LinkedIn profile", lead.linkedin_url, lead.name));
+    if (lead.role_url) card.append(action("Open listing", lead.role_url, lead.role_title));
+    card.append(emailRecord(lead));
+    section.append(card);
+  }
+  return section;
+}
+
+function renderPeople(rows, leads) {
   const grouped = new Map();
   for (const role of payload.roles) {
     for (const draft of role.outreach_drafts) {
@@ -986,11 +1133,13 @@ function renderPeople(rows) {
         messages.append(...related.map(([role, draft]) => draftFields(draft, role, false, "role")));
       }
       else messages.append(el("p", "No uniquely matched opening or message draft logged yet.", "detail"));
+      if (focusedPerson && emailOutreachSnapshot?.requests) messages.append(emailOutreachPanel(person, related));
+      if (focusedPerson && emailOutreachSnapshot?.error) messages.append(el("p", "Work email history is temporarily unavailable.", "detail"));
       card.append(messages);
     }
     list.append(card);
   }
-  byId("records").replaceChildren(list);
+  byId("records").replaceChildren(...(leads?.hasChildNodes() ? [leads, list] : [list]));
 }
 
 function renderApplied(roles) {
@@ -1237,6 +1386,7 @@ function goTo(target, settings = {}, role = "", trigger = null, person = "", rep
   render();
   if (isCommunityView() || view === "voice") refreshCommunity();
   if (view === "responses") refreshResponses();
+  if (view === "people") refreshEmailOutreach();
   byId("view-title").focus({ preventScroll: true });
   byId("workspace").scrollIntoView({ block: "start" });
 }
@@ -1254,6 +1404,7 @@ function restoreView() {
   render();
   if (isCommunityView() || view === "voice") refreshCommunity();
   if (view === "responses") refreshResponses();
+  if (view === "people") refreshEmailOutreach();
   const trigger = saved?.focus && document.querySelector(`[data-nav-anchor="${CSS.escape(saved.focus)}"]`);
   const focusTarget = trigger?.closest("details:not([open])")?.querySelector("summary") || trigger || byId("view-title");
   focusTarget.focus({ preventScroll: true });
@@ -2073,6 +2224,10 @@ function render() {
   }
   const noun = people ? "contact" : "role";
   byId("result-count").textContent = rows.length + " " + noun + (rows.length === 1 ? "" : "s");
+  if (people) {
+    const leads = focusedPerson ? null : emailRecruiterLeads();
+    if (rows.length || leads?.hasChildNodes()) return renderPeople(rows, leads);
+  }
   if (!rows.length) {
     const message = !people && selection.category === "linkedin" && !payload.roles.some((r) => r.route === "linkedin")
       ? "No confirmed LinkedIn Easy Apply roles have been logged yet."
@@ -2080,7 +2235,6 @@ function render() {
     byId("records").replaceChildren(el("p", message, "empty"));
     return;
   }
-  if (people) return renderPeople(rows);
   if (applied) return renderApplied(rows);
   const table = el("table", "", "table");
   table.setAttribute("role", "table");
@@ -2103,6 +2257,7 @@ async function refresh(manual = false) {
   byId("compact-refresh").disabled = true;
   if (isCommunityView() || view === "voice") refreshCommunity();
   if (view === "responses") refreshResponses();
+  if (view === "people") refreshEmailOutreach();
   try {
     const version = progressVersion;
     const read = async (path) => {

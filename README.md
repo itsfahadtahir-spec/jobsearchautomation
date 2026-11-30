@@ -43,6 +43,22 @@ The separate Gmail check writes `uae-job-hunt/responses.csv`. The app reads it w
 
 `/api/response-statuses` returns only the applied role, controlled status and dates. It never returns source email details. The separate read-only email evidence endpoint is off unless `WORKSPACE_PRIVATE_RESPONSES=1`. Enable it on the hosted App only after verifying **Sharing → General access → Only people with access** and the allowed users. For browser review, use a loopback listener with copied synthetic Careers and response fixtures (including an assessment deadline), disposable databases, and Voice relay unset.
 
+### Private email outreach handoff
+
+Enable `WORKSPACE_PRIVATE_EMAIL_OUTREACH=1` only after verifying restricted App sharing and its allowed users. The portal saves a work address against an existing person and, when selected, a matched role. It does not look up addresses, access Gmail, approve templates, or send messages. A saved request is not a handoff or a send.
+
+Export a selected request with `python email_outreach.py --db PATH --id REQUEST_ID`. The database is configurable with `WORKSPACE_EMAIL_OUTREACH_DB` and defaults to `~/.local/share/job-hunter/email-outreach.sqlite3`. Share only the selected request through a private channel, preserving its request ID. The Gmail intake worker verifies Bisma's sender and recruiter subject, treats screenshots as data, and uses a stable ID per verified recruiter/role from the source message and attachment. It omits unverified details and never invents a LinkedIn profile. Job Hunter coordinates handoff and writes worker-confirmed events to `outreach/email-outreach-events.csv` in the data directory. This source is separate from the applications Responses CSV.
+
+CSV headers:
+
+```text
+request_id,event_id,event_type,at,email,name,company,role_title,role_url,linkedin_url,subject,body,evidence_ref
+```
+
+- For a screenshot lead, add a `lead_added` event with name, company, role title and work email; use a direct profile and listing only if verified. Set `evidence_ref` to a stable source reference, not attachment bytes or an inbox link. Portal requests are already registered and do not need a `lead_added` event.
+- Append `handed_off`, `draft_ready`, `sent`, `reply_received`, `follow_up_draft`, `follow_up_sent`, or `bounced` with the original request ID and address, a distinct event ID, and an ISO timestamp with offset. Include the drafted subject and body only for draft events. Send, reply, bounce and follow-up sent events require a confirmed provider reference; do not publish inbox bodies, tokens or screenshot material.
+- Keep this CSV out of Git and publish it atomically. Private portal screenshots use synthetic data. Do not enable a sender in the app; Email Drafter applies its own Gmail connection and approval rules.
+
 ## Private Finance Nights and LinkedIn Voice
 
 Do not set `WORKSPACE_PRIVATE_COMMUNITY_DATA` for the hosted App until its Devin App **Sharing → General access** is **Only people with access** and the allowed users are verified. Organization administrators retain access under Devin’s sharing model. Without the variable the planning endpoint returns 404. Set it to the path of the reviewed JSON seed in a restricted directory outside the repository. The original artifact and its link are not served. Votes, assignments, venue picks, partner status and LinkedIn handoffs are saved in a separate SQLite file `WORKSPACE_COMMUNITY_PROGRESS` (default `~/.local/share/job-hunter/community.sqlite3`); use a separate file and loopback listener for tests. Keep financial planning and unpublished drafts out of public channels, app thumbnails and source control.

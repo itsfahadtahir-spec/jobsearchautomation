@@ -14,6 +14,7 @@ from threading import Lock
 from urllib.parse import unquote, urlsplit, urlunsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from community import Community
+from email_outreach import EVENT_FIELDS as EMAIL_EVENT_FIELDS, EmailOutreach, email_snapshot, work_email
 from progress import Progress, validate_event
 
 
@@ -50,6 +51,7 @@ PROOF_FILENAME = re.compile(r"[a-z0-9][a-z0-9_.-]{0,127}\.(?:png|jpe?g|webp)", r
 VOICE_PREFIX = "/voice-media/"
 VOICE_FILENAME = re.compile(r"[a-z0-9][a-z0-9_.-]{0,127}\.(?:png|jpe?g|webp|mp4)", re.I)
 RESPONSES_FILE = "uae-job-hunt/responses.csv"
+EMAIL_OUTREACH_FILE = "outreach/email-outreach-events.csv"
 RESPONSE_FIELDS = {"role_url", "response_status", "checked_at"}
 RESPONSE_STATES = {"application_received", "assessment_invited", "interview_invited", "action_needed",
                    "in_progress", "not_this_time", "no_response", "unclear"}
@@ -824,6 +826,9 @@ progress = Progress(Path(os.environ.get(
 community = Community(os.environ.get("WORKSPACE_PRIVATE_COMMUNITY_DATA"), Path(os.environ.get(
     "WORKSPACE_COMMUNITY_PROGRESS", str(Path.home() / ".local/share/job-hunter/community.sqlite3")
 )))
+email_outreach = EmailOutreach(Path(os.environ.get(
+    "WORKSPACE_EMAIL_OUTREACH_DB", str(Path.home() / ".local/share/job-hunter/email-outreach.sqlite3")
+)))
 
 
 def is_workspace_write(environ):
@@ -903,6 +908,51 @@ def community_response(environ, method):
         return "503 Service Unavailable", b'{"error":"Community planning is temporarily unavailable."}'
 
 
+def email_outreach_response(environ, method):
+    if method == "POST":
+        if not is_workspace_write(environ):
+            return "403 Forbidden", b'{"error":"Requests can only be saved from the workspace."}'
+        try:
+            data = read_json_request(environ)
+            if not isinstance(data, dict) or set(data) != {"email", "linkedin_url", "company", "role_id"}:
+                raise ValueError
+            if not all(isinstance(value, str) for value in data.values()):
+                raise ValueError
+            email = work_email(data["email"])
+            snapshot = store.read()
+            profile = profile_url(data["linkedin_url"])
+            company = data["company"].casefold()
+            contact = next((row for row in snapshot["contacts"] if not row["inactive"]
+                            and row["url"] == profile and row["company"].casefold() == company), None)
+            if not contact:
+                raise ValueError
+            role = {"id": "", "title": "", "listing_url": ""}
+            if data["role_id"]:
+                role = next((row for row in snapshot["roles"] if row["id"] == data["role_id"]
+                             and row["company"].casefold() == company
+                             and any(draft["url"] == profile for draft in row["outreach_drafts"])), None)
+                if not role:
+                    raise ValueError
+            result = {"id": email_outreach.save(contact, role, email)}
+        except ValueError:
+            return "400 Bad Request", b'{"error":"Enter one valid email address for the selected contact and role."}'
+        except (OSError, sqlite3.Error, csv.Error):
+            return "503 Service Unavailable", b'{"error":"The email request could not be saved."}'
+    else:
+        try:
+            try:
+                rows = read_rows(store.root / EMAIL_OUTREACH_FILE, EMAIL_EVENT_FIELDS)
+            except FileNotFoundError:
+                rows = []
+            for row in rows:
+                row["role_url"] = safe_url(row["role_url"])
+                row["linkedin_url"] = profile_url(row["linkedin_url"])
+            result = email_snapshot(email_outreach.read(), rows)
+        except (OSError, ValueError, sqlite3.Error, csv.Error):
+            return "503 Service Unavailable", b'{"error":"Email history is temporarily unavailable."}'
+    return "200 OK", json.dumps(result, ensure_ascii=False).encode()
+
+
 def application(environ, start_response):
     path = environ.get("PATH_INFO", "/")
     method = environ["REQUEST_METHOD"]
@@ -912,7 +962,15 @@ def application(environ, start_response):
         ("Cache-Control", "no-store"),
     ]
     status, kind, body = "404 Not Found", "text/plain; charset=utf-8", b"Not found"
-    if path == "/api/community-planning":
+    if path == "/api/email-outreach":
+        if os.environ.get("WORKSPACE_PRIVATE_EMAIL_OUTREACH") == "1":
+            kind = "application/json; charset=utf-8"
+            if method in {"GET", "HEAD", "POST"}:
+                status, body = email_outreach_response(environ, method)
+            else:
+                status, body = "405 Method Not Allowed", b'{"error":"Method not allowed."}'
+                headers.append(("Allow", "GET, HEAD, POST"))
+    elif path == "/api/community-planning":
         kind = "application/json; charset=utf-8"
         if method in {"GET", "HEAD", "POST"}:
             status, body = community_response(environ, method)

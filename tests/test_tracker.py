@@ -206,9 +206,72 @@ class TrackerTest(unittest.TestCase):
         headers = []
         with patch.object(tracker, "store", self.store), patch.object(
             tracker, "progress", tracker.Progress(self.root / "state" / "progress.sqlite3")
+        ), patch.object(
+            tracker, "email_outreach", tracker.EmailOutreach(self.root / "state" / "email-outreach.sqlite3")
         ):
             response = tracker.application(environ, lambda status, h: headers.extend([status, dict(h)]))
         return headers[0], headers[1], response[0]
+
+    def test_email_outreach_is_private_and_can_only_save_a_matched_recipient(self):
+        path = "/api/email-outreach"
+        contact = self.store.read()["contacts"][0]
+        data = {"email": "recruiting@example.test", "linkedin_url": contact["url"], "company": "Acme",
+                "role_id": self.roles()["Analyst"]["id"]}
+        with patch.dict(tracker.os.environ, {"WORKSPACE_PRIVATE_EMAIL_OUTREACH": ""}):
+            self.assertEqual(self.request(path)[0], "404 Not Found")
+            self.assertEqual(self.request(path, "POST", data)[0], "404 Not Found")
+        with patch.dict(tracker.os.environ, {"WORKSPACE_PRIVATE_EMAIL_OUTREACH": "1"}):
+            self.assertEqual(self.request(path, "POST", data, site="cross-site")[0], "403 Forbidden")
+            for invalid in ({"email": "one@company.test,two@company.test"},
+                            {"email": "a@company.test\nb@company.test"},
+                            {"role_id": self.roles()["Finance Manager"]["id"]},
+                            {"company": "Different company"}, {"status": "sent"}):
+                self.assertEqual(self.request(path, "POST", {**data, **invalid})[0], "400 Bad Request", invalid)
+            first = self.request(path, "POST", data)
+            self.assertEqual(first[0], "200 OK")
+            self.assertEqual(first, self.request(path, "POST", {**data, "email": data["email"].upper()}))
+            status, headers, body = self.request(path)
+            self.assertEqual((status, headers["Cache-Control"]), ("200 OK", "no-store"))
+            records = json.loads(body)["requests"]
+            self.assertEqual(len(records), 1)
+            self.assertEqual(records[0]["role_title"], "Analyst")
+            self.assertEqual(records[0]["history"], [])
+            self.assertNotIn(data["email"].encode(), self.request("/api/tracker")[2])
+            self.assertNotIn(data["email"].encode(), self.request("/api/progress")[2])
+        with patch.dict(tracker.os.environ, {"WORKSPACE_PRIVATE_EMAIL_OUTREACH": ""}):
+            self.assertNotIn(data["email"].encode(), self.request(path)[2])
+
+    def test_email_outreach_imports_confirmed_history_without_leaking_evidence_refs(self):
+        path = self.root / tracker.EMAIL_OUTREACH_FILE
+        base = {"request_id": "bisma-lead-42", "at": "2026-11-30T14:00:00+04:00", "email": "hiring@example.test"}
+        lead = {**base, "event_id": "a-lead", "event_type": "lead_added", "name": "Sample Recruiter",
+                "company": "Sample Company", "role_title": "Senior Accountant", "evidence_ref": "private-source-ref",
+                "role_url": "javascript:alert(1)", "linkedin_url": "https://www.linkedin.com/company/example"}
+        draft = {**base, "event_id": "b-draft", "event_type": "draft_ready", "subject": "Sample subject",
+                 "body": "Private draft", "evidence_ref": "gmail-private-draft-ref"}
+        sent = {**base, "event_id": "c-sent", "event_type": "sent", "evidence_ref": "gmail-private-send-ref"}
+        reply = {**base, "event_id": "d-reply", "event_type": "reply_received", "evidence_ref": "confirmed",
+                 "body": "private reply text"}
+        follow_up = {**base, "event_id": "e-follow-up", "event_type": "follow_up_sent", "evidence_ref": "confirmed"}
+        ignored = [{**follow_up, "event_id": "bad-email", "email": "different@example.test"},
+                   {**follow_up, "event_id": "bad-date", "at": "not a date"},
+                   {**follow_up, "event_id": "bad-evidence", "evidence_ref": ""},
+                   {**follow_up, "event_id": "unsaved-request", "request_id": "unknown"}]
+        with path.open("w", newline="", encoding="utf-8") as stream:
+            writer = csv.DictWriter(stream, sorted(tracker.EMAIL_EVENT_FIELDS))
+            writer.writeheader()
+            writer.writerows([follow_up, lead, draft, sent, sent, reply, *ignored])
+        with patch.dict(tracker.os.environ, {"WORKSPACE_PRIVATE_EMAIL_OUTREACH": "1"}):
+            _, _, body = self.request("/api/email-outreach")
+            lead = json.loads(body)["requests"][0]
+            self.assertEqual(lead["source"], "screenshot")
+            self.assertFalse(lead["role_url"] or lead["linkedin_url"])
+            self.assertEqual([e["kind"] for e in lead["history"]],
+                             ["draft_ready", "sent", "reply_received", "follow_up_sent"])
+            self.assertEqual(lead["history"][0]["body"], "Private draft")
+            self.assertNotIn(b"gmail-private", body)
+            self.assertNotIn(b"private-source-ref", body)
+            self.assertNotIn(b"private reply text", body)
 
     def test_responses_are_gated_read_only_and_keep_email_out_of_tracker_api(self):
         path = self.root / tracker.RESPONSES_FILE
