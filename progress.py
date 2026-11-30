@@ -85,7 +85,12 @@ def validate_event(data, tracker, history, post_url, clean_text):
         person = next((p for p in tracker["contacts"] if not p["inactive"] and p["url"] == profile), None)
         if not person:
             raise ValueError
-        return {"step": step, "status": status, "profile": profile, "person": person["name"]}
+        event = {"step": step, "status": status, "profile": profile, "person": person["name"]}
+        if "method" in data:
+            if status != "sent" or data["method"] != "connection_request":
+                raise ValueError
+            event["method"] = "connection_request"
+        return event
     checked, role_id, profile = (data.get(field) for field in ("checked", "role_id", "profile"))
     if type(checked) is not bool:
         raise ValueError

@@ -20,32 +20,30 @@
     <h1 class="visually-hidden">Fahad’s Workspace</h1>
     <section id="workspace" aria-labelledby="view-title" class="workspace">
       <div class="compact-bar">
-        <details class="bar-menu" id="section-menu">
-          <summary id="section-menu-title">Careers</summary>
-          <nav aria-label="Workspace sections">
-            <a class="view" href="#sprint" data-view="sprint" data-section="careers">Careers</a>
-            <a class="view" href="#community" data-view="community" data-section="community">Community</a>
-            <a class="view" href="#voice" data-view="voice" data-section="voice">LinkedIn Voice</a>
-          </nav>
-        </details>
-        <details class="bar-menu" id="view-menu">
-          <summary id="view-menu-title">Overview</summary>
-          <nav id="compact-views" aria-label="Section views"></nav>
-        </details>
-        <details class="bar-menu bar-data">
-          <summary>Data</summary>
-          <div class="bar-data-body">
-            <p id="compact-freshness" aria-live="polite">Loading workspace data…</p>
-            <button type="button" id="compact-refresh" class="button">Refresh data</button>
-          </div>
-        </details>
+        <nav class="workspace-links" aria-label="Workspace navigation">
+          <a class="view" href="#sprint" data-view="sprint" data-section="careers">Careers</a>
+          <a class="view" href="#people" data-view="people" data-section="outreach">Outreach</a>
+          <a class="view" href="#community" data-view="community" data-section="community">Community</a>
+          <a class="view" href="#voice" data-view="voice" data-section="voice">LinkedIn Voice</a>
+        </nav>
+        <div class="workspace-tools">
+          <button type="button" id="back-view" class="back-link" hidden>← Back to Overview</button>
+          <details class="bar-menu" id="view-menu">
+            <summary id="view-menu-title">Career views</summary>
+            <nav id="compact-views" aria-label="Section views"></nav>
+          </details>
+          <details class="bar-menu bar-data">
+            <summary>Data</summary>
+            <div class="bar-data-body">
+              <p id="compact-freshness" aria-live="polite">Loading workspace data…</p>
+              <button type="button" id="compact-refresh" class="button">Refresh data</button>
+            </div>
+          </details>
+        </div>
       </div>
       <div class="panel">
-        <div class="panel-navigation" id="panel-navigation" hidden>
-          <button type="button" class="button" id="back-view">← Back to Sprint</button>
-        </div>
         <div class="panel-head">
-          <div><h2 id="view-title" tabindex="-1">Sprint</h2><p id="view-description" class="panel-copy">See what’s done, what’s waiting, and what to do next.</p></div>
+          <div><h2 id="view-title" tabindex="-1">Welcome, Fahad</h2><p id="view-description" class="panel-copy">Your 30-day sprint at a glance.</p></div>
           <span class="result-count" id="result-count" aria-live="polite"></span>
         </div>
         <div class="filters" id="filters">

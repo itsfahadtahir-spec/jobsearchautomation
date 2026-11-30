@@ -443,6 +443,16 @@ class TrackerTest(unittest.TestCase):
             })
             self.assertEqual(response, "400 Bad Request")
 
+    def test_connection_request_log_is_a_sent_status_with_a_specific_history_entry(self):
+        request = {"step": "outreach_status", "profile": "https://www.linkedin.com/in/example", "status": "sent"}
+        self.assertEqual(self.request("/api/progress", "POST", {**request, "status": "no_reply", "method": "connection_request"})[0],
+                         "400 Bad Request")
+        self.assertEqual(self.request("/api/progress", "POST", {**request, "method": "email"})[0], "400 Bad Request")
+        code, _, body = self.request("/api/progress", "POST", {**request, "method": "connection_request"})
+        self.assertEqual(code, "200 OK")
+        self.assertEqual({key: json.loads(body)[-1][key] for key in ("status", "method")},
+                         {"status": "sent", "method": "connection_request"})
+
     def test_hard_eligibility_blocks_actions_but_preserves_role_and_reason(self):
         self.write("eligibility", [{"role_url": self.linkedin, "reason": "UAE nationals only"}])
         self.write("applications", [{

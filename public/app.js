@@ -66,7 +66,7 @@ const viewState = {
 };
 const defaultViewState = structuredClone(viewState);
 const pageInfo = {
-  sprint: [sprintLength + "-day sprint", "See what’s done, what’s waiting, and what to do next."],
+  sprint: ["Welcome, Fahad", "Your " + sprintLength + "-day sprint at a glance."],
   community: ["Community", "Review event ideas by city and keep upcoming plans in one place."],
   "community-lineup": ["Lineup brainstorm", "Compare the ideas, then decide what you want to keep."],
   "community-logistics": ["Venues & partners", "Compare venue estimates, budget scenarios and potential partners."],
@@ -99,7 +99,7 @@ let outreachHistoryByProfile = new Map();
 let saving = false;
 let progressVersion = 0;
 let sprintPage = null;
-let drillFrom = savedEntry?.view === view ? savedEntry.drillFrom || "" : "";
+let backTo = savedEntry?.view === view ? savedEntry.backTo || savedEntry.drillFrom || "" : "";
 let focusedPerson = savedEntry?.view === view ? savedEntry.person || "" : "";
 let renderSignal = new AbortController();
 let saveFeedbackTimer;
@@ -460,7 +460,7 @@ function outreachControls(profile, name) {
     history.hidden = !entries.length;
     list.replaceChildren(...[...entries].reverse().map((entry) => {
       const description = entry.step === "outreach_status"
-        ? outreachStatuses[entry.status] : steps[entry.step] + (entry.checked ? "" : " (cleared)");
+        ? outreachEventLabel(entry) : steps[entry.step] + (entry.checked ? "" : " (cleared)");
       return el("li", [activityTime(entry.at), description, entry.company, entry.title].filter(Boolean).join(" · "));
     }));
   };
@@ -540,18 +540,50 @@ function outreachContacts(role) {
   return role.outreach_drafts.filter((draft) => draft.url && draft.status !== "not_pursuing");
 }
 
-function outreachStage(draft) {
-  return outreachStatuses[outreachStatusesByProfile.get(draft.url)?.status || "not_started"];
+function outreachEventLabel(event) {
+  return event.method === "connection_request" || event.step === "request_sent"
+    ? "Connection request sent" : outreachStatuses[event.status];
 }
 
-function contactLinks(role) {
+function contactLinks(role, logRequests = false) {
   const names = el("ul", "", "contact-links");
   for (const draft of outreachContacts(role)) {
     const contact = el("li");
-    const status = el("span", outreachStage(draft), "detail");
-    document.addEventListener("progress-saved", () => { status.textContent = outreachStage(draft); },
-      { signal: renderSignal.signal });
-    contact.append(action(draft.name, draft.url, draft.title || role.company), status);
+    const profile = action(draft.name, draft.url, draft.title || role.company);
+    const status = el("span", "", "detail");
+    contact.append(profile, status);
+    let logRequest;
+    if (logRequests && payload.contacts.some((p) => p.url === draft.url && !p.inactive)) {
+      profile.dataset.contactAnchor = JSON.stringify([role.id, draft.url]);
+      logRequest = el("button", "Log request sent", "button log-request");
+      logRequest.type = "button";
+      logRequest.setAttribute("aria-label", "Log request sent to " + draft.name);
+      logRequest.addEventListener("click", async () => {
+        if (saving) return;
+        const focused = document.activeElement === logRequest;
+        logRequest.disabled = true;
+        if (await saveEvent({ step: "outreach_status", profile: draft.url, status: "sent", method: "connection_request" })) {
+          if (view === "sprint" && profile.isConnected) {
+            render();
+            if (focused) document.querySelector(`[data-contact-anchor="${CSS.escape(profile.dataset.contactAnchor)}"]`)?.focus({ preventScroll: true });
+          } else document.dispatchEvent(new Event("progress-saved"));
+        } else {
+          sync();
+          if (focused && logRequest.isConnected) logRequest.focus({ preventScroll: true });
+        }
+      });
+      contact.append(logRequest);
+    }
+    const sync = () => {
+      const current = outreachStatusesByProfile.get(draft.url);
+      status.textContent = current ? outreachEventLabel(current) : outreachStatuses.not_started;
+      if (logRequest) {
+        logRequest.hidden = Boolean(current && current.status !== "not_started");
+        logRequest.disabled = historyEvents === null;
+      }
+    };
+    document.addEventListener("progress-saved", sync, { signal: renderSignal.signal });
+    sync();
     names.append(contact);
   }
   return names.childElementCount ? names : el("p", "No verified LinkedIn contact yet.", "detail");
@@ -1171,25 +1203,26 @@ function postLog(today) {
 
 function rememberView(focus = "") {
   history.replaceState({ jobHunter: {
-    view, filters: { ...viewState[view] }, drillFrom, role: focusedRole, person: focusedPerson, scroll: window.scrollY, focus,
+    view, filters: { ...viewState[view] }, backTo, role: focusedRole, person: focusedPerson, scroll: window.scrollY, focus,
   } }, "");
 }
 
-function goTo(target, settings = {}, role = "", trigger = null, person = "") {
+function goTo(target, settings = {}, role = "", trigger = null, person = "", replace = false) {
   const before = view;
   const changed = target !== view || role !== focusedRole || person !== focusedPerson;
-  if (changed) rememberView(trigger?.dataset.navAnchor);
+  if (changed && !replace) rememberView(trigger?.dataset.navAnchor);
   view = target;
   focusedRole = role;
   focusedPerson = person;
   if (role) disclosureState.set("drafts:" + role, true);
   Object.assign(viewState[target], settings);
   if (changed) {
-    drillFrom = role || person ? before : "";
-    history.pushState({ jobHunter: { view, filters: { ...viewState[view] }, drillFrom, role, person } }, "", "#" + view);
+    backTo = replace ? "" : before;
+    history[replace ? "replaceState" : "pushState"]({ jobHunter: { view, filters: { ...viewState[view] }, backTo, role, person } }, "", "#" + view);
   } else {
     rememberView();
   }
+  closeWorkspaceMenus();
   showWriteError("");
   render();
   if (isCommunityView() || view === "voice") refreshCommunity();
@@ -1201,10 +1234,11 @@ function restoreView() {
   view = hashView();
   const entry = history.state?.jobHunter;
   const saved = entry?.view === view ? entry : null;
-  drillFrom = saved?.drillFrom || "";
+  backTo = saved?.backTo || saved?.drillFrom || "";
   focusedRole = saved?.role || "";
   focusedPerson = saved?.person || "";
   if (saved?.filters) Object.assign(viewState[view], saved.filters);
+  closeWorkspaceMenus();
   showWriteError("");
   render();
   if (isCommunityView() || view === "voice") refreshCommunity();
@@ -1284,7 +1318,7 @@ function applicationHandoffs(roles, forOwner) {
 
 function outreachAfterApplying(roles) {
   const section = el("section", "", "sprint-box sprint-outreach");
-  section.append(el("h3", "Applied → who to reach"), el("p", "The contacts and drafts belong to the role on the same row.", "detail"));
+  section.append(el("h3", "Applied → who to reach"), el("p", "After you send a request on LinkedIn, log it here. Nothing is sent from the workspace.", "detail"));
   const list = (items) => {
     const rows = el("ul", "", "outreach-journey");
     for (const role of items) {
@@ -1298,7 +1332,7 @@ function outreachAfterApplying(roles) {
       link.type = "button";
       link.dataset.navAnchor = "receipt-" + role.id;
       link.addEventListener("click", () => goTo("applied", defaultViewState.applied, role.id, link));
-      row.append(heading, contactLinks(role), link);
+      row.append(heading, contactLinks(role, true), link);
       rows.append(row);
     }
     return rows;
@@ -1339,7 +1373,7 @@ function renderSprint() {
   }
   for (const event of historyEvents || []) {
     if (event.step === "outreach_status") {
-      add(activityDay(event.at), "Outreach", event.person + " · " + outreachStatuses[event.status]);
+      add(activityDay(event.at), "Outreach", event.person + " · " + outreachEventLabel(event));
     }
   }
   for (const post of posts) add(post.day, "Posts", "Published post · " + post.topic + (post.observed ? " — " + post.observed : ""));
@@ -1644,36 +1678,35 @@ function render() {
   const careers = view !== "voice" && !isCommunityView();
   const simple = view === "sprint" || !careers;
   document.body.dataset.view = view;
-  byId("section-menu-title").textContent = careers ? "Careers" : view === "voice" ? "LinkedIn Voice" : "Community";
-  byId("view-menu").hidden = view === "voice";
-  if (view !== "voice") {
-    byId("view-menu-title").textContent = view === "sprint" ? "Overview" : careers ? pageInfo[view][0] : communityViews[view];
-  }
+  byId("view-menu").hidden = people || view === "voice";
+  byId("view-menu-title").textContent = careers ? "Career views" : "Event views";
   const section = careers ? "careers" : "community";
   const compactViews = byId("compact-views");
-  if (view !== "voice" && compactViews.dataset.section !== section) {
+  if (!people && view !== "voice" && compactViews.dataset.section !== section) {
     compactViews.dataset.section = section;
     const options = careers
-      ? ["sprint", "linkedin", "applied", "people", "external", "roles", "audit"].map((key) => [key, key === "sprint" ? "Overview" : pageInfo[key][0]])
+      ? ["sprint", "linkedin", "applied", "external", "roles", "audit"].map((key) => [key, key === "sprint" ? "Overview" : pageInfo[key][0]])
       : Object.entries(communityViews);
     compactViews.replaceChildren(...options.map(([key, label]) => {
       const link = el("a", label, "view");
       link.href = "#" + key;
       link.dataset.view = key;
-      bindViewLink(link, true);
+      bindViewLink(link);
       return link;
     }));
   }
   const selection = viewState[view];
   document.querySelectorAll("[data-view]").forEach((link) => {
-    const current = link.dataset.section === "careers" ? careers
+    const current = link.dataset.section === "careers" ? careers && !people
       : link.dataset.section === "community" ? isCommunityView() : link.dataset.view === view;
     if (current) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
-  byId("panel-navigation").hidden = !focusedRole && !focusedPerson;
-  const backView = Object.hasOwn(pageInfo, drillFrom) ? drillFrom : view;
-  byId("back-view").textContent = "← Back to " + (backView === "sprint" ? "Sprint overview" : pageInfo[backView][0]);
+  const from = Object.hasOwn(pageInfo, backTo) ? backTo : isCommunityView() && view !== "community" ? "community" : "sprint";
+  const back = byId("back-view");
+  back.hidden = view === "sprint" && !backTo;
+  back.textContent = "← Back to " + ({ sprint: "Overview", people: "Outreach", community: "Community" }[from]
+    || communityViews[from] || pageInfo[from][0]);
   byId("view-title").textContent = pageInfo[view][0];
   byId("view-description").textContent = pageInfo[view][1];
   byId("filters").hidden = simple || Boolean(focusedRole || focusedPerson);
@@ -1794,12 +1827,15 @@ async function refresh(manual = false) {
   }
 }
 
-function bindViewLink(link, compact = Boolean(link.closest(".bar-menu"))) {
-  link.dataset.navAnchor = (compact ? "compact-" : "") + (link.dataset.section ? "section-" : "tab-") + link.dataset.view;
+function closeWorkspaceMenus() {
+  for (const menu of document.querySelectorAll(".compact-bar details[open]")) menu.open = false;
+}
+
+function bindViewLink(link) {
+  link.dataset.navAnchor = (link.dataset.section ? "section-" : "tab-") + link.dataset.view;
   link.addEventListener("click", (event) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    for (const menu of document.querySelectorAll(".compact-bar details[open]")) menu.open = false;
     goTo(link.dataset.view, {}, "", link);
   });
 }
@@ -1807,8 +1843,11 @@ document.querySelectorAll("[data-view]").forEach((link) => bindViewLink(link));
 if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 window.addEventListener("popstate", restoreView);
 byId("back-view").addEventListener("click", () => {
-  if (Object.hasOwn(viewState, drillFrom)) history.back();
-  else goTo(view, defaultViewState[view]);
+  if (Object.hasOwn(viewState, backTo)) history.back();
+  else {
+    const parent = isCommunityView() && view !== "community" ? "community" : "sprint";
+    goTo(parent, {}, "", null, "", true);
+  }
 });
 byId("clear-filters").addEventListener("click", () => {
   Object.assign(viewState[view], defaultViewState[view]);
