@@ -367,7 +367,7 @@ class TrackerTest(unittest.TestCase):
         self.write("outreach", [
             {"person": "J. Example", "company": "Acme", "related_role": "Analyst", "linkedin_url": profile,
              "linkedin_note": "A note for both roles.", "post_accept_message": "One follow-up for both roles.",
-             "reporting_line_caveat": "Actual reporting line unverified.",
+             "reporting_line_status": "unconfirmed",
              "connection_note": "Outdated", "email_body": "Email for Analyst only."},
             {"person": "J. Example", "company": "Acme", "related_role": "Finance Manager", "linkedin_url": profile,
              "linkedin_note": "Outdated role-specific draft.", "email_body": "Email for Finance Manager only."},
@@ -377,8 +377,7 @@ class TrackerTest(unittest.TestCase):
             self.assertEqual(draft["connection_note"], "A note for both roles.")
             self.assertEqual(draft["linkedin_message"], "One follow-up for both roles.")
             self.assertEqual(draft["email_body"], f"Email for {title} only.")
-            self.assertEqual(draft["reporting_line_caveat"],
-                             "Actual reporting line unverified." if title == "Analyst" else "")
+            self.assertEqual(draft["reporting_line_status"], "Unconfirmed" if title == "Analyst" else "")
 
     def test_answers_omit_private_field_variants(self):
         self.write("applications", [{"role_url": self.external, "apply_channel": "external", "status": "submitted"}])

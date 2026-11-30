@@ -318,7 +318,9 @@ def role_outreach(roles, contacts, outreach):
             ),
             "email_subject": fields["email_subject"],
             "email_body": fields["email_body"],
-            "reporting_line_caveat": audit_text(row.get("reporting_line_caveat", "")),
+            "reporting_line_status": {
+                "confirmed": "Confirmed", "unconfirmed": "Unconfirmed",
+            }.get(token(row.get("reporting_line_status", "")), ""),
             "connection_note": short_note(fields["connection_note"] or fields["linkedin_note"]) if named else "",
             "name": row["person"] if named else "",
             "title": row.get("title", "") if named else "",
