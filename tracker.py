@@ -23,8 +23,9 @@ FILES = {
     "audit": ("uae-job-hunt/audit-log.csv", {"role_url", "company", "step", "at", "site_said"}),
     "proof": ("uae-job-hunt/application-proof.csv", {"role_url"}),
     "eligibility": ("uae-job-hunt/eligibility.csv", {"role_url", "reason"}),
+    "handoffs": ("uae-job-hunt/application-handoffs.csv", {"role_url", "reason", "next_step"}),
 }
-OPTIONAL_FILES = {"applications", "linkedin_prep", "audit", "proof", "eligibility"}
+OPTIONAL_FILES = {"applications", "linkedin_prep", "audit", "proof", "eligibility", "handoffs"}
 ASSETS = {"/": "index.html", **{
     f"/{name}": name for name in (
         "app.css", "app.js", "icon.svg", "icon-192.png", "icon-512.png", "manifest.webmanifest",
@@ -100,8 +101,9 @@ def token(value):
     return re.sub(r"[^a-z0-9]+", "_", value.casefold()).strip("_")
 
 
-def roles_data(rows, applications, linkedin_prep=(), eligibility=()):
+def roles_data(rows, applications, linkedin_prep=(), eligibility=(), handoffs=()):
     ineligible = {role_key(row["role_url"]): row["reason"] for row in eligibility if row["reason"]}
+    handoff_by_role = {role_key(row["role_url"]): row for row in handoffs}
     outcomes = {}
     for row in applications:
         key = role_key(row.get("role_url") or row.get("role url") or row.get("url"))
@@ -168,6 +170,12 @@ def roles_data(rows, applications, linkedin_prep=(), eligibility=()):
             action_label = "View source listing"
         if key in ineligible:
             action_label, action_url = "View listing", url
+        handoff = handoff_by_role.get(key, {})
+        needs_owner = status in {"blocked", "needs_login", "pending"} and not outcome.get("submitted_at") and key not in ineligible
+        owner_action = {
+            "reason": audit_text(handoff["reason"]),
+            "next_step": audit_text(handoff["next_step"]),
+        } if needs_owner and handoff.get("reason") and handoff.get("next_step") else None
         results[key] = {
             "id": key, "title": row["title"], "company": row.get("company", ""),
             "location": row.get("location", ""), "posted": row.get("posted", ""),
@@ -177,6 +185,7 @@ def roles_data(rows, applications, linkedin_prep=(), eligibility=()):
             "employer_url": employer_url, "result_summary": audit_text(outcome.get("result_summary", "")),
             "screening_questions": audit_text(outcome.get("screening_questions", "")),
             "ineligible_reason": ineligible.get(key, ""),
+            "owner_action": owner_action,
             "linkedin_url": linkedin_url if route in {"linkedin", "check"} else "",
             "questions": list(prep.get(key, {}).values()) if route in {"linkedin", "check"} else [],
         }
@@ -417,7 +426,8 @@ class Store:
                         name: read_rows(self.root / relative, fields) if name in stats else []
                         for name, (relative, fields) in FILES.items()
                     }
-                    roles = roles_data(rows["roles"], rows["applications"], rows["linkedin_prep"], rows["eligibility"])
+                    roles = roles_data(rows["roles"], rows["applications"], rows["linkedin_prep"],
+                                       rows["eligibility"], rows["handoffs"])
                     contacts, missing = contact_data(rows["people"], rows["outreach"])
                     role_outreach(roles, contacts, rows["outreach"])
                     application_proof(roles, rows["proof"], directory)

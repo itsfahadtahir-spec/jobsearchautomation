@@ -6,7 +6,7 @@ const queues = { all: "All routes", linkedin: "Apply on LinkedIn", external: "Ex
 const prepGroups = { todo: "Easy Apply to do", check: "Route not checked", submitted: "Applied", all: "All LinkedIn roles", reviewed: "Prep reviewed on this device" };
 const contactGroups = { active: "Active contacts", "Hiring manager": "Hiring managers", Recruiter: "Recruiters", "CFO / mentor": "CFOs / mentors", inactive: "Not pursuing" };
 const fitLabels = { strong: "Strong", ok: "Good", stretch: "Stretch" };
-const stateLabels = { no_reply: "No reply", not_pursuing: "Not pursuing", ineligible: "Not eligible", submitted: "Submitted", applied: "Submitted", easy_apply_done: "Easy Apply done", listed_for_fahad: "In your queue", needs_route_review: "Needs route review" };
+const stateLabels = { no_reply: "No reply", not_pursuing: "Not pursuing", ineligible: "Not eligible", submitted: "Submitted", applied: "Submitted", easy_apply_done: "Easy Apply done", listed_for_fahad: "In your queue", needs_route_review: "Needs route review", owner_action: "Needs your attention" };
 const dubaiTime = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Dubai", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false,
 });
@@ -74,6 +74,7 @@ function statusName(status) {
 
 function recordedStatus(role) {
   if (role.ineligible_reason && !isSubmitted(role)) return "ineligible";
+  if (role.owner_action && !isSubmitted(role)) return "owner_action";
   if (role.route === "check" && !role.linkedin_url && !isSubmitted(role)) return "needs_route_review";
   return checkedEvent("easy_apply", role.id) ? "easy_apply_done" : role.status || (role.submitted_at ? "submitted" : "");
 }
@@ -224,12 +225,20 @@ function roleRow(role) {
     ? (role.employer_url ? "Employer listing" : "Employer link not confirmed")
     : role.source, "detail"));
   const status = recordedStatus(role);
-  const progress = cell(el("span", statusName(status), "tag " + (isSubmitted(role) ? "submitted" : "")), "Status");
+  if (status === "owner_action") row.classList.add("owner-action-row");
+  const tone = isSubmitted(role) ? "submitted"
+    : status === "owner_action" ? "attention"
+    : ["blocked", "needs_login", "pending"].includes(status) ? "check" : "";
+  const progress = cell(el("span", statusName(status), "tag " + tone), "Status");
   const manual = checkedEvent("easy_apply", role.id);
   if (role.submitted_at || manual) progress.append(el("span", activityTime(role.submitted_at || manual.at), "detail"));
   if (manual) progress.append(el("span", "Self-reported", "detail"));
   if (role.ineligible_reason) progress.append(el("span", role.ineligible_reason, "detail"));
-  if (role.result_summary) progress.append(el("span", role.result_summary, "detail"));
+  if (status === "owner_action") {
+    progress.append(el("span", role.owner_action.reason, "detail"), el("span", role.owner_action.next_step, "detail"));
+  } else if (role.result_summary) {
+    progress.append(el("span", role.result_summary, "detail"));
+  }
   const posted = cell(el("span", role.posted || "Not shown", "posted"), "Posted");
   const fit = cell(el("span", fitLabels[role.fit] || "Not rated", "tag " + (fitLabels[role.fit] ? role.fit : "")), "Fit");
   const label = isSubmitted(role) ? "View posting" : role.action_label;
@@ -430,14 +439,18 @@ function prepCard(role) {
         el("span", entry.confirmed ? "Confirmed question" : "Likely question", "tag " + (entry.confirmed ? "strong" : "check")));
       item.append(title);
       if (entry.answer) {
-        const text = el("p", entry.answer, "detail");
-        const copy = el("button", "Copy draft", "button");
+        const answer = el("div", "", "prep-answer");
+        const text = el("p", entry.answer, "prep-answer-text");
+        const copy = el("button", "Copy answer", "button");
         copy.type = "button";
-        copy.setAttribute("aria-label", "Copy draft for: " + entry.question);
+        copy.setAttribute("aria-label", "Copy answer for: " + entry.question);
         copy.addEventListener("click", () => copyField(
-          entry.answer, copy, text, "Copy draft", "Draft copied. Check it and replace any placeholders before submitting."
+          entry.answer, copy, text, "Copy answer", "Answer copied. Check it and replace any placeholders before submitting."
         ));
-        item.append(text, copy);
+        const answerHead = el("div", "", "prep-answer-head");
+        answerHead.append(el("strong", "Suggested answer"), copy);
+        answer.append(answerHead, text);
+        item.append(answer);
       } else {
         item.append(el("p", "No suggested answer logged.", "detail"));
       }
@@ -628,7 +641,9 @@ function renderApplied(roles) {
   const list = el("div", "", "people-list");
   for (const role of roles) {
     const card = el("article", "", "person-card");
-    card.append(el("h3", role.title), el("p", role.company, "detail"), auditPanel(role));
+    card.append(el("h3", role.title), el("p", role.company, "detail"),
+      el("span", role.proof.length ? "Screenshot on file" : "No screenshot on file", "tag " + (role.proof.length ? "submitted" : "check")),
+      auditPanel(role));
     const drafts = el("div", "", "draft-list");
     showDrafts(drafts, role);
     if (drafts.childElementCount) {
@@ -733,9 +748,35 @@ function sprintShortcut(label, caption, target, settings = {}) {
   return button;
 }
 
+function ownerActions(roles) {
+  const section = el("section", "", "sprint-box owner-actions");
+  section.setAttribute("aria-labelledby", "owner-actions-title");
+  const title = el("h3", "Needs your attention");
+  title.id = "owner-actions-title";
+  section.append(title, el("p", "Job Hunter could not complete these applications without you. They are not counted as applied."));
+  const list = el("ul", "", "owner-action-list");
+  for (const role of roles) {
+    const item = el("li");
+    const audit = el("button", "View application trail", "button");
+    audit.type = "button";
+    audit.addEventListener("click", () => goTo("audit", { query: role.company + " " + role.title }));
+    item.append(
+      el("p", role.company + " · " + role.title, "name"),
+      el("p", role.owner_action.reason, "owner-action-reason"),
+      el("p", "Next: " + role.owner_action.next_step),
+      audit,
+    );
+    if (role.employer_url) item.append(action("Open employer listing", role.employer_url, role.title));
+    list.append(item);
+  }
+  section.append(list);
+  return section;
+}
+
 function renderSprint() {
   const today = uaeDay(new Date());
   const submissions = payload.roles.filter(isSubmitted);
+  const withProof = submissions.filter((role) => role.proof.length).length;
   const waiting = payload.roles.filter((role) => !isSubmitted(role) && !role.ineligible_reason);
   const current = [...checkoffs.values()].filter((event) => event.checked);
   const byStep = (step) => current.filter((event) => event.step === step).length;
@@ -814,7 +855,7 @@ function renderSprint() {
     sprintShortcut(waiting.filter((r) => r.route === "linkedin").length + " Easy Apply", "Apply on LinkedIn", "linkedin", { category: "todo" }),
     sprintShortcut(waiting.filter((r) => r.route === "check" && r.linkedin_url).length + " to verify", "Check unconfirmed LinkedIn listings", "linkedin", { category: "check" }),
     sprintShortcut(waiting.filter((r) => r.route === "external").length + " external", "Review open Job Hunter applications", "external", { status: "open" }),
-    sprintShortcut(submissions.length + " applied", "See application trail & proof", "applied"),
+    sprintShortcut(submissions.length + " applied", withProof + " with screenshots · View application trail", "applied"),
     sprintShortcut(byStep("request_sent") + " requests · " + byStep("accepted") + " accepted", "Review connection progress", "people"),
     sprintShortcut(byStep("message_sent") + " sent · " + byStep("reply_received") + " replies", "Open drafts and messages", "people"),
     sprintShortcut(waiting.filter((r) => r.route === "check" && !r.linkedin_url).length + " route reviews", "Review leads without a LinkedIn destination", "roles", { category: "no_linkedin" }),
@@ -826,6 +867,8 @@ function renderSprint() {
     el("p", waitingAcceptance + " requests awaiting acceptance · " + followUps + " follow-ups marked due", "detail"));
   if (historyEvents === null) next.append(el("p", "Saved checkoffs are temporarily unavailable.", "proof-missing"));
   const grid = el("div", "", "sprint-layout");
+  const needsOwner = waiting.filter((role) => role.owner_action);
+  if (needsOwner.length) grid.append(ownerActions(needsOwner));
   grid.append(next, postLog(today), activity);
   byId("result-count").textContent = "UAE time";
   byId("records").replaceChildren(grid);

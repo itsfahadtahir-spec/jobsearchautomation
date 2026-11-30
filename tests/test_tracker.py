@@ -266,6 +266,23 @@ class TrackerTest(unittest.TestCase):
         })
         self.assertEqual(status, "400 Bad Request")
 
+    def test_only_explicit_unresolved_handoffs_require_owner_action(self):
+        blocked = {"role_url": self.external, "apply_channel": "external", "status": "blocked"}
+        self.write("applications", [blocked])
+        self.assertIsNone(self.roles()["Analyst"]["owner_action"])
+        self.write("handoffs", [{
+            "role_url": self.external, "reason": "Address line required",
+            "next_step": "Reply to Job Hunter privately",
+        }])
+        self.assertEqual(self.roles()["Analyst"]["owner_action"], {
+            "reason": "Address line required", "next_step": "Reply to Job Hunter privately",
+        })
+        self.write("applications", [{**blocked, "status": "submitted"}])
+        self.assertIsNone(self.roles()["Analyst"]["owner_action"])
+        self.write("applications", [blocked])
+        self.write("eligibility", [{"role_url": self.external, "reason": "Not eligible"}])
+        self.assertIsNone(self.roles()["Analyst"]["owner_action"])
+
     def test_non_linkedin_source_without_linkedin_destination_requires_route_review(self):
         self.write("applications", [{
             "role_url": self.external, "apply_channel": "linkedin_easy_apply", "status": "listed_for_fahad",
