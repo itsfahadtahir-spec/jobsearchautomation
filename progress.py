@@ -6,8 +6,9 @@ from datetime import date, datetime, timezone
 from uuid import uuid4
 
 
-ROLE_STEPS = {"easy_apply", "message_sent", "reply_received", "follow_up_due"}
+ROLE_STEPS = {"easy_apply", "message_sent", "reply_received", "follow_up_due", "referral_received"}
 CONTACT_STEPS = {"request_sent", "accepted", "declined", "no_response"}
+OUTREACH_STATUSES = {"not_started", "sent", "no_reply", "replied"}
 
 
 class Progress:
@@ -64,6 +65,14 @@ def validate_event(data, tracker, history, post_url, clean_text):
         if not any(e["step"] == "post_logged" and e["post_id"] == post_id for e in history.read()):
             raise ValueError
         return {"step": step, "post_id": post_id}
+    if step == "outreach_status":
+        status, profile = data.get("status"), data.get("profile")
+        if not isinstance(status, str) or status not in OUTREACH_STATUSES:
+            raise ValueError
+        person = next((p for p in tracker["contacts"] if not p["inactive"] and p["url"] == profile), None)
+        if not person:
+            raise ValueError
+        return {"step": step, "status": status, "profile": profile, "person": person["name"]}
     checked, role_id, profile = (data.get(field) for field in ("checked", "role_id", "profile"))
     if type(checked) is not bool:
         raise ValueError
@@ -76,6 +85,13 @@ def validate_event(data, tracker, history, post_url, clean_text):
     if step not in ROLE_STEPS or not role:
         raise ValueError
     event = {"step": step, "checked": checked, "role_id": role_id, "title": role["title"], "company": role["company"]}
+    if step == "referral_received":
+        referrer = data.get("referrer", "")
+        if not isinstance(referrer, str) or len(referrer) > 100 or "\n" in referrer or "\r" in referrer:
+            raise ValueError
+        if checked and referrer.strip():
+            event["referrer"] = clean_text(referrer.strip())
+        return event
     if step == "easy_apply":
         if role["route"] not in {"linkedin", "check"} or not role["linkedin_url"] or role["ineligible_reason"]:
             raise ValueError

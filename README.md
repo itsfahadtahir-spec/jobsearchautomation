@@ -1,6 +1,6 @@
-# Job Hunter
+# Fahad’s Workspace
 
-Hosted dashboard for the UAE accounting and finance search. The 25-day sprint links to open work, applied roles, role-linked outreach, and published LinkedIn posts. It never submits an application, sends outreach, or publishes a post.
+Internal portal for Careers, Community and LinkedIn Voice. Careers keeps the 25-day sprint, application evidence and role-linked outreach. The portal never submits an application, sends outreach, or publishes a post.
 
 The paper, navy and champagne palette, typography, and component styles follow [Fahad Tahir’s portfolio](https://fahadtahir.vercel.app/). Geist font files are bundled under the [SIL Open Font License](public/geist-OFL.txt).
 
@@ -15,7 +15,7 @@ python -m unittest discover -s tests -v
 
 The application defaults to the bot's shared memory `files` directory. It does not expose raw CSVs, private notes, contact-email columns, or applicant-answer files. Anyone with app access can read the supported tracker fields and update this shared workspace's checkoffs and post log. Publish only screenshots and website excerpts that have been reviewed for private information. Use placeholders for sensitive personal answers.
 
-Set `JOB_HUNTER_PROGRESS` to override the SQLite file (default: `~/.local/share/job-hunter/progress.sqlite3`). Keep it outside the checkout and use the same path across deployments; for testing, use a separate file and port. The database stores explicit checkoffs and corrections as append-only events. Opening links or marking screening prep reviewed doesn't mark any task done. Prep reviewed is browser-local.
+Set `JOB_HUNTER_PROGRESS` to override the SQLite file (default: `~/.local/share/job-hunter/progress.sqlite3`). Keep it outside the checkout and use the same path across deployments; for testing, use a separate file and port. The database stores explicit progress as append-only events. Outreach shows one status per LinkedIn profile; until a status is explicitly set, the latest still-checked request/message, no response or reply supplies the status. Older checks remain in Outreach history. Opening links or marking screening prep reviewed doesn't mark any task done. Prep reviewed is browser-local.
 
 ## Refresh
 
@@ -33,6 +33,15 @@ The server detects updated files on the next request. The page checks every minu
 | `uae-job-hunt/eligibility.csv` (optional) | `role_url,reason` for hard eligibility exclusions. This removes the role from the action queue while preserving its record. |
 | `uae-job-hunt/application-handoffs.csv` (optional) | `role_url,reason,next_step` for unresolved applications with a specific next step. Optional: `next_actor` (`fahad` by default or `job_hunter` for bot follow-up), `completed_work` for verified, shareable work, and `form_url` for a public form on the verified employer site (Fahad handoffs only; no query or private session links). Submitted and ineligible roles do not show an outstanding handoff. |
 | `uae-job-hunt/submitted-answers.csv` (optional) | `role_url,question,answer_entered,recovered_from`. Log exact, reviewed, shareable answers actually entered, or `not recoverable`; never infer from drafts or upload private form data. Rows join only to submitted roles. Provenance stays off the public projection. |
+| `workspace/community.csv` (optional) | `title,stage,city,review_status`; optional `date,summary`. Use `stage=upcoming` or `idea`. |
+
+Only add Community Host or LinkedIn Voice material cleared by Chief of Staff for the internal workspace, with `review_status=approved`. These files are outside the checkout and raw rows are not served; unapproved rows are omitted from the portal API.
+
+## Private Finance Nights and LinkedIn Voice
+
+Do not set `WORKSPACE_PRIVATE_COMMUNITY_DATA` for the hosted App until its Devin App **Sharing → General access** is **Only people with access** and the allowed users are verified. Organization administrators retain access under Devin’s sharing model. Without the variable the planning endpoint returns 404. Set it to the path of the reviewed JSON seed in a restricted directory outside the repository. The original artifact and its link are not served. Votes, assignments, venue picks, partner status and LinkedIn handoffs are saved in a separate SQLite file `WORKSPACE_COMMUNITY_PROGRESS` (default `~/.local/share/job-hunter/community.sqlite3`); use a separate file and loopback listener for tests. Keep financial planning and unpublished drafts out of public channels, app thumbnails and source control.
+
+The same access requirement applies to `WORKSPACE_PRIVATE_VOICE_DATA`, the path to the Chief of Staff-reviewed CSV (required headers: `title,format,review_status`). Set `review_status=approved` only to permit internal display; the UI still labels every proposal **Awaiting Fahad’s approval**. Use `format=post`, `image`, `reel`, or `slot` (a dated planning placeholder, never copyable). Optional fields: `caption,media_alt,caveat,media_file,media_url`. For inline media, put referenced PNG/JPEG/WebP or MP4 files in a sibling `media/` directory and set `media_file` to the basename. An authenticated Devin attachment URL is supported as a fallback. The separate Published posts log is manual and has no publication integration.
 
 For application status, the last row for a role URL wins. Channels: `linkedin_easy_apply`, `linkedin_redirect`, and `external`. A LinkedIn listing alone is not proof of Easy Apply. Unsupported routes stay unverified until the source changes or Fahad explicitly reports completing Easy Apply.
 

@@ -173,12 +173,14 @@ class TrackerTest(unittest.TestCase):
             tracker.application({"PATH_INFO": "/applicant-answers.json", "REQUEST_METHOD": "GET"}, start)
             self.assertEqual(status[-1], "404 Not Found")
 
-    def request(self, path, method="GET", data=None, site="same-origin"):
+    def request(self, path, method="GET", data=None, site="same-origin", range_header=None):
         body = json.dumps(data).encode() if data is not None else b""
         environ = {
             "PATH_INFO": path, "REQUEST_METHOD": method, "CONTENT_TYPE": "application/json",
             "HTTP_SEC_FETCH_SITE": site, "CONTENT_LENGTH": str(len(body)), "wsgi.input": BytesIO(body),
         }
+        if range_header is not None:
+            environ["HTTP_RANGE"] = range_header
         headers = []
         with patch.object(tracker, "store", self.store), patch.object(
             tracker, "progress", tracker.Progress(self.root / "state" / "progress.sqlite3")
@@ -272,6 +274,129 @@ class TrackerTest(unittest.TestCase):
         self.assertTrue(all(event["at"].endswith("+00:00") for event in events))
         self.assertFalse(events[-1]["checked"])
         self.assertEqual(self.roles()["Finance Manager"]["status"], "listed_for_fahad")
+
+    def test_referral_logs_optional_referrer_without_applying(self):
+        step = {"step": "referral_received", "role_id": self.external, "checked": True, "referrer": "J. Example"}
+        status, _, body = self.request("/api/progress", "POST", step)
+        self.assertEqual(status, "200 OK")
+        self.assertEqual(json.loads(body)[-1]["referrer"], "J. Example")
+        self.assertEqual(self.roles()["Analyst"]["status"], "")
+        self.assertEqual(self.request("/api/progress", "POST", {**step, "role_id": "unknown"})[0], "400 Bad Request")
+        self.assertEqual(self.request("/api/progress", "POST", {**step, "referrer": []})[0], "400 Bad Request")
+        status, _, body = self.request("/api/progress", "POST", {**step, "checked": False})
+        self.assertEqual(status, "200 OK")
+        self.assertNotIn("referrer", json.loads(body)[-1])
+
+    def test_workspace_only_projects_approved_content_and_safe_attachments(self):
+        self.write("community", [
+            {"title": "Approved event", "stage": "upcoming", "city": "Dubai", "review_status": "approved"},
+            {"title": "Pending event", "stage": "idea", "city": "Dubai", "review_status": "draft"},
+        ])
+        asset = "https://app.devin.ai/attachments/00000000-0000-0000-0000-000000000000/preview.png"
+        source = self.write("voice", [
+            {"title": "Reviewed image", "format": "image", "review_status": "approved", "media_url": asset},
+            {"title": "Reviewed caption", "format": "reel", "review_status": "approved", "media_url": asset + "?secret=example"},
+            {"title": "Unreviewed post", "format": "post", "review_status": "draft"},
+        ])
+        self.assertEqual(self.store.read()["workspace"]["voice"], [])
+        self.store = tracker.Store(self.root, source)
+        data = self.store.read()["workspace"]
+        self.assertEqual([e["title"] for e in data["community"]], ["Approved event"])
+        self.assertEqual([e["title"] for e in data["voice"]], ["Reviewed image", "Reviewed caption"])
+        self.assertEqual(data["voice"][0]["media_url"], asset)
+        self.assertNotIn("media_url", data["voice"][1])
+        self.assertEqual(self.request("/workspace/community.csv")[0], "404 Not Found")
+
+    def test_private_voice_slots_caveats_and_media_ranges_are_explicit(self):
+        source = self.write("voice", [
+            {"title": "Review this", "format": "reel", "review_status": "approved",
+             "media_file": "correct.mp4", "media_url": "https://example.com/wrong.mp4", "caveat": "Past result"},
+            {"title": "Scheduled placeholder", "format": "slot", "review_status": "approved",
+             "media_file": "not-approved.png", "caption": "Planning notes, not a caption"},
+            {"title": "Do not show", "format": "image", "review_status": "draft", "media_file": "not-approved.png"},
+        ])
+        directory = source.parent / "media"
+        directory.mkdir()
+        clip = b"\x00\x00\x00\x10ftyp12345678"
+        (directory / "correct.mp4").write_bytes(clip)
+        (directory / "not-approved.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+        path = "/voice-media/correct.mp4"
+        self.assertEqual(self.request(path)[0], "404 Not Found")
+        self.store = tracker.Store(self.root, source)
+        proposals = json.loads(self.request("/api/tracker")[2])["workspace"]["voice"]
+        self.assertEqual([p["format"] for p in proposals], ["reel", "slot"])
+        self.assertEqual(proposals[0]["media_url"], path)
+        self.assertEqual(proposals[0]["caveat"], "Past result")
+        self.assertNotIn("media_url", proposals[1])
+        self.assertEqual(self.request("/voice-media/not-approved.png")[0], "404 Not Found")
+        self.assertEqual(self.request("/voice-media/../correct.mp4")[0], "404 Not Found")
+        self.assertEqual(self.request("/workspace/linkedin-voice.csv")[0], "404 Not Found")
+        status, headers, body = self.request(path, range_header="bytes=4-7")
+        self.assertEqual((status, body), ("206 Partial Content", b"ftyp"))
+        self.assertEqual(headers["Content-Range"], f"bytes 4-7/{len(clip)}")
+        self.assertEqual(headers["Cache-Control"], "no-store")
+        self.assertEqual(self.request(path, range_header="bytes=-4")[2], b"5678")
+        self.assertEqual(self.request(path, range_header="bytes=100-")[0], "416 Range Not Satisfiable")
+        self.assertEqual(self.request(path, "HEAD")[2], b"")
+
+    def test_private_community_is_explicitly_enabled_and_choices_are_independent(self):
+        api = "/api/community-planning"
+        path = self.root / "seed.json"
+        path.write_text(json.dumps({
+            "meta": {"series_label": "Fixture", "artifact_source": "source-hidden"},
+            "calendar_anchors_2027": [], "recommended_lineup": [
+                {"night": 1, "recommended_idea_id": 1}, {"night": 3, "recommended_idea_id": 2}
+            ],
+            "ideas": [{"id": 1, "verdict": "Keep"}, {"id": 2, "verdict": "Keep"}],
+            "venues": {
+                "evening_nights_1_and_3": [{"id": "evening"}], "ramadan_suhoor_night_2": [{"id": "suhoor"}],
+            },
+            "sponsors": [{"name": "Sponsor"}], "cohost_options": [],
+            "other_city_benchmarks": [], "dubai_mapped_events": [],
+        }), encoding="utf-8")
+        with patch.object(tracker, "community", tracker.Community(None, self.root / "community.sqlite")):
+            self.assertEqual(self.request(api)[0], "404 Not Found")
+            self.assertEqual(self.request(api, "POST", {})[0], "404 Not Found")
+        with patch.object(tracker, "community", tracker.Community(path, self.root / "community.sqlite")):
+            status, headers, body = self.request(api)
+            self.assertEqual(status, "200 OK")
+            self.assertEqual(headers["Cache-Control"], "no-store")
+            self.assertNotIn(b"source-hidden", body)
+            self.assertEqual(json.loads(body)["choices"]["lineup"], {})
+            pick = {"step": "lineup", "night": 3, "value": 1}
+            vote = {"step": "vote", "idea": 1, "value": "keep"}
+            self.assertEqual(self.request(api, "POST", pick)[0], "400 Bad Request")
+            self.assertEqual(self.request(api, "POST", vote, site="cross-site")[0], "403 Forbidden")
+            self.assertEqual(self.request(api, "POST", vote)[0], "200 OK")
+            self.assertEqual(self.request(api, "POST", pick)[0], "200 OK")
+            slot = {"step": "handoff", "night": 3, "slot": 1, "value": True}
+            self.assertEqual(self.request(api, "POST", slot)[0], "200 OK")
+            self.assertEqual(json.loads(self.request(api)[2])["choices"]["handoffs"], {"3:1:1": True})
+            self.assertEqual(self.request(api, "POST", {**pick, "night": 1})[0], "200 OK")
+            self.assertEqual(json.loads(self.request(api)[2])["choices"]["lineup"], {"1": 1})
+            self.assertEqual(self.request(api, "POST", {**vote, "value": "skip"})[0], "200 OK")
+            self.assertEqual(json.loads(self.request(api)[2])["choices"]["lineup"], {})
+            venue = {"step": "venue", "night": 3, "value": "suhoor"}
+            self.assertEqual(self.request(api, "POST", venue)[0], "400 Bad Request")
+            self.assertEqual(self.request(api, "POST", {**venue, "value": "evening"})[0], "200 OK")
+            self.assertEqual(self.request("/seed.json")[0], "404 Not Found")
+            self.assertEqual(json.loads(self.request("/api/progress")[2]), [])
+
+    def test_outreach_saves_one_explicit_status_per_profile_without_erasing_history(self):
+        profile = "https://www.linkedin.com/in/example"
+        for status in ("sent", "no_reply", "replied", "not_started"):
+            response, _, _ = self.request("/api/progress", "POST", {
+                "step": "outreach_status", "profile": profile, "status": status,
+            })
+            self.assertEqual(response, "200 OK")
+        _, _, body = self.request("/api/progress")
+        events = json.loads(body)
+        self.assertEqual([event["status"] for event in events], ["sent", "no_reply", "replied", "not_started"])
+        for profile, value in ((profile, "accepted"), ("https://www.linkedin.com/in/unknown", "sent"), (profile, [])):
+            response, _, _ = self.request("/api/progress", "POST", {
+                "step": "outreach_status", "profile": profile, "status": value,
+            })
+            self.assertEqual(response, "400 Bad Request")
 
     def test_hard_eligibility_blocks_actions_but_preserves_role_and_reason(self):
         self.write("eligibility", [{"role_url": self.linkedin, "reason": "UAE nationals only"}])

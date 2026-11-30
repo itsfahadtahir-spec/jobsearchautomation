@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from threading import Lock
 from urllib.parse import unquote, urlsplit, urlunsplit
+from community import Community
 from progress import Progress, validate_event
 
 
@@ -25,11 +26,14 @@ FILES = {
     "eligibility": ("uae-job-hunt/eligibility.csv", {"role_url", "reason"}),
     "handoffs": ("uae-job-hunt/application-handoffs.csv", {"role_url", "reason", "next_step"}),
     "submitted_answers": ("uae-job-hunt/submitted-answers.csv", {"role_url", "question", "answer_entered", "recovered_from"}),
+    "community": ("workspace/community.csv", {"title", "stage", "city", "review_status"}),
+    "voice": ("workspace/linkedin-voice.csv", {"title", "format", "review_status"}),
 }
-OPTIONAL_FILES = {"applications", "linkedin_prep", "audit", "proof", "eligibility", "handoffs", "submitted_answers"}
+OPTIONAL_FILES = {"applications", "linkedin_prep", "audit", "proof", "eligibility", "handoffs", "submitted_answers",
+                  "community", "voice"}
 ASSETS = {"/": "index.html", **{
     f"/{name}": name for name in (
-        "app.css", "app.js", "icon.svg", "icon-192.png", "icon-512.png", "manifest.webmanifest",
+        "app.css", "app.js", "community.js", "icon.svg", "icon-192.png", "icon-512.png", "manifest.webmanifest",
         "geist.woff2", "geist-mono.woff2", "geist-OFL.txt",
         "company-amazon.png", "company-chalhoub.png", "company-damen.png", "company-transguard.png",
     )
@@ -41,6 +45,8 @@ CONTACT_TYPES = {
 UNNAMED = {"", "not found", "unknown", "not disclosed", "n/a"}
 PROOF_PREFIX = "/confirmation/"
 PROOF_FILENAME = re.compile(r"[a-z0-9][a-z0-9_.-]{0,127}\.(?:png|jpe?g|webp)", re.I)
+VOICE_PREFIX = "/voice-media/"
+VOICE_FILENAME = re.compile(r"[a-z0-9][a-z0-9_.-]{0,127}\.(?:png|jpe?g|webp|mp4)", re.I)
 
 
 def safe_url(raw):
@@ -101,6 +107,30 @@ def read_rows(path, fields, allow_legacy=False):
                 continue
             rows.append({key: (value or "").strip() for key, value in row.items()})
         return rows
+
+
+def approved_workspace_content(community, voice):
+    events = [
+        {key: row.get(key, "") for key in ("title", "stage", "city", "date", "summary")}
+        for row in community
+        if row["review_status"] == "approved" and row["title"] and row["city"]
+        and row["stage"] in {"upcoming", "idea"}
+    ]
+    proposals = []
+    for row in voice:
+        if row["review_status"] != "approved" or not row["title"] or row["format"] not in {"post", "image", "reel", "slot"}:
+            continue
+        proposal = {key: row.get(key, "") for key in ("title", "format", "caption", "media_alt", "caveat")}
+        filename = row.get("media_file", "")
+        media = urlsplit(safe_url(row.get("media_url")))
+        extension = {"image": r"(?:png|jpe?g|webp)", "reel": "mp4"}.get(row["format"])
+        if extension and VOICE_FILENAME.fullmatch(filename) and re.search(r"\." + extension + "$", filename, re.I):
+            proposal["media_url"] = VOICE_PREFIX + filename
+        elif (extension and media.netloc == "app.devin.ai" and not media.query
+                and re.fullmatch(r"/attachments/[0-9a-f-]{36}/[a-z0-9_.%-]+\." + extension, media.path, re.I)):
+            proposal["media_url"] = media.geturl()
+        proposals.append(proposal)
+    return {"community": events, "voice": proposals}
 
 
 def token(value):
@@ -520,8 +550,9 @@ def application_proof(roles, rows, directory):
 
 
 class Store:
-    def __init__(self, root):
+    def __init__(self, root, voice_source=None):
         self.root = root
+        self.voice_source = voice_source
         self.signature = None
         self.payload = None
         self.lock = Lock()
@@ -530,9 +561,12 @@ class Store:
         with self.lock:
             try:
                 stats = {}
-                for name, (relative, _) in FILES.items():
+                paths = {name: self.root / relative for name, (relative, _) in FILES.items() if name != "voice"}
+                if self.voice_source:
+                    paths["voice"] = self.voice_source
+                for name, path in paths.items():
                     try:
-                        stats[name] = (self.root / relative).stat()
+                        stats[name] = path.stat()
                     except FileNotFoundError:
                         if name not in OPTIONAL_FILES:
                             raise
@@ -544,8 +578,8 @@ class Store:
                     signature += (("confirmations", directory.stat().st_mtime_ns),)
                 if signature != self.signature:
                     rows = {
-                        name: read_rows(self.root / relative, fields, allow_legacy=name == "audit") if name in stats else []
-                        for name, (relative, fields) in FILES.items()
+                        name: read_rows(paths[name], fields, allow_legacy=name == "audit") if name in stats else []
+                        for name, (_, fields) in FILES.items()
                     }
                     roles = roles_data(rows["roles"], rows["applications"], rows["linkedin_prep"],
                                        rows["eligibility"], rows["handoffs"])
@@ -556,6 +590,7 @@ class Store:
                     self.payload = {
                         "roles": roles, "contacts": contacts, "missing_profiles": missing,
                         "audit_log": application_audit(roles, rows["audit"], directory),
+                        "workspace": approved_workspace_content(rows["community"], rows["voice"]),
                         "source_synced_at": datetime.fromtimestamp(
                             max(stat.st_mtime for stat in stats.values()), timezone.utc
                         ).isoformat(),
@@ -592,23 +627,72 @@ class Store:
             raise ValueError
         return kind, body
 
+    def voice_media(self, path):
+        filename = path.removeprefix(VOICE_PREFIX)
+        if not self.voice_source or not VOICE_FILENAME.fullmatch(filename):
+            raise FileNotFoundError
+        if not any(path == entry.get("media_url") for entry in self.read()["workspace"]["voice"]):
+            raise FileNotFoundError
+        directory = self.voice_source.parent / "media"
+        media = directory / filename
+        if directory.is_symlink() or media.is_symlink() or not media.is_file():
+            raise FileNotFoundError
+        kind = mimetypes.guess_type(filename)[0]
+        with media.open("rb") as stream:
+            body = stream.read((50 if kind == "video/mp4" else 10) * 1024 * 1024 + 1)
+        if len(body) > (50 if kind == "video/mp4" else 10) * 1024 * 1024 or not (
+            (kind == "video/mp4" and body[4:8] == b"ftyp")
+            or (kind == "image/png" and body.startswith(b"\x89PNG\r\n\x1a\n"))
+            or (kind == "image/jpeg" and body.startswith(b"\xff\xd8\xff"))
+            or (kind == "image/webp" and body.startswith(b"RIFF") and body[8:12] == b"WEBP")
+        ):
+            raise ValueError
+        return kind, body
 
-store = Store(Path(os.environ.get(
-    "JOB_HUNTER_DATA", str(Path.home() / "memory/job_8771e2/files")
-)))
+
+def video_range(request, length):
+    match = re.fullmatch(r"bytes=(\d{0,18})-(\d{0,18})", request)
+    if not match or not any(match.groups()):
+        return None
+    first, last = match.groups()
+    if not first:
+        count = int(last)
+        return (max(0, length - count), length - 1) if count else None
+    start = int(first)
+    end = min(int(last), length - 1) if last else length - 1
+    return (start, end) if start <= end else None
+
+
+voice_source = os.environ.get("WORKSPACE_PRIVATE_VOICE_DATA")
+store = Store(
+    Path(os.environ.get("JOB_HUNTER_DATA", str(Path.home() / "memory/job_8771e2/files"))),
+    Path(voice_source) if voice_source else None,
+)
 progress = Progress(Path(os.environ.get(
     "JOB_HUNTER_PROGRESS", str(Path.home() / ".local/share/job-hunter/progress.sqlite3")
 )))
+community = Community(os.environ.get("WORKSPACE_PRIVATE_COMMUNITY_DATA"), Path(os.environ.get(
+    "WORKSPACE_COMMUNITY_PROGRESS", str(Path.home() / ".local/share/job-hunter/community.sqlite3")
+)))
+
+
+def is_workspace_write(environ):
+    return (environ.get("CONTENT_TYPE", "").split(";")[0] == "application/json"
+            and environ.get("HTTP_SEC_FETCH_SITE", "same-origin") == "same-origin")
+
+
+def read_json_request(environ):
+    length = int(environ.get("CONTENT_LENGTH") or "0")
+    if not 0 < length <= 4096:
+        raise ValueError
+    return json.loads(environ["wsgi.input"].read(length))
 
 
 def write_progress(environ):
-    if environ.get("CONTENT_TYPE", "").split(";")[0] != "application/json" or environ.get("HTTP_SEC_FETCH_SITE", "same-origin") != "same-origin":
+    if not is_workspace_write(environ):
         return "403 Forbidden", b'{"error":"Progress can only be updated from the tracker."}'
     try:
-        length = int(environ.get("CONTENT_LENGTH") or "0")
-        if not 0 < length <= 4096:
-            raise ValueError
-        data = json.loads(environ["wsgi.input"].read(length))
+        data = read_json_request(environ)
         event = validate_event(data, store.read(), progress, post_url, audit_text)
         progress.record(event)
         body = json.dumps(progress.read(), ensure_ascii=False).encode()
@@ -617,6 +701,24 @@ def write_progress(environ):
     except (OSError, sqlite3.Error, csv.Error):
         return "503 Service Unavailable", b'{"error":"Progress could not be saved."}'
     return "200 OK", body
+
+
+def community_response(environ, method):
+    if community.source is None:
+        return "404 Not Found", b'{"error":"Community planning is not available in this workspace."}'
+    if method == "POST" and not is_workspace_write(environ):
+        return "403 Forbidden", b'{"error":"Plans can only be updated from the workspace."}'
+    try:
+        plan = community.plan()
+    except (OSError, ValueError, KeyError, TypeError):
+        return "503 Service Unavailable", b'{"error":"Could not load Community planning."}'
+    try:
+        snapshot = community.update(plan, read_json_request(environ)) if method == "POST" else community.snapshot(plan)
+        return "200 OK", json.dumps(snapshot, ensure_ascii=False).encode()
+    except ValueError:
+        return "400 Bad Request", b'{"error":"That planning choice could not be saved."}'
+    except (OSError, sqlite3.Error):
+        return "503 Service Unavailable", b'{"error":"Community planning is temporarily unavailable."}'
 
 
 def application(environ, start_response):
@@ -628,7 +730,14 @@ def application(environ, start_response):
         ("Cache-Control", "no-store"),
     ]
     status, kind, body = "404 Not Found", "text/plain; charset=utf-8", b"Not found"
-    if path == "/api/progress":
+    if path == "/api/community-planning":
+        kind = "application/json; charset=utf-8"
+        if method in {"GET", "HEAD", "POST"}:
+            status, body = community_response(environ, method)
+        else:
+            status, body = "405 Method Not Allowed", b'{"error":"Method not allowed."}'
+            headers.append(("Allow", "GET, HEAD, POST"))
+    elif path == "/api/progress":
         kind = "application/json; charset=utf-8"
         if method == "POST":
             status, body = write_progress(environ)
@@ -653,6 +762,24 @@ def application(environ, start_response):
         try:
             kind, body = store.proof_image(path)
             status = "200 OK"
+        except (OSError, ValueError, csv.Error):
+            pass
+    elif path.startswith(VOICE_PREFIX):
+        try:
+            kind, body = store.voice_media(path)
+            status = "200 OK"
+            if kind == "video/mp4":
+                headers.append(("Accept-Ranges", "bytes"))
+                if method == "GET" and "HTTP_RANGE" in environ:
+                    length = len(body)
+                    bounds = video_range(environ["HTTP_RANGE"], length)
+                    if bounds:
+                        start, end = bounds
+                        headers.append(("Content-Range", f"bytes {start}-{end}/{length}"))
+                        status, body = "206 Partial Content", body[start:end + 1]
+                    else:
+                        headers.append(("Content-Range", f"bytes */{length}"))
+                        status, body = "416 Range Not Satisfiable", b""
         except (OSError, ValueError, csv.Error):
             pass
     elif path in ASSETS:

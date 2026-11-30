@@ -4,21 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#F3F3F1">
-  <meta name="description" content="Track UAE accounting and finance roles, application routes, and LinkedIn contacts.">
-  <meta name="apple-mobile-web-app-title" content="Job Hunter">
-  <title>Job Hunter</title>
+  <meta name="description" content="Fahad Tahir’s internal workspace for careers, community, and LinkedIn content.">
+  <meta name="apple-mobile-web-app-title" content="Fahad’s Workspace">
+  <title>Fahad’s Workspace</title>
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icon-192.png">
   <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
   <link rel="stylesheet" href="/app.css">
+  <script src="/community.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
-  <a class="skip" href="#workspace">Skip to tracker</a>
+  <a class="skip" href="#workspace">Skip to workspace</a>
   <header class="topbar">
     <div class="shell topbar-inner">
-      <a class="brand" href="/"><img src="/icon.svg" width="35" height="35" alt="">Job Hunter</a>
-      <span class="edition">UAE · Accounting &amp; Finance</span>
+      <a class="brand" href="/"><img src="/icon.svg" width="35" height="35" alt="">Fahad Tahir</a>
+      <span class="edition">Internal workspace</span>
       <button type="button" id="refresh" class="button refresh">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5m10-2a8 8 0 0 0-13-3m-1 7a8 8 0 0 0 13 3"/></svg>
         Refresh data
@@ -27,19 +28,29 @@
   </header>
   <main class="shell">
     <div class="intro">
-      <h1>Job Hunter</h1>
-      <p class="intro-copy">A 25-day sprint for applications, outreach, and LinkedIn activity.</p>
-      <p class="freshness" id="freshness" aria-live="polite">Loading tracker data…</p>
+      <h1>Fahad’s Workspace</h1>
+      <p class="intro-copy">Careers, community events, and LinkedIn content in one place.</p>
+      <p class="freshness" id="freshness" aria-live="polite">Loading workspace data…</p>
     </div>
     <section id="workspace" aria-labelledby="view-title" class="workspace">
-      <nav class="navigation" aria-label="Tracker views">
-        <a class="view" href="#sprint" data-view="sprint" aria-current="page">Sprint</a>
-        <a class="view" href="#applied" data-view="applied">Applied roles</a>
-        <a class="view" id="people-view" href="#people" data-view="people">People &amp; outreach</a>
+      <nav class="navigation workspace-navigation" aria-label="Workspace sections">
+        <a class="view" href="#sprint" data-view="sprint" data-section="careers" aria-current="page">Careers</a>
+        <a class="view" href="#community" data-view="community" data-section="community">Community</a>
+        <a class="view" href="#voice" data-view="voice" data-section="voice">LinkedIn Voice</a>
+      </nav>
+      <nav class="career-navigation" id="career-navigation" aria-label="Careers views">
+        <a class="view" href="#sprint" data-view="sprint">Overview</a>
         <a class="view" id="linkedin-view" href="#linkedin" data-view="linkedin">LinkedIn apply</a>
-        <a class="view" id="external-view" href="#external" data-view="external">External applications</a>
-        <a class="view" id="roles-view" href="#roles" data-view="roles">All roles</a>
-        <a class="view" href="#audit" data-view="audit">Application audit</a>
+        <a class="view" href="#applied" data-view="applied">Applied roles</a>
+        <a class="view" id="people-view" href="#people" data-view="people">Outreach</a>
+        <details class="more-views" id="more-views">
+          <summary>More views</summary>
+          <div class="more-view-links">
+            <a class="view" id="external-view" href="#external" data-view="external">External applications</a>
+            <a class="view" id="roles-view" href="#roles" data-view="roles">All roles</a>
+            <a class="view" href="#audit" data-view="audit">Application audit</a>
+          </div>
+        </details>
       </nav>
       <div class="panel">
         <div class="panel-navigation" id="panel-navigation" hidden>
@@ -84,7 +95,7 @@
     </section>
   </main>
   <footer class="shell footer">
-    <span>Checkoffs are saved to this workspace. They never apply, connect, or send anything.</span>
+    <span>Logging your progress never applies, connects, sends, or publishes anything.</span>
     <a href="https://app.devin.ai/sessions/1e65d7de9c6c4a8eabeb85e2176122f0">Request changes</a>
   </footer>
 </body>
