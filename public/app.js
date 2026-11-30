@@ -2,7 +2,28 @@
 
 const byId = (id) => document.getElementById(id);
 const companyIcons = {
-  Amazon: "amazon", "Chalhoub Group": "chalhoub", Damen: "damen", "Transguard Workforce Solutions": "transguard",
+  AccorCorpo: "accor", Aggreko: "aggreko", "Al-Futtaim": "alfuttaim", "Al Tayer Group": "al-tayer",
+  "Alfa Laval": "alfa-laval", "Ali & Sons Holding LLC": "ali-sons", Amazon: "amazon", "Baker Hughes": "baker-hughes",
+  CARMA: "carma", "Canadian University Dubai": "canadian-university-dubai", "Chalhoub Group": "chalhoub",
+  Choithrams: "choithrams", Damen: "damen", "Dubai Holding": "dubai-holding", "Edenred UAE": "edenred",
+  "Indu Logistics": "indu", "Jotun UAE": "jotun", "Michael Page (manufacturing client)": "michael-page",
+  "Millennium Hotels and Resorts MEA": "millennium", "NMDC Group": "nmdc", "Nathan HR (EdTech client)": "nathan",
+  NOV: "nov", "Shamal Holding": "shamal", "TASC Outsourcing": "tasc",
+  "The First Group Hospitality – First Central Hotel Suites": "firstgroup", "Trace Hospitality": "trace",
+  "Transguard Workforce Solutions": "transguard",
+};
+const receiptCrops = {
+  "choithrams-accountant-submitted.png": [6, 5, 90, 16],
+  "choithrams-fpa-manager-submitted.png": [6, 5, 90, 16],
+  "baker-hughes-r171535-outcome.png": [19, 13.4, 61, 5.2],
+  "alfa-laval-fpa-submitted.png": [33, 4, 34, 44],
+  "dubai-holding-executive-tax-submitted.png": [26, 24, 47, 48],
+  "chalhoub-group-associate-finance.png": [17, 60, 66, 40],
+  "chalhoub-senior-finance-manager-verification.png": [4, 55, 91, 43],
+  "chalhoub-group-analyst-fpa.png": [17, 23, 66, 39],
+  "millennium-hotels.png": [16, 23, 68, 51],
+  "edenred.png": [19, 15, 62, 32],
+  "damen.png": [23, 14, 55, 57],
 };
 const routes = { linkedin: "LinkedIn Easy Apply", external: "External application", check: "Route not checked" };
 const queues = { all: "All routes", linkedin: "Apply on LinkedIn", external: "External applications", check: "Route not checked", no_linkedin: "Route review · no LinkedIn link" };
@@ -19,6 +40,7 @@ const dubaiDay = new Intl.DateTimeFormat("en-CA", {
 const dayLabel = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC", weekday: "short", month: "short", day: "numeric",
 });
+const sprintLength = 30;
 const steps = {
   easy_apply: "Easy Apply done", request_sent: "Connection request sent", accepted: "Connection accepted",
   declined: "Connection declined", no_response: "No connection response", message_sent: "Message sent",
@@ -44,7 +66,7 @@ const viewState = {
 };
 const defaultViewState = structuredClone(viewState);
 const pageInfo = {
-  sprint: ["25-day sprint", "See what’s done, what’s waiting, and what to do next."],
+  sprint: [sprintLength + "-day sprint", "See what’s done, what’s waiting, and what to do next."],
   community: ["Community", "Review event ideas by city and keep upcoming plans in one place."],
   "community-lineup": ["Lineup brainstorm", "Compare the ideas, then decide what you want to keep."],
   "community-logistics": ["Venues & partners", "Compare venue estimates, budget scenarios and potential partners."],
@@ -65,17 +87,20 @@ function hashView() {
 let view = hashView();
 const savedEntry = history.state?.jobHunter;
 if (savedEntry?.view === view) Object.assign(viewState[view], savedEntry.filters);
-let previousView = savedEntry?.view === view ? savedEntry.previousView || "" : "";
 let focusedRole = savedEntry?.view === view ? savedEntry.role || "" : "";
 let payload = null;
 let historyEvents = null;
 let checkoffs = new Map();
 let posts = [];
+let voiceReviews = new Map();
+const voiceForms = new Map();
 let outreachStatusesByProfile = new Map();
 let outreachHistoryByProfile = new Map();
 let saving = false;
 let progressVersion = 0;
 let sprintPage = null;
+let drillFrom = savedEntry?.view === view ? savedEntry.drillFrom || "" : "";
+let focusedPerson = savedEntry?.view === view ? savedEntry.person || "" : "";
 let renderSignal = new AbortController();
 let saveFeedbackTimer;
 let refreshing = false;
@@ -100,6 +125,7 @@ function companyMark(company) {
   const mark = el("span", initials, "company-mark");
   mark.setAttribute("aria-hidden", "true");
   if (Object.hasOwn(companyIcons, company)) {
+    mark.dataset.companyIcon = companyIcons[company];
     const image = el("img");
     image.alt = "";
     image.src = "/company-" + companyIcons[company] + ".png";
@@ -141,12 +167,14 @@ function indexProgress(events) {
   checkoffs = new Map();
   outreachStatusesByProfile = new Map();
   outreachHistoryByProfile = new Map();
+  voiceReviews = new Map();
   const explicitOutreach = new Map();
   const activePosts = new Map();
   for (const event of events) {
     if (event.step === "post_logged") activePosts.set(event.post_id, event);
     else if (event.step === "post_removed") activePosts.delete(event.post_id);
     else if (event.step === "outreach_status") explicitOutreach.set(event.profile, event);
+    else if (event.step === "voice_review") voiceReviews.set(event.draft_id, event);
     else {
       const outcomes = ["accepted", "declined", "no_response"];
       if (event.checked && outcomes.includes(event.step)) {
@@ -224,9 +252,18 @@ function activityDay(value) {
 }
 
 function activityTime(value) {
-  if (!value || /^\d{4}-\d\d-\d\d$/.test(value)) return value;
+  if (!value) return "";
+  if (/^\d{4}-\d\d-\d\d$/.test(value)) return shortDate(value);
   const date = new Date(value);
   return Number.isNaN(+date) ? value : dubaiTime.format(date) + " UAE";
+}
+
+function shortDate(value) {
+  if (!/^\d{4}-\d\d-\d\d$/.test(value || "")) return value || "";
+  const date = new Date(value + "T00:00:00Z");
+  return Number.isNaN(+date) ? value : new Intl.DateTimeFormat("en-GB", {
+    day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
+  }).format(date);
 }
 
 function showWriteError(text) {
@@ -301,19 +338,20 @@ function roleRow(role) {
   const manual = checkedEvent("easy_apply", role.id);
   if (role.submitted_at || manual) progress.append(el("span", activityTime(role.submitted_at || manual.at), "detail"));
   if (manual) progress.append(el("span", "Self-reported", "detail"));
-  if (role.ineligible_reason) progress.append(el("span", role.ineligible_reason, "detail"));
+  const messages = [];
+  if (role.ineligible_reason) messages.push(role.ineligible_reason);
   const handoff = status === "owner_action" ? role.owner_action : status === "bot_follow_up" ? role.bot_follow_up : null;
   if (handoff) {
-    if (handoff.completed_work) progress.append(el("span", handoff.completed_work, "detail"));
-    progress.append(el("span", handoff.reason, "detail"), el("span", "Next: " + handoff.next_step, "detail"));
+    if (handoff.completed_work) messages.push(handoff.completed_work);
+    messages.push(handoff.reason, "Next: " + handoff.next_step);
   } else if (role.result_summary) {
-    progress.append(el("span", role.result_summary, "detail"));
+    messages.push(role.result_summary);
   }
-  const posted = cell(el("span", role.posted || "Not shown", "posted"), "Posted");
+  const posted = cell(el("span", shortDate(role.posted) || "Not shown", "posted"), "Posted");
   const fit = cell(el("span", fitLabels[role.fit] || "Not rated", "tag " + (fitLabels[role.fit] ? role.fit : "")), "Fit");
   const label = isSubmitted(role) ? "View posting" : role.action_label;
   row.append(who, route, progress, posted, fit, cell(action(label, isSubmitted(role) ? (role.employer_url || role.listing_url) : role.url, role.title)));
-  return row;
+  return { row, progress, messages, handoff, tone, status };
 }
 
 function matches(items, query) {
@@ -371,19 +409,53 @@ function roleState(role) {
   return "Job Hunter · " + statusName(recordedStatus(role));
 }
 
+function statusChips(name, onChange) {
+  const group = el("div", "", "status-chips");
+  group.setAttribute("role", "group");
+  group.setAttribute("aria-label", "Outreach status for " + name);
+  const label = el("span", "", "status-caption");
+  const choices = el("div", "", "status-choices");
+  const buttons = [];
+  for (const [status, title] of Object.entries(outreachStatuses)) {
+    const button = el("button", status === "not_started" ? "Reset" : title, "button status-chip");
+    button.type = "button";
+    button.dataset.status = status;
+    if (status === "not_started") button.setAttribute("aria-label", "Reset to Not started");
+    button.addEventListener("click", () => {
+      if (button.getAttribute("aria-pressed") !== "true") onChange(status, button);
+    });
+    buttons.push(button);
+    choices.append(button);
+  }
+  group.append(label, choices);
+  return { group, buttons, sync(status, disabled = false) {
+    label.textContent = "Outreach status · " + outreachStatuses[status];
+    for (const button of buttons) {
+      button.disabled = disabled;
+      button.hidden = button.dataset.status === "not_started" && status === "not_started";
+      button.setAttribute("aria-pressed", String(button.dataset.status === status));
+    }
+  } };
+}
+
 function outreachControls(profile, name) {
   const group = el("div", "", "outreach-status");
-  const label = el("label", "Outreach status");
-  const select = el("select");
-  select.setAttribute("aria-label", "Outreach status for " + name);
-  label.append(select);
+  const chips = statusChips(name, async (status, button) => {
+    if (saving) return;
+    const focused = document.activeElement === button;
+    chips.buttons.forEach((control) => { control.disabled = true; });
+    const saved = await saveEvent({ step: "outreach_status", profile, status });
+    if (saved) document.dispatchEvent(new Event("progress-saved"));
+    else sync();
+    if (focused && document.activeElement === document.body && button.isConnected)
+      (button.hidden ? chips.buttons[1] : button).focus({ preventScroll: true });
+  });
   const history = el("details", "", "outreach-history");
   rememberDisclosure(history, "outreach:" + profile);
   const list = el("ol");
   history.append(el("summary", "Outreach history"), list);
   const sync = () => {
-    optionList(select, Object.entries(outreachStatuses), outreachStatusesByProfile.get(profile)?.status || "not_started");
-    select.disabled = historyEvents === null;
+    chips.sync(outreachStatusesByProfile.get(profile)?.status || "not_started", historyEvents === null);
     const entries = outreachHistoryByProfile.get(profile) || [];
     history.hidden = !entries.length;
     list.replaceChildren(...[...entries].reverse().map((entry) => {
@@ -392,18 +464,9 @@ function outreachControls(profile, name) {
       return el("li", [activityTime(entry.at), description, entry.company, entry.title].filter(Boolean).join(" · "));
     }));
   };
-  select.addEventListener("change", async () => {
-    const status = select.value;
-    const focused = document.activeElement === select;
-    select.disabled = true;
-    const saved = await saveEvent({ step: "outreach_status", profile, status });
-    if (saved) document.dispatchEvent(new Event("progress-saved"));
-    else sync();
-    if (focused && document.activeElement === document.body && select.isConnected) select.focus({ preventScroll: true });
-  });
   document.addEventListener("progress-saved", sync, { signal: renderSignal.signal });
   sync();
-  group.append(label, history);
+  group.append(chips.group, history);
   return group;
 }
 
@@ -424,6 +487,12 @@ function draftFields(draft, role, showPerson = true, scope = "all") {
     const caveat = el("p", "", "detail");
     caveat.append(el("strong", "Reporting line (internal): "), document.createTextNode(draft.reporting_line_status));
     box.append(caveat);
+  }
+  if (draft.review_fragments?.length) {
+    const review = el("details", "", "nested-drafts");
+    review.append(el("summary", "Review before sending"),
+      ...draft.review_fragments.map((note) => el("p", note, "draft-text")));
+    box.append(review);
   }
   const email = el("details", "", "nested-drafts");
   email.append(el("summary", "Email draft"));
@@ -537,7 +606,34 @@ function referralDetails(role) {
 }
 
 function roleRows(role, index) {
-  const row = roleRow(role);
+  const { row, progress, messages, handoff, tone, status } = roleRow(role);
+  const resultRows = [row];
+  if (messages.length) {
+    const toggle = el("button", statusName(status), "tag status-toggle " + tone);
+    toggle.type = "button";
+    toggle.setAttribute("aria-label", statusName(status) + " — status details for " + role.title);
+    toggle.setAttribute("aria-controls", "status-detail-" + index);
+    progress.firstElementChild.replaceWith(toggle);
+    const expanded = el("tr", "", "status-detail-row");
+    expanded.id = "status-detail-" + index;
+    const body = el("div", "", "status-detail");
+    body.append(el("strong", role.company + " · " + role.title), ...messages.map((message) => el("p", message)));
+    if (handoff?.form_url) body.append(action("Open application form", handoff.form_url, role.title));
+    const content = cell(body);
+    content.colSpan = row.cells.length;
+    expanded.append(content);
+    const key = "status-details:" + role.id;
+    const sync = () => {
+      expanded.hidden = !disclosureState.get(key);
+      toggle.setAttribute("aria-expanded", String(!expanded.hidden));
+    };
+    toggle.addEventListener("click", () => {
+      disclosureState.set(key, expanded.hidden);
+      sync();
+    });
+    sync();
+    resultRows.push(expanded);
+  }
   const draftRow = el("tr", "", "draft-row");
   draftRow.id = "role-drafts-" + index;
   const pane = el("div", "", "draft-list");
@@ -567,7 +663,7 @@ function roleRows(role, index) {
     button.setAttribute("aria-expanded", !draftRow.hidden);
   });
   row.lastElementChild.append(button);
-  return [row, draftRow];
+  return [...resultRows, draftRow];
 }
 
 function prepCard(role) {
@@ -631,14 +727,19 @@ function prepCard(role) {
         copy.type = "button";
         copy.setAttribute("aria-label", "Copy answer for: " + entry.question);
         copy.addEventListener("click", () => copyField(
-          entry.answer, copy, text, "Copy answer", "Answer copied. Check it and replace any placeholders before submitting."
+          entry.answer, copy, text, "Copy answer", "Answer copied. Check it before submitting."
         ));
         const answerHead = el("div", "", "prep-answer-head");
         answerHead.append(el("strong", "Suggested answer"), copy);
         answer.append(answerHead, text);
         item.append(answer);
-      } else {
+      } else if (!entry.prep_note) {
         item.append(el("p", "No suggested answer logged.", "detail"));
+      }
+      if (entry.prep_note) {
+        const prepNote = el("aside", "", "prep-note");
+        prepNote.append(el("strong", "Prep note · not copied"), el("p", entry.prep_note));
+        item.append(prepNote);
       }
       content.append(item);
     }
@@ -820,7 +921,15 @@ function renderPeople(rows) {
   for (const person of rows) {
     const card = el("article", "", "person-card contact-card");
     const identity = el("div", "", "contact-identity");
-    identity.append(el("h3", person.name), el("p", [person.title, person.company, person.type].filter(Boolean).join(" · "), "detail"),
+    const title = el("h3", focusedPerson ? person.name : "");
+    if (!focusedPerson) {
+      const open = el("button", person.name, "role-title-button");
+      open.type = "button";
+      open.dataset.navAnchor = "person-" + person.url;
+      open.addEventListener("click", () => goTo("people", {}, "", open, person.url));
+      title.append(open);
+    }
+    identity.append(title, el("p", [person.title, person.company, person.type].filter(Boolean).join(" · "), "detail"),
       action("LinkedIn profile", person.url, person.name));
     card.append(identity);
     if (person.inactive) {
@@ -848,7 +957,15 @@ function renderApplied(roles) {
     const card = el("article", "", "person-card applied-card");
     const heading = el("div", "", "company-heading");
     const record = el("div");
-    record.append(el("h3", role.title), el("p", [role.company, activityTime(role.submitted_at)].filter(Boolean).join(" · "), "detail"));
+    const title = el("h3", focusedRole ? role.title : "");
+    if (!focusedRole) {
+      const open = el("button", role.title, "role-title-button");
+      open.type = "button";
+      open.dataset.navAnchor = "applied-role-" + role.id;
+      open.addEventListener("click", () => goTo("applied", defaultViewState.applied, role.id, open));
+      title.append(open);
+    }
+    record.append(title, el("p", [role.company, activityTime(role.submitted_at)].filter(Boolean).join(" · "), "detail"));
     heading.append(companyMark(role.company), record);
     card.append(heading, el("span", sourceSubmitted(role) ? "Submitted" : "Applied · you marked it", "tag submitted"));
     if (role.result_summary) card.append(el("p", role.result_summary, "applied-summary"));
@@ -875,6 +992,27 @@ function renderApplied(roles) {
       preview.setAttribute("role", "region");
       preview.setAttribute("aria-label", caption.textContent + " for " + role.title);
       preview.append(image);
+      const filename = url.split("/").pop();
+      const verifiedCrop = receiptCrops[filename] || (filename?.startsWith("amazon-") ? [4, 19, 92, 30] : null);
+      if (verifiedCrop) {
+        const crop = el("div", "", "receipt-crop");
+        const excerpt = el("img");
+        const [x, y, width, height] = verifiedCrop;
+        excerpt.alt = "Confirmation area for " + role.title;
+        excerpt.loading = "lazy";
+        excerpt.src = url;
+        excerpt.style.setProperty("--crop-width", (10000 / width) + "%");
+        excerpt.style.setProperty("--crop-x", (-100 * x / width) + "%");
+        excerpt.style.setProperty("--crop-y", "-" + y + "%");
+        const sizeCrop = (original) => crop.style.setProperty("--crop-ratio", (original.naturalWidth * width) + " / " + (original.naturalHeight * height));
+        if (image.naturalWidth) sizeCrop(image);
+        if (excerpt.naturalWidth) sizeCrop(excerpt);
+        else excerpt.addEventListener("load", () => sizeCrop(excerpt), { once: true });
+        excerpt.addEventListener("error", () => figure.classList.remove("has-crop"), { once: true });
+        crop.append(excerpt);
+        preview.append(crop);
+        figure.classList.add("has-crop");
+      }
       zoom.setAttribute("aria-controls", preview.id);
       const updateZoom = () => {
         const expanded = disclosureState.get(zoomKey) === true;
@@ -1033,21 +1171,22 @@ function postLog(today) {
 
 function rememberView(focus = "") {
   history.replaceState({ jobHunter: {
-    view, filters: { ...viewState[view] }, previousView, role: focusedRole, scroll: window.scrollY, focus,
+    view, filters: { ...viewState[view] }, drillFrom, role: focusedRole, person: focusedPerson, scroll: window.scrollY, focus,
   } }, "");
 }
 
-function goTo(target, settings = {}, role = "", trigger = null) {
+function goTo(target, settings = {}, role = "", trigger = null, person = "") {
   const before = view;
-  const changed = target !== view || role !== focusedRole;
+  const changed = target !== view || role !== focusedRole || person !== focusedPerson;
   if (changed) rememberView(trigger?.dataset.navAnchor);
   view = target;
   focusedRole = role;
+  focusedPerson = person;
   if (role) disclosureState.set("drafts:" + role, true);
   Object.assign(viewState[target], settings);
   if (changed) {
-    previousView = before;
-    history.pushState({ jobHunter: { view, filters: { ...viewState[view] }, previousView, role } }, "", "#" + view);
+    drillFrom = role || person ? before : "";
+    history.pushState({ jobHunter: { view, filters: { ...viewState[view] }, drillFrom, role, person } }, "", "#" + view);
   } else {
     rememberView();
   }
@@ -1062,14 +1201,16 @@ function restoreView() {
   view = hashView();
   const entry = history.state?.jobHunter;
   const saved = entry?.view === view ? entry : null;
-  previousView = saved?.previousView || "";
+  drillFrom = saved?.drillFrom || "";
   focusedRole = saved?.role || "";
+  focusedPerson = saved?.person || "";
   if (saved?.filters) Object.assign(viewState[view], saved.filters);
   showWriteError("");
   render();
   if (isCommunityView() || view === "voice") refreshCommunity();
   const trigger = saved?.focus && document.querySelector(`[data-nav-anchor="${CSS.escape(saved.focus)}"]`);
-  (trigger || byId("view-title")).focus({ preventScroll: true });
+  const focusTarget = trigger?.closest("details:not([open])")?.querySelector("summary") || trigger || byId("view-title");
+  focusTarget.focus({ preventScroll: true });
   if (Number.isFinite(saved?.scroll)) window.scrollTo(0, saved.scroll);
   else byId("workspace").scrollIntoView({ block: "start" });
 }
@@ -1128,7 +1269,13 @@ function applicationHandoffs(roles, forOwner) {
       links.append(open);
     }
     links.append(audit);
-    item.append(el("h4", role.company + " · " + role.title), steps, links);
+    item.append(el("h4", role.company + " · " + role.title));
+    if (forOwner) {
+      const context = el("details", "", "handoff-context");
+      rememberDisclosure(context, "handoff:" + role.id);
+      context.append(el("summary", "What happened and what to do next"), steps);
+      item.append(links, context);
+    } else item.append(steps, links);
     list.append(item);
   }
   section.append(list);
@@ -1204,11 +1351,12 @@ function renderSprint() {
   const firstDay = new Date(start + "T00:00:00Z");
   const activity = el("details", "", "sprint-box sprint-disclosure");
   rememberDisclosure(activity, "sprint-activity");
-  activity.append(el("summary", "25-day activity log"), el("p", "Days are in UAE time. Checkoffs are self-reported. Site transcripts are in Application audit.", "detail"));
+  activity.append(el("summary", sprintLength + "-day activity log"), el("p", "Days are in UAE time. Checkoffs are self-reported. Site transcripts are in Application audit.", "detail"));
   const list = el("div", "", "sprint-days");
-  const dayCount = 25;
+  const dayCount = sprintLength;
   const latest = Math.max(0, Math.floor((Date.parse(today) - +firstDay) / 86400000));
   const currentSprint = Math.floor(latest / dayCount);
+  const sprintDay = latest % dayCount + 1;
   const page = sprintPage ?? currentSprint;
   const first = page * dayCount;
   if (currentSprint > 0) {
@@ -1276,6 +1424,26 @@ function renderSprint() {
   }
   if (historyEvents === null) next.append(el("p", "Saved checkoffs are temporarily unavailable.", "proof-missing"));
   const grid = el("div", "", "sprint-layout");
+  const hero = el("section", "", "sprint-hero");
+  const time = el("div", "", "sprint-time");
+  time.append(el("span", "Sprint " + (currentSprint + 1), "sprint-eyebrow"),
+    el("h3", "Day " + sprintDay + " of " + dayCount));
+  const calendar = el("div", "", "sprint-meter");
+  calendar.setAttribute("role", "progressbar");
+  calendar.setAttribute("aria-label", "Current sprint calendar day");
+  calendar.setAttribute("aria-valuenow", sprintDay);
+  calendar.setAttribute("aria-valuemax", dayCount);
+  calendar.setAttribute("aria-valuemin", "0");
+  for (let day = 1; day <= dayCount; day++) {
+    const bar = el("span", "", day === sprintDay ? "today" : day < sprintDay ? "past" : "");
+    bar.setAttribute("aria-hidden", "true");
+    calendar.append(bar);
+  }
+  const summary = el("div", "", "sprint-totals");
+  summary.append(el("strong", submissions.length + " applied"), el("span", withProof + " with receipts"));
+  time.append(calendar, el("p", "Calendar days in UAE time", "sprint-muted"));
+  hero.append(time, summary);
+  grid.append(hero);
   const needsOwner = waiting.filter((role) => role.owner_action);
   const botFollowUps = waiting.filter((role) => role.bot_follow_up);
   if (needsOwner.length) grid.append(applicationHandoffs(needsOwner, true));
@@ -1328,12 +1496,26 @@ function renderWorkspaceSection() {
 function voiceProposal(proposal) {
   const slot = proposal.format === "slot";
   const item = el("article", "", "workspace-item voice-item");
-  item.append(el("p", { post: "Post", image: "Image post", reel: "Reel", slot: "Dated placeholder · No final copy" }[proposal.format], "detail"),
-    el("h4", proposal.title), el("p", "Awaiting Fahad’s approval", "voice-state"));
+  const review = voiceReviews.get(proposal.id);
+  const type = { post: "Post", image: "Image post", reel: "Reel", slot: "Dated placeholder · No final copy" }[proposal.format];
+  const identity = el("div", "", "voice-identity");
+  if (proposal.media_url && proposal.format === "image") {
+    const thumb = el("img", "", "voice-thumb");
+    thumb.src = proposal.media_url;
+    thumb.alt = "";
+    thumb.loading = "lazy";
+    identity.append(thumb);
+  }
+  const title = el("div");
+  title.append(el("p", type, "detail"), el("h4", proposal.title),
+    el("p", !review ? "Awaiting Fahad’s approval" : review.decision === "approved" ? "Approved · not published"
+      : "Change requested · " + statusName(review.category), "tag voice-state " + (review?.decision === "approved" ? "submitted" : "check")));
+  identity.append(title);
+  item.append(identity);
   if (proposal.caveat) item.append(el("p", proposal.caveat, "voice-caveat"));
   const details = el("details", "", "voice-details");
-  rememberDisclosure(details, "voice:" + proposal.title);
-  details.append(el("summary", slot ? "View planning notes" : "Review draft"));
+  rememberDisclosure(details, "voice:" + proposal.id);
+  details.append(el("summary", slot ? "View planning notes" : proposal.format === "image" ? "Review image and caption" : "Review draft"));
   if (proposal.media_url && proposal.format === "image") {
     const image = el("img");
     image.src = proposal.media_url;
@@ -1346,17 +1528,83 @@ function voiceProposal(proposal) {
       video.src = proposal.media_url;
       video.controls = true;
       video.playsInline = true;
-      video.preload = "none";
+      video.preload = "metadata";
       video.setAttribute("aria-label", proposal.title);
-      details.append(video);
-      if (proposal.media_alt) details.append(el("p", proposal.media_alt, "detail"));
-    } else details.append(action("Open reel preview", proposal.media_url, proposal.title));
+      item.append(video);
+      if (proposal.media_alt) item.append(el("p", proposal.media_alt, "detail"));
+    } else item.append(action("Open reel preview", proposal.media_url, proposal.title));
   }
   if (proposal.caption) details.append(slot
     ? el("p", proposal.caption, "draft-text")
     : workspaceCopy("Proposed caption", proposal.caption, "Copy caption"));
   item.append(details);
+  if (review?.note) item.append(el("p", review.note, "voice-review-note voice-caveat draft-text"));
+  item.append(voiceReviewControls(proposal, review));
   return item;
+}
+
+function voiceReviewControls(proposal, review) {
+  const controls = el("div", "", "voice-review-controls");
+  const approve = el("button", review?.decision === "approved" ? "Approved" : "Approve", "button primary");
+  approve.type = "button";
+  approve.disabled = historyEvents === null || review?.decision === "approved";
+  const request = el("details", "", "voice-request");
+  const key = "voice-change:" + proposal.id;
+  rememberDisclosure(request, key);
+  const summary = el("summary", "Request a change");
+  summary.className = "button";
+  const form = el("form", "", "voice-feedback-form");
+  const category = el("label", "Change type");
+  const select = el("select");
+  const held = voiceForms.get(proposal.id) || {};
+  optionList(select, [["wording", "Wording"], ["tone", "Tone"], ["visual", "Visual"]], held.category || review?.category || "wording");
+  category.append(select);
+  const label = el("label", "What should change?");
+  const note = el("textarea");
+  note.required = true;
+  note.maxLength = 600;
+  note.rows = 3;
+  note.value = held.note ?? review?.note ?? "";
+  const rememberForm = () => voiceForms.set(proposal.id, { category: select.value, note: note.value });
+  select.addEventListener("change", rememberForm);
+  note.addEventListener("input", rememberForm);
+  label.append(note);
+  const send = el("button", "Save change request", "button primary");
+  send.type = "submit";
+  send.disabled = historyEvents === null;
+  const save = async (values) => {
+    if (saving) return;
+    approve.disabled = send.disabled = true;
+    if (!await saveEvent({ step: "voice_review", draft_id: proposal.id, ...values })) {
+      approve.disabled = review?.decision === "approved";
+      send.disabled = false;
+      return;
+    }
+    voiceForms.delete(proposal.id);
+    disclosureState.set(key, false);
+    request.open = false;
+    const item = controls.closest(".voice-item");
+    if (!item || view !== "voice") return;
+    const status = item.querySelector(".voice-state");
+    status.textContent = values.decision === "approved" ? "Approved · not published" : "Change requested · " + statusName(values.category);
+    status.classList.toggle("submitted", values.decision === "approved");
+    status.classList.toggle("check", values.decision !== "approved");
+    item.querySelector(".voice-review-note")?.remove();
+    if (values.note) controls.before(el("p", values.note, "voice-review-note voice-caveat draft-text"));
+    approve.disabled = values.decision === "approved";
+    approve.textContent = approve.disabled ? "Approved" : "Approve";
+    send.disabled = false;
+    summary.focus({ preventScroll: true });
+  };
+  approve.addEventListener("click", () => save({ decision: "approved" }));
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (note.value.trim()) save({ decision: "changes_requested", category: select.value, note: note.value.trim() });
+  });
+  form.append(category, label, send);
+  request.append(summary, form);
+  controls.append(approve, request);
+  return controls;
 }
 
 function workspaceBlock(title, rows, empty, renderItem) {
@@ -1373,8 +1621,10 @@ function workspaceCopy(label, value, copyLabel) {
   const copy = el("button", copyLabel, "button");
   const text = el("p", value, "draft-text");
   copy.type = "button";
+  const reviewOnly = /\[[^\]]*\]|(?:^|\n)[ \t]*(?:internal(?: note)?|reporting.line(?: status)?|note to (?:self|reviewer)|(?:do not|don't) (?:send|copy)|confirm before applying)\b/i.test(value);
   copy.addEventListener("click", () => copyField(value, copy, text, copyLabel));
-  bar.append(el("span", label, "draft-field-title"), copy);
+  bar.append(el("span", label + (reviewOnly ? " · review before copying" : ""), "draft-field-title"));
+  if (!reviewOnly) bar.append(copy);
   block.append(bar, text);
   return block;
 }
@@ -1389,6 +1639,29 @@ function render() {
   const audit = view === "audit";
   const careers = view !== "voice" && !isCommunityView();
   const simple = view === "sprint" || !careers;
+  document.body.dataset.view = view;
+  document.body.classList.toggle("compact-view", view !== "sprint");
+  byId("compact-bar").hidden = view === "sprint";
+  byId("section-menu-title").textContent = careers ? "Careers" : view === "voice" ? "LinkedIn Voice" : "Community";
+  byId("view-menu").hidden = view === "voice";
+  if (view !== "sprint" && view !== "voice") {
+    byId("view-menu-title").textContent = careers ? pageInfo[view][0] : communityViews[view];
+  }
+  const section = careers ? "careers" : "community";
+  const compactViews = byId("compact-views");
+  if (view !== "sprint" && view !== "voice" && compactViews.dataset.section !== section) {
+    compactViews.dataset.section = section;
+    const options = careers
+      ? ["sprint", "linkedin", "applied", "people", "external", "roles", "audit"].map((key) => [key, key === "sprint" ? "Overview" : pageInfo[key][0]])
+      : Object.entries(communityViews);
+    compactViews.replaceChildren(...options.map(([key, label]) => {
+      const link = el("a", label, "view");
+      link.href = "#" + key;
+      link.dataset.view = key;
+      bindViewLink(link, true);
+      return link;
+    }));
+  }
   const selection = viewState[view];
   document.querySelectorAll("[data-view]").forEach((link) => {
     const current = link.dataset.section === "careers" ? careers
@@ -1398,13 +1671,12 @@ function render() {
   });
   byId("career-navigation").hidden = !careers;
   if (careers && byId("more-views").querySelector('a[aria-current="page"]')) byId("more-views").open = true;
-  byId("panel-navigation").hidden = view === "sprint" || (!careers && !previousView);
-  const backView = Object.hasOwn(pageInfo, previousView) && previousView !== view ? previousView : "sprint";
-  byId("back-view").textContent = "← Back to " + (backView === "sprint" ? "Sprint" : pageInfo[backView][0]);
-  byId("list-view").hidden = !applied || !focusedRole;
+  byId("panel-navigation").hidden = !focusedRole && !focusedPerson;
+  const backView = Object.hasOwn(pageInfo, drillFrom) ? drillFrom : view;
+  byId("back-view").textContent = "← Back to " + (backView === "sprint" ? "Sprint overview" : pageInfo[backView][0]);
   byId("view-title").textContent = pageInfo[view][0];
   byId("view-description").textContent = pageInfo[view][1];
-  byId("filters").hidden = simple || (applied && Boolean(focusedRole));
+  byId("filters").hidden = simple || Boolean(focusedRole || focusedPerson);
   byId("clear-filters").hidden = Object.entries(defaultViewState[view]).every(([key, value]) => value === selection[key]);
   byId("notice").hidden = true;
   if (simple) {
@@ -1434,6 +1706,7 @@ function render() {
   let rows;
   if (people) {
     rows = payload.contacts.filter((contact) => {
+      if (focusedPerson) return contact.url === focusedPerson;
       const group = selection.category;
       if (group === "inactive" ? !contact.inactive : contact.inactive) return false;
       if (!["active", "inactive"].includes(group) && group !== contact.type) return false;
@@ -1488,6 +1761,7 @@ async function refresh(manual = false) {
   if (refreshing) return;
   refreshing = true;
   byId("refresh").disabled = true;
+  byId("compact-refresh").disabled = true;
   if (isCommunityView() || view === "voice") refreshCommunity();
   try {
     const version = progressVersion;
@@ -1508,6 +1782,7 @@ async function refresh(manual = false) {
     const freshness = payload.stale ? "Source update unavailable · showing the last good snapshot"
       : (manual && !changed ? "Up to date on this server · " : "Source snapshot · ") + time + " UAE";
     if (byId("freshness").textContent !== freshness) byId("freshness").textContent = freshness;
+    if (byId("compact-freshness").textContent !== freshness) byId("compact-freshness").textContent = freshness;
     if (changed || progressChanged || manual) {
       render();
     }
@@ -1515,33 +1790,29 @@ async function refresh(manual = false) {
     byId("freshness").textContent = payload
       ? "Couldn’t refresh · showing the last good snapshot"
       : "Couldn’t load workspace data. Try Refresh data.";
+    byId("compact-freshness").textContent = byId("freshness").textContent;
   } finally {
     byId("refresh").disabled = false;
+    byId("compact-refresh").disabled = false;
     refreshing = false;
   }
 }
 
-document.querySelectorAll("[data-view]").forEach((link) => {
-  link.dataset.navAnchor = (link.dataset.section ? "section-" : "tab-") + link.dataset.view;
+function bindViewLink(link, compact = Boolean(link.closest(".bar-menu"))) {
+  link.dataset.navAnchor = (compact ? "compact-" : "") + (link.dataset.section ? "section-" : "tab-") + link.dataset.view;
   link.addEventListener("click", (event) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    if (view === "applied" && link.dataset.view === view && focusedRole) {
-      byId("list-view").click();
-      return;
-    }
+    for (const menu of document.querySelectorAll(".compact-bar details[open]")) menu.open = false;
     goTo(link.dataset.view, {}, "", link);
   });
-});
+}
+document.querySelectorAll("[data-view]").forEach((link) => bindViewLink(link));
 if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 window.addEventListener("popstate", restoreView);
 byId("back-view").addEventListener("click", () => {
-  if (Object.hasOwn(viewState, previousView) && previousView !== view) history.back();
-  else goTo("sprint");
-});
-byId("list-view").addEventListener("click", () => {
-  focusedRole = "";
-  goTo("applied", defaultViewState.applied);
+  if (Object.hasOwn(viewState, drillFrom)) history.back();
+  else goTo(view, defaultViewState[view]);
 });
 byId("clear-filters").addEventListener("click", () => {
   Object.assign(viewState[view], defaultViewState[view]);
@@ -1563,6 +1834,7 @@ for (const id of ["query", "category", "status", "fit"]) {
   });
 }
 byId("refresh").addEventListener("click", () => refresh(true));
+byId("compact-refresh").addEventListener("click", () => refresh(true));
 window.setInterval(() => {
   if (!document.hidden) refresh();
 }, 60000);

@@ -100,10 +100,32 @@ class TrackerTest(unittest.TestCase):
         ])
         roles = self.roles()
         self.assertEqual(roles["Finance Manager"]["questions"], [
-            {"question": "Experience?", "answer": "[your years]", "confirmed": False},
-            {"question": "Availability?", "answer": "[your notice period]", "confirmed": True},
+            {"question": "Experience?", "answer": "", "confirmed": False, "prep_note": "[your years]"},
+            {"question": "Availability?", "answer": "", "confirmed": True, "prep_note": "[your notice period]"},
         ])
         self.assertEqual(roles["Analyst"]["questions"], [])
+
+    def test_internal_notes_never_enter_copy_fields(self):
+        self.write("linkedin_prep", [
+            {"role_url": self.linkedin, "question": "Insurance?",
+             "suggested_answer": "No insurer is documented in my CV. [Confirm before applying; this is mandatory.]"},
+            {"role_url": self.linkedin, "question": "Years?", "suggested_answer": "UAE experience: [confirm years]."},
+        ])
+        self.write("outreach", [
+            {"person": "J. Example", "company": "Acme", "linkedin_url": "https://www.linkedin.com/in/example",
+             "related_role": "Analyst", "linkedin_message": "Hello, a real draft.\nInternal note: verify remit.",
+             "connection_note": "Hi [name], I work in finance."}
+        ])
+        roles = self.roles()
+        insurance, years = roles["Finance Manager"]["questions"]
+        self.assertEqual(insurance["answer"], "No insurer is documented in my CV.")
+        self.assertEqual(insurance["prep_note"], "Confirm before applying; this is mandatory.")
+        self.assertEqual(years["answer"], "")
+        self.assertIn("confirm years", years["prep_note"])
+        draft = roles["Analyst"]["outreach_drafts"][0]
+        self.assertEqual(draft["linkedin_message"], "Hello, a real draft.")
+        self.assertEqual(draft["connection_note"], "")
+        self.assertEqual(len(draft["review_fragments"]), 2)
 
     def test_verified_employer_destination_and_result_are_exposed_without_private_notes(self):
         employer = "https://careers.example.test/openings/456"
@@ -338,6 +360,24 @@ class TrackerTest(unittest.TestCase):
         self.assertEqual(self.request(path, range_header="bytes=-4")[2], b"5678")
         self.assertEqual(self.request(path, range_header="bytes=100-")[0], "416 Range Not Satisfiable")
         self.assertEqual(self.request(path, "HEAD")[2], b"")
+
+    def test_voice_review_requires_current_draft_and_saves_feedback_without_posting(self):
+        original = {"title": "Ready for Fahad", "format": "post", "review_status": "approved", "caption": "First draft"}
+        source = self.write("voice", [original])
+        self.store = tracker.Store(self.root, source)
+        draft_id = self.store.read()["workspace"]["voice"][0]["id"]
+        review = {"step": "voice_review", "draft_id": draft_id}
+        request = {**review, "decision": "changes_requested", "category": "visual"}
+        self.assertEqual(self.request("/api/progress", "POST", request)[0], "400 Bad Request")
+        self.assertEqual(self.request("/api/progress", "POST", {**request, "category": "bad", "note": "Use navy"})[0], "400 Bad Request")
+        status, _, body = self.request("/api/progress", "POST", {**request, "note": "Use navy"})
+        self.assertEqual(status, "200 OK")
+        self.assertEqual(json.loads(body)[-1]["note"], "Use navy")
+        status, _, body = self.request("/api/progress", "POST", {**review, "decision": "approved"})
+        self.assertEqual(status, "200 OK")
+        self.assertEqual([e["decision"] for e in json.loads(body)], ["changes_requested", "approved"])
+        self.write("voice", [{**original, "caption": "Revised draft"}])
+        self.assertEqual(self.request("/api/progress", "POST", {**review, "decision": "approved"})[0], "400 Bad Request")
 
     def test_private_community_is_explicitly_enabled_and_choices_are_independent(self):
         api = "/api/community-planning"

@@ -65,6 +65,19 @@ def validate_event(data, tracker, history, post_url, clean_text):
         if not any(e["step"] == "post_logged" and e["post_id"] == post_id for e in history.read()):
             raise ValueError
         return {"step": step, "post_id": post_id}
+    if step == "voice_review":
+        draft_id, decision = data.get("draft_id"), data.get("decision")
+        if not any(p["id"] == draft_id for p in tracker["workspace"]["voice"]):
+            raise ValueError
+        event = {"step": step, "draft_id": draft_id, "decision": decision}
+        if decision == "approved":
+            return event
+        category, note = data.get("category"), data.get("note")
+        if decision != "changes_requested" or category not in ("wording", "tone", "visual"):
+            raise ValueError
+        if not isinstance(note, str) or not note.strip() or len(note) > 600:
+            raise ValueError
+        return {**event, "category": category, "note": clean_text(note.strip())}
     if step == "outreach_status":
         status, profile = data.get("status"), data.get("profile")
         if not isinstance(status, str) or status not in OUTREACH_STATUSES:

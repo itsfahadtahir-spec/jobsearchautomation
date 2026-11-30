@@ -33,6 +33,27 @@
       <p class="freshness" id="freshness" aria-live="polite">Loading workspace data…</p>
     </div>
     <section id="workspace" aria-labelledby="view-title" class="workspace">
+      <div class="compact-bar" id="compact-bar" hidden>
+        <details class="bar-menu" id="section-menu">
+          <summary id="section-menu-title">Careers</summary>
+          <nav aria-label="Workspace sections">
+            <a class="view" href="#sprint" data-view="sprint" data-section="careers">Careers</a>
+            <a class="view" href="#community" data-view="community" data-section="community">Community</a>
+            <a class="view" href="#voice" data-view="voice" data-section="voice">LinkedIn Voice</a>
+          </nav>
+        </details>
+        <details class="bar-menu" id="view-menu" hidden>
+          <summary id="view-menu-title">Views</summary>
+          <nav id="compact-views" aria-label="Section views"></nav>
+        </details>
+        <details class="bar-menu bar-data">
+          <summary>Data</summary>
+          <div class="bar-data-body">
+            <p id="compact-freshness" aria-live="polite">Loading workspace data…</p>
+            <button type="button" id="compact-refresh" class="button">Refresh data</button>
+          </div>
+        </details>
+      </div>
       <nav class="navigation workspace-navigation" aria-label="Workspace sections">
         <a class="view" href="#sprint" data-view="sprint" data-section="careers" aria-current="page">Careers</a>
         <a class="view" href="#community" data-view="community" data-section="community">Community</a>
@@ -55,7 +76,6 @@
       <div class="panel">
         <div class="panel-navigation" id="panel-navigation" hidden>
           <button type="button" class="button" id="back-view">← Back to Sprint</button>
-          <button type="button" class="button" id="list-view" hidden>All applied roles</button>
         </div>
         <div class="panel-head">
           <div><h2 id="view-title" tabindex="-1">Sprint</h2><p id="view-description" class="panel-copy">See what’s done, what’s waiting, and what to do next.</p></div>

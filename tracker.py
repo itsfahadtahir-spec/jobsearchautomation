@@ -7,6 +7,7 @@ import sqlite3
 import unicodedata
 from collections import defaultdict
 from datetime import datetime, timezone
+from hashlib import sha256
 from pathlib import Path
 from threading import Lock
 from urllib.parse import unquote, urlsplit, urlunsplit
@@ -35,9 +36,8 @@ ASSETS = {"/": "index.html", **{
     f"/{name}": name for name in (
         "app.css", "app.js", "community.js", "icon.svg", "icon-192.png", "icon-512.png", "manifest.webmanifest",
         "geist.woff2", "geist-mono.woff2", "geist-OFL.txt",
-        "company-amazon.png", "company-chalhoub.png", "company-damen.png", "company-transguard.png",
     )
-}}
+}, **{f"/{file.name}": file.name for file in (ROOT / "public").glob("company-*.png") if not file.is_symlink()}}
 CHANNELS = {"linkedin_easy_apply": "linkedin", "linkedin_redirect": "external", "external": "external"}
 CONTACT_TYPES = {
     "hiring_mgr": "Hiring manager", "cfo_mentor": "CFO / mentor", "recruiter": "Recruiter"
@@ -129,8 +129,25 @@ def approved_workspace_content(community, voice):
         elif (extension and media.netloc == "app.devin.ai" and not media.query
                 and re.fullmatch(r"/attachments/[0-9a-f-]{36}/[a-z0-9_.%-]+\." + extension, media.path, re.I)):
             proposal["media_url"] = media.geturl()
+        proposal["id"] = sha256(json.dumps(proposal, sort_keys=True).encode()).hexdigest()[:24]
         proposals.append(proposal)
     return {"community": events, "voice": proposals}
+
+
+PRIVATE_DRAFT_LINE = re.compile(r"(?im)^[ \t]*(?:internal(?: note)?|reporting.line(?: status)?|note to (?:self|reviewer)|(?:do not|don't) (?:send|copy)|confirm before applying)\b[^\n]*")
+
+
+def copy_parts(value):
+    notes = PRIVATE_DRAFT_LINE.findall(value)
+    value = PRIVATE_DRAFT_LINE.sub("", value).strip()
+    trailing = re.search(r"(?<=[.!?])\s+(\[(?:confirm|verify|check|internal)\b[^\[\]]*\])\.?$", value, re.I)
+    if trailing:
+        notes.append(trailing[1][1:-1])
+        value = value[:trailing.start()].strip()
+    if "[" in value or "]" in value:
+        notes.insert(0, value)
+        value = ""
+    return value, "\n".join(n.strip() for n in notes if n.strip())
 
 
 def token(value):
@@ -150,10 +167,13 @@ def roles_data(rows, applications, linkedin_prep=(), eligibility=(), handoffs=()
         key = role_key(row["role_url"])
         question = row["question"]
         if key and question:
+            answer, note = copy_parts(row.get("suggested_answer", ""))
+            note = "\n".join(filter(None, (note, row.get("prep_note"))))
             prep.setdefault(key, {})[question.casefold()] = {
                 "question": question,
-                "answer": row.get("suggested_answer", ""),
+                "answer": answer,
                 "confirmed": token(row.get("question_status", "")) == "confirmed",
+                **({"prep_note": note} if note else {}),
             }
 
     results = {}
@@ -323,10 +343,12 @@ def role_outreach(roles, contacts, outreach):
             continue
         if row.get("title", "").casefold().startswith("former "):
             continue
-        fields = {key: draft_text(row.get(key, "")) for key in (
+        parts = {key: copy_parts(row.get(key, "")) for key in (
             "connection_note", "linkedin_note", "linkedin_message", "post_accept_message", "email_subject", "email_body"
         )}
-        if not any(fields.values()):
+        fields = {key: draft_text(value) for key, (value, _) in parts.items()}
+        review = list(dict.fromkeys(note for _, note in parts.values() if note))
+        if not any(fields.values()) and not review:
             continue
         company = label_key(row.get("company", ""))
         candidates = by_label.get((company, label_key(row.get("related_role", ""))), [])
@@ -356,6 +378,7 @@ def role_outreach(roles, contacts, outreach):
             ),
             "email_subject": fields["email_subject"],
             "email_body": fields["email_body"],
+            **({"review_fragments": review} if review else {}),
             "reporting_line_status": {
                 "confirmed": "Confirmed", "unconfirmed": "Unconfirmed",
             }.get(token(row.get("reporting_line_status", "")), ""),

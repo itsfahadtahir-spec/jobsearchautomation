@@ -14,7 +14,6 @@ const venueGroups = {
   ramadan_suhoor_night_2: ["Night 2 · Suhoor", [2]],
 };
 const nightStatuses = { planning: "Planning", venue_booked: "Venue booked", luma_live: "Luma live", done: "Done" };
-const partnerStatuses = { not_started: "Not reached out", sent: "Message sent", no_reply: "No response", replied: "Replied" };
 const fullDate = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short", year: "numeric" });
 
 function isCommunityView() {
@@ -70,7 +69,10 @@ async function saveCommunity(change, control) {
     communitySaving = false;
     if (isCommunityView() || view === "voice") {
       render();
-      if (key) document.querySelector(`[data-community-control="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
+      if (key) {
+        const next = document.querySelector(`[data-community-control="${CSS.escape(key)}"]`);
+        (next?.hidden ? next.parentElement.querySelector("button:not([hidden])") : next)?.focus({ preventScroll: true });
+      }
     }
   }
 }
@@ -362,18 +364,22 @@ function logistics(plan, choices) {
     el("p", "Planning estimates only. No bookings or funding confirmed.", "detail"));
   section.append(budget, el("h3", "Venues"), communityFilter("Night format",
     Object.entries(venueGroups).map(([key, [label]]) => [key, label]), "venues"));
-  const venues = el("div", "", "community-cards");
+  const venues = el("div", "", "community-cards venue-cards");
   for (const venue of plan.venues[group]) {
     const card = communityCard(venue.name, venue.area + " · " + venue.capacity);
     card.append(el("p", venue.rough_cost_aed), el("p", venue.best_for, "detail"), privateLink("Venue source", venue.url, venue.name));
+    const picks = el("div", "", "venue-picks");
     for (const number of venueGroups[group][1]) {
       const picked = choices.venues[number] === venue.id;
-      const button = el("button", picked ? "Unpick for Night " + number : "Pick for Night " + number, "button");
+      const button = el("button", (picked ? "Picked · " : "Pick · ") + "Night " + number, "button");
       button.type = "button";
+      button.setAttribute("aria-pressed", String(picked));
+      button.setAttribute("aria-label", (picked ? "Unpick" : "Pick") + " " + venue.name + " for Night " + number);
       button.dataset.communityControl = venue.id + "-" + number;
       button.addEventListener("click", () => saveCommunity({ step: "venue", night: number, value: picked ? null : venue.id }, button));
-      card.append(button);
+      picks.append(button);
     }
+    card.append(picks);
     venues.append(card);
   }
   section.append(venues, el("p", "Partner contact is manual. Only reviewed drafts appear here.", "detail"));
@@ -382,9 +388,10 @@ function logistics(plan, choices) {
     const list = el("div", "", "community-cards");
     for (const partner of partners) {
       const card = communityCard(partner.name, partner.best_nights.map((number) => "Night " + number).join(" · "));
-      card.append(el("p", partner.category || partner.role_split), privateLink("Reference", partner.url, partner.name),
-        communitySelect("Outreach status", Object.entries(partnerStatuses), choices.targets[partner.name] || "not_started",
-          "target-" + partner.name, (value, control) => saveCommunity({ step: "target", target: partner.name, value }, control)));
+      const chips = statusChips(partner.name, (value, control) => saveCommunity({ step: "target", target: partner.name, value }, control));
+      for (const button of chips.buttons) button.dataset.communityControl = "target-" + partner.name + "-" + button.dataset.status;
+      chips.sync(choices.targets[partner.name] || "not_started");
+      card.append(el("p", partner.category || partner.role_split), privateLink("Reference", partner.url, partner.name), chips.group);
       if (partner.outreach_draft) {
         const draft = el("details", "", "community-detail");
         draft.append(el("summary", "Outreach draft"),
