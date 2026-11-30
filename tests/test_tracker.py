@@ -404,7 +404,8 @@ class TrackerTest(unittest.TestCase):
             {"role_url": self.external, "question": question, "answer_entered": "Private", "recovered_from": "form"}
             for question in ("Name", "Postal Code", "What year were you born?", "I have a preferred name",
                              "What city or town do you live in?", "Do you require any adjustments?",
-                             "Title", "Po Box", "Emirate", "Citizenship From Date", "Current Location: (City, Country)")
+                             "Title", "Po Box", "Emirate", "Citizenship From Date", "Current Location: (City, Country)",
+                             "Visa Status", "Number of Dependents")
         ] + [
             {"role_url": self.external, "question": "Upload your resume", "answer_entered": "Uploaded",
              "recovered_from": "form"},

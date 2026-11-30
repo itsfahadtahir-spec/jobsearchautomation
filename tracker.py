@@ -375,7 +375,7 @@ PRIVATE_ANSWER = re.compile(
     r"e[- ]?mail|address|postal code|zip code|salary|compensation|marital|gender|disability|"
     r"accommodation|adjustments|preferred name|legal name|first name|last name|given name|family name|"
     r"full name|middle name|surname|profile url|websites?|resume|résumé|cv|attachment|additional files|"
-    r"citizenship|nationality|p\.?\s*o\.?\s+box|current location|home location)\b"
+    r"citizenship|nationality|p\.?\s*o\.?\s+box|current location|home location|visa status|dependents)\b"
     r"|^(?:name|city|state|country|emirate|link\s*\d*|upload cover letter)\b"
     r"|^title[\s:?.]*$|\b(?:city or town|country) do you live in\b",
     re.I,
