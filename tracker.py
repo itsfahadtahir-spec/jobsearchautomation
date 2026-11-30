@@ -9,7 +9,7 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 from threading import Lock
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import unquote, urlsplit, urlunsplit
 from progress import Progress, validate_event
 
 
@@ -477,15 +477,23 @@ def application_audit(roles, rows, directory):
     return sorted(by_event.values(), key=audit_time, reverse=True)
 
 
+def sensitive_proof_name(name):
+    return bool({"password", "passcode", "otp", "credential", "credentials"} & set(token(unquote(name)).split("_")))
+
+
 def image_ref(row, directory):
     filename = (row.get("screenshot_path") or row.get("screenshot_file") or "")
     filename = filename.removeprefix("uae-job-hunt/").removeprefix("confirmations/")
+    if sensitive_proof_name(filename):
+        return ""
     if PROOF_FILENAME.fullmatch(filename):
         return PROOF_PREFIX + filename
     url = urlsplit(safe_url(row.get("screenshot_url")))
     if (url.netloc == "app.devin.ai" and not url.query
             and re.fullmatch(r"/attachments/[0-9a-f-]{36}/[^/]+\.(?:png|jpe?g|webp)", url.path, re.I)):
         name = url.path.rsplit("/", 1)[-1]
+        if sensitive_proof_name(name):
+            return ""
         local = directory / name
         has_local_copy = PROOF_FILENAME.fullmatch(name) and local.is_file() and not local.is_symlink()
         return PROOF_PREFIX + name if has_local_copy else url.geturl()
@@ -553,7 +561,7 @@ class Store:
 
     def proof_image(self, path):
         filename = path.removeprefix(PROOF_PREFIX)
-        if not PROOF_FILENAME.fullmatch(filename):
+        if not PROOF_FILENAME.fullmatch(filename) or sensitive_proof_name(filename):
             raise FileNotFoundError
         payload = self.read()
         if not (any(path in role["proof"] for role in payload["roles"])

@@ -230,6 +230,25 @@ class TrackerTest(unittest.TestCase):
         for filename in ("unlisted.png", "wrong.png", "../receipt.png"):
             self.assertEqual(self.request("/confirmation/" + filename)[0], "404 Not Found")
 
+    def test_credential_captures_are_not_projected_or_served(self):
+        directory = self.root / "uae-job-hunt" / "confirmations"
+        directory.mkdir()
+        filename = "choithrams-profile-1-password.png"
+        (directory / filename).write_bytes(b"\x89PNG\r\n\x1a\n" + b"example")
+        self.write("proof", [
+            {"role_url": self.external, "screenshot_path": "confirmations/" + filename},
+            {"role_url": self.external, "screenshot_url":
+                "https://app.devin.ai/attachments/00000000-0000-0000-0000-000000000000/portal-%70assword.png"},
+        ])
+        self.write("audit", [
+            {"role_url": self.external, "company": "Acme", "step": "account_setup", "at": "2026-11-30",
+             "site_said": "Account setup was attempted.", "screenshot_path": filename},
+        ])
+        role = self.roles()["Analyst"]
+        self.assertEqual(role["proof"], [])
+        self.assertEqual(role["audit"][0]["proof"], "")
+        self.assertEqual(self.request("/confirmation/" + filename)[0], "404 Not Found")
+
     def test_app_progress_persists_checkoffs_and_corrections_without_touching_source(self):
         self.write("applications", [{
             "role_url": self.linkedin, "apply_channel": "linkedin_easy_apply", "status": "listed_for_fahad",
