@@ -3,12 +3,14 @@ import json
 import mimetypes
 import os
 import re
+import sqlite3
 import unicodedata
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 from threading import Lock
 from urllib.parse import urlsplit, urlunsplit
+from progress import Progress, validate_event
 
 
 ROOT = Path(__file__).resolve().parent
@@ -18,11 +20,15 @@ FILES = {
     "outreach": ("outreach/outreach_tracker.csv", {"person", "linkedin_url"}),
     "applications": ("uae-job-hunt/applications.csv", {"apply_channel", "status"}),
     "linkedin_prep": ("uae-job-hunt/linkedin-prep.csv", {"role_url", "question"}),
+    "audit": ("uae-job-hunt/audit-log.csv", {"role_url", "company", "step", "at", "site_said"}),
+    "proof": ("uae-job-hunt/application-proof.csv", {"role_url"}),
+    "eligibility": ("uae-job-hunt/eligibility.csv", {"role_url", "reason"}),
 }
-OPTIONAL_FILES = {"applications", "linkedin_prep"}
+OPTIONAL_FILES = {"applications", "linkedin_prep", "audit", "proof", "eligibility"}
 ASSETS = {"/": "index.html", **{
     f"/{name}": name for name in (
-        "app.css", "app.js", "icon.svg", "icon-192.png", "icon-512.png", "manifest.webmanifest"
+        "app.css", "app.js", "icon.svg", "icon-192.png", "icon-512.png", "manifest.webmanifest",
+        "geist.woff2", "geist-mono.woff2", "geist-OFL.txt",
     )
 }}
 CHANNELS = {"linkedin_easy_apply": "linkedin", "linkedin_redirect": "external", "external": "external"}
@@ -30,6 +36,8 @@ CONTACT_TYPES = {
     "hiring_mgr": "Hiring manager", "cfo_mentor": "CFO / mentor", "recruiter": "Recruiter"
 }
 UNNAMED = {"", "not found", "unknown", "not disclosed", "n/a"}
+PROOF_PREFIX = "/confirmation/"
+PROOF_FILENAME = re.compile(r"[a-z0-9][a-z0-9_.-]{0,127}\.(?:png|jpe?g|webp)", re.I)
 
 
 def safe_url(raw):
@@ -53,6 +61,13 @@ def profile_url(raw):
     url = urlsplit(safe_url(raw))
     if is_linkedin(url.hostname or "") and re.fullmatch(r"/in/[\w%-]+/?", url.path):
         return f"https://www.linkedin.com{url.path.rstrip('/')}"
+    return ""
+
+
+def post_url(raw):
+    url = urlsplit(safe_url(raw))
+    if is_linkedin(url.hostname or "") and re.fullmatch(r"/(?:posts/[\w%-]+|feed/update/[\w:%-]+)/?", url.path):
+        return f"https://www.linkedin.com{url.path}"
     return ""
 
 
@@ -85,7 +100,8 @@ def token(value):
     return re.sub(r"[^a-z0-9]+", "_", value.casefold()).strip("_")
 
 
-def roles_data(rows, applications, linkedin_prep=()):
+def roles_data(rows, applications, linkedin_prep=(), eligibility=()):
+    ineligible = {role_key(row["role_url"]): row["reason"] for row in eligibility if row["reason"]}
     outcomes = {}
     for row in applications:
         key = role_key(row.get("role_url") or row.get("role url") or row.get("url"))
@@ -148,13 +164,17 @@ def roles_data(rows, applications, linkedin_prep=()):
         linkedin_url = action_url if is_linkedin(urlsplit(action_url).hostname or "") else ""
         if route == "linkedin" and not linkedin_url:
             route = "check"
+        if route == "check" and not linkedin_url:
+            action_label = "View source listing"
         results[key] = {
             "id": key, "title": row["title"], "company": row.get("company", ""),
             "location": row.get("location", ""), "posted": row.get("posted", ""),
             "source": source, "fit": row.get("seniority_fit", "").lower(),
-            "route": route, "status": status, "submitted_at": outcome.get("submitted_at", ""),
+            "route": route, "status": status, "apply_channel": channel, "submitted_at": outcome.get("submitted_at", ""),
             "url": action_url, "listing_url": url, "action_label": action_label,
-            "employer_url": employer_url, "result_summary": outcome.get("result_summary", ""),
+            "employer_url": employer_url, "result_summary": audit_text(outcome.get("result_summary", "")),
+            "screening_questions": audit_text(outcome.get("screening_questions", "")),
+            "ineligible_reason": ineligible.get(key, ""),
             "linkedin_url": linkedin_url if route in {"linkedin", "check"} else "",
             "questions": list(prep.get(key, {}).values()) if route in {"linkedin", "check"} else [],
         }
@@ -215,6 +235,21 @@ def label_key(value):
     return " ".join(re.findall(r"\w+", unicodedata.normalize("NFKC", value).casefold()))
 
 
+def draft_text(value):
+    value = re.sub(r"(?m)^(Hi [^\n—]+?)\s+—\s+", r"\1,\n", value)
+    return re.sub(r"[ \t]*—[ \t]*", ". ", value)
+
+
+def short_note(value):
+    note = " ".join(value.split())
+    note = re.sub(r"^(Hi [^,]+, )(For|In|On|When|With|A|To|The|At)\b", lambda m: m[1] + m[2].lower(), note)
+    if len(note.encode("utf-16-le")) <= 400:
+        return note
+    sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z])", note)
+    candidates = [" ".join(sentences[:end]) for end in range(1, len(sentences))]
+    return next((text for text in reversed(candidates) if len(text.encode("utf-16-le")) <= 400 and len(text) >= 30), "")
+
+
 def role_outreach(roles, contacts, outreach):
     by_id = {role["id"]: role for role in roles}
     by_label = defaultdict(list)
@@ -227,11 +262,14 @@ def role_outreach(roles, contacts, outreach):
             profiles[(label_key(contact["company"]), label_key(contact["name"]))].add(contact["url"])
 
     for row in outreach:
-        if token(row.get("status(drafted/sent/replied/call/no_reply)") or row.get("status", "")) == "not_pursuing":
+        state = token(row.get("status(drafted/sent/replied/call/no_reply)") or row.get("status", ""))
+        if state == "not_pursuing":
             continue
         if row.get("title", "").casefold().startswith("former "):
             continue
-        fields = {key: row.get(key, "") for key in ("linkedin_note", "email_subject", "email_body")}
+        fields = {key: draft_text(row.get(key, "")) for key in (
+            "connection_note", "linkedin_note", "linkedin_message", "email_subject", "email_body"
+        )}
         if not any(fields.values()):
             continue
         company = label_key(row.get("company", ""))
@@ -239,7 +277,7 @@ def role_outreach(roles, contacts, outreach):
         role = by_id.get(role_key(row.get("role_url")))
         if role is None and len(candidates) == 1:
             role = candidates[0]
-        if role is None:
+        if role is None or role["ineligible_reason"]:
             continue
         named = row["person"].casefold() not in UNNAMED
         url = profile_url(row["linkedin_url"])
@@ -251,12 +289,102 @@ def role_outreach(roles, contacts, outreach):
             continue
         role["outreach_drafts"].append({
             **fields,
+            "connection_note": short_note(fields["connection_note"] or fields["linkedin_note"]) if named else "",
             "name": row["person"] if named else "",
             "title": row.get("title", "") if named else "",
             "url": url if named else "",
+            "status": state,
         })
+    for person in contacts:
+        if person["inactive"]:
+            continue
+        for related in person["roles"]:
+            candidates = by_label[(label_key(person["company"]), label_key(related["title"]))]
+            if related["status"] == "not_pursuing" or len(candidates) != 1:
+                continue
+            role = candidates[0]
+            if role["ineligible_reason"]:
+                continue
+            if not any(draft["url"] == person["url"] for draft in role["outreach_drafts"]):
+                role["outreach_drafts"].append({
+                    "name": person["name"], "title": person["title"], "url": person["url"],
+                    "status": related["status"],
+                })
     for role in roles:
         role["outreach_drafts"].sort(key=lambda draft: not draft["name"])
+
+
+def audit_text(value):
+    value = re.sub(r"\b[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}\b", "[email redacted]", value)
+    value = re.sub(r"\b784[- ]?\d{4}[- ]?\d{7}[- ]?\d\b", "[ID redacted]", value)
+    value = re.sub(
+        r"(?i)(\b(?:password|otp|passcode|passport number|emirates id)\s*[:=]\s*)[^\s,;]+",
+        r"\1[redacted]", value,
+    )
+    return re.sub(
+        r"(?i)https?://[^\s<>()]*[?&](?:token|code|key|secret|password)=[^\s<>()]+",
+        "[private link redacted]", value,
+    )
+
+
+def audit_time(event):
+    try:
+        value = event["at"]
+        stamp = datetime.fromisoformat(value[:-1] + "+00:00" if value.endswith("Z") else value)
+        return stamp.replace(tzinfo=timezone.utc) if stamp.tzinfo is None else stamp
+    except ValueError:
+        return datetime.min.replace(tzinfo=timezone.utc)
+
+
+def application_audit(roles, rows, directory):
+    by_id = {role["id"]: role for role in roles}
+    portal_roles = defaultdict(list)
+    entries = []
+    for role in roles:
+        role["audit"] = []
+        portal_roles[label_key(role["company"])].append(role)
+    for row in rows:
+        key = role_key(row["role_url"])
+        role = by_id.get(key)
+        event = {
+            "at": row["at"], "step": row["step"], "company": row["company"],
+            "text": audit_text(row["site_said"]), "title": role["title"] if role else "",
+            "proof": image_ref(row, directory),
+        }
+        entries.append(event)
+        if role:
+            role["audit"].append(event)
+        elif not key and "portal" in row["step"].casefold():
+            for candidate in portal_roles.get(label_key(row["company"]), ()):
+                candidate["audit"].append(event)
+    for role in roles:
+        role["audit"].sort(key=audit_time)
+    return sorted(entries, key=audit_time, reverse=True)
+
+
+def image_ref(row, directory):
+    filename = (row.get("screenshot_path") or row.get("screenshot_file") or "")
+    filename = filename.removeprefix("uae-job-hunt/").removeprefix("confirmations/")
+    if PROOF_FILENAME.fullmatch(filename):
+        return PROOF_PREFIX + filename
+    url = urlsplit(safe_url(row.get("screenshot_url")))
+    if (url.netloc == "app.devin.ai" and not url.query
+            and re.fullmatch(r"/attachments/[0-9a-f-]{36}/[^/]+\.(?:png|jpe?g|webp)", url.path, re.I)):
+        name = url.path.rsplit("/", 1)[-1]
+        local = directory / name
+        has_local_copy = PROOF_FILENAME.fullmatch(name) and local.is_file() and not local.is_symlink()
+        return PROOF_PREFIX + name if has_local_copy else url.geturl()
+    return ""
+
+
+def application_proof(roles, rows, directory):
+    urls = defaultdict(dict)
+    for row in rows:
+        url = image_ref(row, directory)
+        if url:
+            urls[role_key(row["role_url"])][url] = None
+    for role in roles:
+        role["proof"] = list(urls[role["id"]])
 
 
 class Store:
@@ -279,16 +407,21 @@ class Store:
                 signature = tuple(
                     (key, stat.st_ino, stat.st_mtime_ns, stat.st_size) for key, stat in stats.items()
                 )
+                directory = self.root / "uae-job-hunt" / "confirmations"
+                if directory.is_dir():
+                    signature += (("confirmations", directory.stat().st_mtime_ns),)
                 if signature != self.signature:
                     rows = {
                         name: read_rows(self.root / relative, fields) if name in stats else []
                         for name, (relative, fields) in FILES.items()
                     }
-                    roles = roles_data(rows["roles"], rows["applications"], rows["linkedin_prep"])
+                    roles = roles_data(rows["roles"], rows["applications"], rows["linkedin_prep"], rows["eligibility"])
                     contacts, missing = contact_data(rows["people"], rows["outreach"])
                     role_outreach(roles, contacts, rows["outreach"])
+                    application_proof(roles, rows["proof"], directory)
                     self.payload = {
                         "roles": roles, "contacts": contacts, "missing_profiles": missing,
+                        "audit_log": application_audit(roles, rows["audit"], directory),
                         "source_synced_at": datetime.fromtimestamp(
                             max(stat.st_mtime for stat in stats.values()), timezone.utc
                         ).isoformat(),
@@ -300,10 +433,56 @@ class Store:
                 return {**self.payload, "stale": True}
             return self.payload
 
+    def proof_image(self, path):
+        filename = path.removeprefix(PROOF_PREFIX)
+        if not PROOF_FILENAME.fullmatch(filename):
+            raise FileNotFoundError
+        payload = self.read()
+        if not (any(path in role["proof"] for role in payload["roles"])
+                or any(path == event["proof"] for event in payload["audit_log"])):
+            raise FileNotFoundError
+        directory = self.root / "uae-job-hunt" / "confirmations"
+        image = directory / filename
+        if directory.is_symlink() or image.is_symlink():
+            raise FileNotFoundError
+        with image.open("rb") as stream:
+            body = stream.read(8 * 1024 * 1024 + 1)
+        if len(body) > 8 * 1024 * 1024:
+            raise ValueError
+        kind = mimetypes.guess_type(filename)[0]
+        if not (
+            (kind == "image/png" and body.startswith(b"\x89PNG\r\n\x1a\n"))
+            or (kind == "image/jpeg" and body.startswith(b"\xff\xd8\xff"))
+            or (kind == "image/webp" and body.startswith(b"RIFF") and body[8:12] == b"WEBP")
+        ):
+            raise ValueError
+        return kind, body
+
 
 store = Store(Path(os.environ.get(
     "JOB_HUNTER_DATA", str(Path.home() / "memory/job_8771e2/files")
 )))
+progress = Progress(Path(os.environ.get(
+    "JOB_HUNTER_PROGRESS", str(Path.home() / ".local/share/job-hunter/progress.sqlite3")
+)))
+
+
+def write_progress(environ):
+    if environ.get("CONTENT_TYPE", "").split(";")[0] != "application/json" or environ.get("HTTP_SEC_FETCH_SITE", "same-origin") != "same-origin":
+        return "403 Forbidden", b'{"error":"Progress can only be updated from the tracker."}'
+    try:
+        length = int(environ.get("CONTENT_LENGTH") or "0")
+        if not 0 < length <= 4096:
+            raise ValueError
+        data = json.loads(environ["wsgi.input"].read(length))
+        event = validate_event(data, store.read(), progress, post_url, audit_text)
+        progress.record(event)
+        body = json.dumps(progress.read(), ensure_ascii=False).encode()
+    except ValueError:
+        return "400 Bad Request", b'{"error":"This entry is not valid for the tracker."}'
+    except (OSError, sqlite3.Error, csv.Error):
+        return "503 Service Unavailable", b'{"error":"Progress could not be saved."}'
+    return "200 OK", body
 
 
 def application(environ, start_response):
@@ -311,11 +490,23 @@ def application(environ, start_response):
     method = environ["REQUEST_METHOD"]
     headers = [
         ("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "no-referrer"),
-        ("Content-Security-Policy", "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"),
+        ("Content-Security-Policy", "default-src 'self'; img-src 'self' https://app.devin.ai; object-src 'none'; base-uri 'none'; form-action 'none'"),
         ("Cache-Control", "no-store"),
     ]
     status, kind, body = "404 Not Found", "text/plain; charset=utf-8", b"Not found"
-    if method not in {"GET", "HEAD"}:
+    if path == "/api/progress":
+        kind = "application/json; charset=utf-8"
+        if method == "POST":
+            status, body = write_progress(environ)
+        elif method in {"GET", "HEAD"}:
+            try:
+                status, body = "200 OK", json.dumps(progress.read(), ensure_ascii=False).encode()
+            except (OSError, sqlite3.Error):
+                status, body = "503 Service Unavailable", b'{"error":"Progress is temporarily unavailable."}'
+        else:
+            status, body = "405 Method Not Allowed", b'{"error":"Method not allowed."}'
+            headers.append(("Allow", "GET, HEAD, POST"))
+    elif method not in {"GET", "HEAD"}:
         status, body = "405 Method Not Allowed", b"Read-only tracker"
         headers.append(("Allow", "GET, HEAD"))
     elif path == "/api/tracker":
@@ -324,6 +515,12 @@ def application(environ, start_response):
             status, body = "200 OK", json.dumps(store.read(), ensure_ascii=False).encode()
         except (OSError, ValueError, csv.Error):
             status, body = "503 Service Unavailable", b'{"error":"Tracker data is temporarily unavailable."}'
+    elif path.startswith(PROOF_PREFIX):
+        try:
+            kind, body = store.proof_image(path)
+            status = "200 OK"
+        except (OSError, ValueError, csv.Error):
+            pass
     elif path in ASSETS:
         asset = ROOT / "public" / ASSETS[path]
         kind = mimetypes.guess_type(asset.name)[0] or "application/octet-stream"

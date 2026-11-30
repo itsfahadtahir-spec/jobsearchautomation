@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#FCFCFC">
+  <meta name="theme-color" content="#F3F3F1">
   <meta name="description" content="Track UAE accounting and finance roles, application routes, and LinkedIn contacts.">
   <meta name="apple-mobile-web-app-title" content="Job Hunter">
   <title>Job Hunter</title>
@@ -27,43 +27,27 @@
   </header>
   <main class="shell">
     <div class="intro">
-      <p class="eyebrow">UAE job search</p>
+      <p class="eyebrow">Fahad Tahir · Job search workspace</p>
       <h1>Job Hunter</h1>
-      <p class="intro-copy">Track who’s applying, where things stand, and the people to reach.</p>
+      <p class="intro-copy">A 25-day sprint for applications, outreach, and LinkedIn activity.</p>
       <p class="freshness" id="freshness" aria-live="polite">Loading tracker data…</p>
     </div>
-    <section aria-label="Tracker overview" class="metrics">
-      <button type="button" data-jump="linkedin" class="metric">
-        <span class="metric-label"><span class="marker blue"></span>Apply on LinkedIn</span>
-        <strong id="count-linkedin">—</strong><span class="metric-caption">Confirmed Easy Apply · your queue</span>
-      </button>
-      <button type="button" data-jump="external" class="metric">
-        <span class="metric-label"><span class="marker dark"></span>External applications</span>
-        <strong id="count-external">—</strong><span class="metric-caption">Job Hunter’s queue</span>
-      </button>
-      <button type="button" data-jump="check" class="metric">
-        <span class="metric-label"><span class="marker amber"></span>Route not checked</span>
-        <strong id="count-check">—</strong><span class="metric-caption">LinkedIn listings not yet classified</span>
-      </button>
-      <button type="button" data-jump="people" class="metric">
-        <span class="metric-label"><span class="marker green"></span>Outreach contacts</span>
-        <strong id="count-people">—</strong><span class="metric-caption">With direct LinkedIn profiles</span>
-      </button>
-    </section>
-
     <section id="workspace" aria-labelledby="view-title" class="workspace">
       <div class="navigation" aria-label="Tracker views">
-        <button class="view" id="linkedin-view" type="button" data-view="linkedin" aria-pressed="true">LinkedIn apply</button>
+        <button class="view" type="button" data-view="sprint" aria-pressed="true">Sprint</button>
+        <button class="view" type="button" data-view="applied" aria-pressed="false">Applied roles</button>
+        <button class="view" id="people-view" type="button" data-view="people" aria-pressed="false">People &amp; outreach</button>
+        <button class="view" id="linkedin-view" type="button" data-view="linkedin" aria-pressed="false">LinkedIn apply</button>
         <button class="view" id="external-view" type="button" data-view="external" aria-pressed="false">External applications</button>
         <button class="view" id="roles-view" type="button" data-view="roles" aria-pressed="false">All roles</button>
-        <button class="view" id="people-view" type="button" data-view="people" aria-pressed="false">People &amp; outreach</button>
+        <button class="view" type="button" data-view="audit" aria-pressed="false">Application audit</button>
       </div>
       <div class="panel">
         <div class="panel-head">
-          <div><h2 id="view-title">LinkedIn apply</h2><p id="view-description" class="panel-copy">Get ready for the roles you’re applying to yourself.</p></div>
+          <div><h2 id="view-title" tabindex="-1">Sprint</h2><p id="view-description" class="panel-copy">See what’s done, what’s waiting, and what to do next.</p></div>
           <span class="result-count" id="result-count" aria-live="polite"></span>
         </div>
-        <div class="filters">
+        <div class="filters" id="filters">
           <label class="search">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
             <span class="visually-hidden">Search the current view</span>
@@ -88,13 +72,15 @@
           </label>
         </div>
         <div id="notice" class="notice" role="status" hidden></div>
+        <p id="write-error" class="notice" role="alert" hidden></p>
+        <p id="save-feedback" class="save-feedback" role="status" hidden></p>
         <p id="feedback" class="visually-hidden" aria-live="polite"></p>
         <div id="records" class="records"></div>
       </div>
     </section>
   </main>
   <footer class="shell footer">
-    <span>Read-only tracker · applications and outreach are managed by Job Hunter.</span>
+    <span>Checkoffs are saved to this workspace. They never apply, connect, or send anything.</span>
     <a href="https://app.devin.ai/sessions/1e65d7de9c6c4a8eabeb85e2176122f0">Request changes</a>
   </footer>
 </body>

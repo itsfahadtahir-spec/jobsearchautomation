@@ -1,6 +1,7 @@
 import csv
 import json
 import unittest
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -158,7 +159,7 @@ class TrackerTest(unittest.TestCase):
         (self.root / "uae-job-hunt" / "roles-seen.csv").write_text("broken\n")
         self.assertEqual(self.store.read(), {**initial, "stale": True})
 
-    def test_api_only_exposes_projection_and_is_read_only(self):
+    def test_api_only_exposes_projection_and_keeps_source_read_only(self):
         with patch.object(tracker, "store", self.store):
             status = []
             start = lambda value, headers: status.append(value)
@@ -171,6 +172,127 @@ class TrackerTest(unittest.TestCase):
             self.assertEqual(status[-1], "404 Not Found")
             tracker.application({"PATH_INFO": "/applicant-answers.json", "REQUEST_METHOD": "GET"}, start)
             self.assertEqual(status[-1], "404 Not Found")
+
+    def request(self, path, method="GET", data=None, site="same-origin"):
+        body = json.dumps(data).encode() if data is not None else b""
+        environ = {
+            "PATH_INFO": path, "REQUEST_METHOD": method, "CONTENT_TYPE": "application/json",
+            "HTTP_SEC_FETCH_SITE": site, "CONTENT_LENGTH": str(len(body)), "wsgi.input": BytesIO(body),
+        }
+        headers = []
+        with patch.object(tracker, "store", self.store), patch.object(
+            tracker, "progress", tracker.Progress(self.root / "state" / "progress.sqlite3")
+        ):
+            response = tracker.application(environ, lambda status, h: headers.extend([status, dict(h)]))
+        return headers[0], headers[1], response[0]
+
+    def test_audit_joins_exact_role_and_sorts_across_time_zones(self):
+        self.write("audit", [
+            {"role_url": self.linkedin, "company": "Acme", "step": "application submitted",
+             "at": "2026-11-30T08:50:00+04:00", "site_said": "We received your application."},
+            {"role_url": self.linkedin, "company": "Acme", "step": "verify email",
+             "at": "2026-11-30T04:51:00Z", "site_said": "Email: private@example.com. OTP: 123456."},
+            {"role_url": "", "company": "Acme", "step": "portal account",
+             "at": "2026-11-30T04:20:00Z", "site_said": "Welcome to the portal."},
+        ])
+        payload = self.store.read()
+        roles = {r["title"]: r for r in payload["roles"]}
+        self.assertEqual([a["step"] for a in roles["Finance Manager"]["audit"]], [
+            "portal account", "application submitted", "verify email",
+        ])
+        self.assertEqual([a["step"] for a in roles["Analyst"]["audit"]], ["portal account"])
+        self.assertEqual(roles["Finance Manager"]["audit"][1]["text"], "We received your application.")
+        self.assertEqual(payload["audit_log"][0]["step"], "verify email")
+        self.assertNotIn("123456", json.dumps(payload))
+        self.assertNotIn("private@example.com", json.dumps(payload))
+        self.assertFalse(roles["Finance Manager"]["status"])
+
+    def test_proof_is_role_scoped_and_only_manifest_images_can_be_served(self):
+        path = self.root / "uae-job-hunt" / "confirmations"
+        path.mkdir()
+        png = b"\x89PNG\r\n\x1a\n" + b"example"
+        for filename in ("receipt.png", "unlisted.png"):
+            (path / filename).write_bytes(png)
+        (path / "wrong.png").write_text("not an image")
+        attachment = "https://app.devin.ai/attachments/00000000-0000-0000-0000-000000000000/attached.png"
+        self.write("proof", [
+            {"role_url": self.external, "screenshot_path": "confirmations/receipt.png"},
+            {"role_url": self.external, "screenshot_path": "wrong.png"},
+            {"role_url": self.linkedin, "screenshot_url": attachment},
+            {"role_url": self.linkedin, "screenshot_url": "https://app.devin.ai.example.com/receipt.png"},
+            {"role_url": self.linkedin, "screenshot_path": "../receipt.png"},
+        ])
+        roles = self.roles()
+        self.assertEqual(roles["Finance Manager"]["proof"], [attachment])
+        self.assertEqual(roles["Analyst"]["proof"], ["/confirmation/receipt.png", "/confirmation/wrong.png"])
+        status, headers, body = self.request("/confirmation/receipt.png")
+        self.assertEqual((status, headers["Content-Type"], body), ("200 OK", "image/png", png))
+        for filename in ("unlisted.png", "wrong.png", "../receipt.png"):
+            self.assertEqual(self.request("/confirmation/" + filename)[0], "404 Not Found")
+
+    def test_app_progress_persists_checkoffs_and_corrections_without_touching_source(self):
+        self.write("applications", [{
+            "role_url": self.linkedin, "apply_channel": "linkedin_easy_apply", "status": "listed_for_fahad",
+        }])
+        api = "/api/progress"
+        step = {"step": "easy_apply", "role_id": "linkedin:123", "checked": True}
+        self.assertEqual(self.request(api, "POST", step, site="cross-site")[0], "403 Forbidden")
+        self.assertEqual(self.request(api, "POST", {**step, "role_id": self.external})[0], "400 Bad Request")
+        self.assertEqual(self.request(api, "POST", step)[0], "200 OK")
+        profile = "https://www.linkedin.com/in/example"
+        for name in ("request_sent", "accepted"):
+            self.assertEqual(self.request(api, "POST", {"step": name, "profile": profile, "checked": True})[0], "200 OK")
+        message = {"step": "message_sent", "role_id": self.external, "profile": profile, "checked": True}
+        self.assertEqual(self.request(api, "POST", {**message, "role_id": "linkedin:123"})[0], "400 Bad Request")
+        self.assertEqual(self.request(api, "POST", message)[0], "200 OK")
+        self.assertEqual(self.request(api, "POST", {**step, "checked": False})[0], "200 OK")
+        events = json.loads(self.request(api)[2])
+        self.assertEqual([event["step"] for event in events], [
+            "easy_apply", "request_sent", "accepted", "message_sent", "easy_apply",
+        ])
+        self.assertTrue(all(event["at"].endswith("+00:00") for event in events))
+        self.assertFalse(events[-1]["checked"])
+        self.assertEqual(self.roles()["Finance Manager"]["status"], "listed_for_fahad")
+
+    def test_hard_eligibility_blocks_actions_but_preserves_role_and_reason(self):
+        self.write("eligibility", [{"role_url": self.linkedin, "reason": "UAE nationals only"}])
+        self.assertEqual(self.roles()["Finance Manager"]["ineligible_reason"], "UAE nationals only")
+        status, _, _ = self.request("/api/progress", "POST", {
+            "step": "easy_apply", "role_id": "linkedin:123", "checked": True,
+        })
+        self.assertEqual(status, "400 Bad Request")
+
+    def test_non_linkedin_source_without_linkedin_destination_requires_route_review(self):
+        self.write("applications", [{
+            "role_url": self.external, "apply_channel": "linkedin_easy_apply", "status": "listed_for_fahad",
+        }])
+        role = self.roles()["Analyst"]
+        self.assertEqual((role["route"], role["linkedin_url"], role["action_label"]), ("check", "", "View source listing"))
+
+    def test_connection_note_keeps_specific_value_without_em_dashes_or_mid_sentence_cut(self):
+        self.write("outreach", [{
+            "person": "J. Example", "company": "Acme", "related_role": "Analyst",
+            "linkedin_url": "https://www.linkedin.com/in/example",
+            "linkedin_note": "Hi J — For Acme, a separate price and volume view makes margin shifts easier to explain. "
+                             + "I " + "can share a working example " * 8 + ".",
+        }])
+        draft = self.roles()["Analyst"]["outreach_drafts"][0]
+        self.assertEqual(draft["connection_note"],
+                         "Hi J, for Acme, a separate price and volume view makes margin shifts easier to explain.")
+        self.assertNotIn("—", draft["linkedin_note"])
+
+    def test_linkedin_post_log_validates_links_and_keeps_observation(self):
+        api = "/api/progress"
+        post = {"step": "post_logged", "day": "2026-11-30", "topic": "Forecasting", "observed": "One reply mentioned it."}
+        self.assertEqual(self.request(api, "POST", {**post, "url": "https://linkedin.com.evil.test/posts/foo"})[0], "400 Bad Request")
+        status, _, body = self.request(api, "POST", {
+            **post, "url": "https://www.linkedin.com/feed/update/urn:li:activity:123/?tracking=removed",
+        })
+        self.assertEqual(status, "200 OK")
+        entry = json.loads(body)[0]
+        self.assertEqual(entry["observed"], post["observed"])
+        self.assertNotIn("tracking", entry["url"])
+        self.assertEqual(self.request(api, "POST", {"step": "post_removed", "post_id": entry["post_id"]})[0], "200 OK")
 
 
 if __name__ == "__main__":

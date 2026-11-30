@@ -2,29 +2,54 @@
 
 const byId = (id) => document.getElementById(id);
 const routes = { linkedin: "LinkedIn Easy Apply", external: "External application", check: "Route not checked" };
-const queues = { all: "All routes", linkedin: "Apply on LinkedIn", external: "External applications", check: "Route not checked" };
-const prepGroups = { all: "All LinkedIn roles", linkedin: "Confirmed Easy Apply", check: "Route not checked", reviewed: "Reviewed on this device" };
+const queues = { all: "All routes", linkedin: "Apply on LinkedIn", external: "External applications", check: "Route not checked", no_linkedin: "Route review · no LinkedIn link" };
+const prepGroups = { todo: "Easy Apply to do", check: "Route not checked", submitted: "Applied", all: "All LinkedIn roles", reviewed: "Prep reviewed on this device" };
 const contactGroups = { active: "Active contacts", "Hiring manager": "Hiring managers", Recruiter: "Recruiters", "CFO / mentor": "CFOs / mentors", inactive: "Not pursuing" };
 const fitLabels = { strong: "Strong", ok: "Good", stretch: "Stretch" };
-const stateLabels = { no_reply: "No reply", not_pursuing: "Not pursuing", submitted: "Submitted", applied: "Submitted", listed_for_fahad: "In your queue", needs_route_review: "Needs route review" };
+const stateLabels = { no_reply: "No reply", not_pursuing: "Not pursuing", ineligible: "Not eligible", submitted: "Submitted", applied: "Submitted", easy_apply_done: "Easy Apply done", listed_for_fahad: "In your queue", needs_route_review: "Needs route review" };
 const dubaiTime = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Dubai", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false,
 });
+const dubaiDay = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Dubai", year: "numeric", month: "2-digit", day: "2-digit",
+});
+const dayLabel = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "UTC", weekday: "short", month: "short", day: "numeric",
+});
+const steps = {
+  easy_apply: "Easy Apply done", request_sent: "Connection request sent", accepted: "Connection accepted",
+  declined: "Connection declined", no_response: "No connection response", message_sent: "Message sent",
+  reply_received: "Reply received", follow_up_due: "Follow-up due",
+};
 
 const viewState = {
-  linkedin: { query: "", category: "all" },
+  sprint: {},
+  audit: { query: "" },
+  applied: { query: "", category: "all", status: "all", fit: "all" },
+  linkedin: { query: "", category: "todo" },
   external: { query: "", category: "all", status: "all", fit: "all" },
   roles: { query: "", category: "all", status: "all", fit: "all" },
   people: { query: "", category: "active" },
 };
 const pageInfo = {
+  sprint: ["25-day sprint", "See what’s done, what’s waiting, and what to do next."],
+  applied: ["Applied roles", "Recorded submissions by Job Hunter and the Easy Applies you marked done."],
+  audit: ["Application audit", "Portal steps and exact site responses as recorded, with private details removed."],
   linkedin: ["LinkedIn apply", "Review likely questions, copy a draft, then open LinkedIn to apply yourself."],
   external: ["External applications", "See the employer listing when confirmed, plus the result of any attempt."],
   roles: ["All roles", "Browse listings by application route, status and fit."],
-  people: ["People & outreach", "Find hiring managers, recruiters and mentors, and see the latest outreach status."],
+  people: ["People & outreach", "Find each person’s profile, the role they’re tied to, and what to send right under their link."],
 };
-let view = "linkedin";
+let view = Object.hasOwn(viewState, location.hash.slice(1)) ? location.hash.slice(1) : "sprint";
 let payload = null;
+let historyEvents = null;
+let checkoffs = new Map();
+let posts = [];
+let saving = false;
+let progressVersion = 0;
+let sprintPage = null;
+let renderSignal = new AbortController();
+let saveFeedbackTimer;
 let refreshing = false;
 let openPrep = null;
 const reviewed = new Set();
@@ -48,11 +73,127 @@ function statusName(status) {
 }
 
 function recordedStatus(role) {
-  return role.status || (role.submitted_at ? "submitted" : "");
+  if (role.ineligible_reason && !isSubmitted(role)) return "ineligible";
+  if (role.route === "check" && !role.linkedin_url && !isSubmitted(role)) return "needs_route_review";
+  return checkedEvent("easy_apply", role.id) ? "easy_apply_done" : role.status || (role.submitted_at ? "submitted" : "");
 }
 
 function isSubmitted(role) {
+  return Boolean(checkedEvent("easy_apply", role.id)) || sourceSubmitted(role);
+}
+
+function sourceSubmitted(role) {
   return Boolean(role.submitted_at) || ["submitted", "applied"].includes(role.status);
+}
+
+function checkKey(step, roleId, profile) {
+  return JSON.stringify([step, roleId || "", profile || ""]);
+}
+
+function indexProgress(events) {
+  historyEvents = events;
+  checkoffs = new Map();
+  const activePosts = new Map();
+  for (const event of events) {
+    if (event.step === "post_logged") activePosts.set(event.post_id, event);
+    else if (event.step === "post_removed") activePosts.delete(event.post_id);
+    else {
+      const outcomes = ["accepted", "declined", "no_response"];
+      if (event.checked && outcomes.includes(event.step)) {
+        for (const outcome of outcomes) checkoffs.delete(checkKey(outcome, "", event.profile));
+      }
+      checkoffs.set(checkKey(event.step, event.role_id, event.profile), event);
+    }
+  }
+  posts = [...activePosts.values()].sort((a, b) => b.day.localeCompare(a.day));
+}
+
+function checkedEvent(step, roleId, profile) {
+  const event = checkoffs.get(checkKey(step, roleId, profile));
+  return event?.checked ? event : null;
+}
+
+function uaeDay(date) {
+  const parts = Object.fromEntries(dubaiDay.formatToParts(date).map(({ type, value }) => [type, value]));
+  return [parts.year, parts.month, parts.day].join("-");
+}
+
+function activityDay(value) {
+  if (/^\d{4}-\d\d-\d\d$/.test(value)) return value;
+  const date = new Date(value);
+  return Number.isNaN(+date) ? "" : uaeDay(date);
+}
+
+function activityTime(value) {
+  if (!value || /^\d{4}-\d\d-\d\d$/.test(value)) return value;
+  const date = new Date(value);
+  return Number.isNaN(+date) ? value : dubaiTime.format(date) + " UAE";
+}
+
+function showWriteError(text) {
+  byId("write-error").textContent = text;
+  byId("write-error").hidden = !text;
+}
+
+async function saveEvent(event) {
+  if (saving) return false;
+  saving = true;
+  showWriteError("");
+  const feedback = byId("save-feedback");
+  window.clearTimeout(saveFeedbackTimer);
+  feedback.textContent = "Saving…";
+  feedback.hidden = false;
+  try {
+    const response = await fetch("/api/progress", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(event),
+    });
+    const next = await response.json();
+    if (!response.ok) throw new Error(next.error);
+    progressVersion++;
+    indexProgress(next);
+    feedback.textContent = "Saved to Job Hunter.";
+    saveFeedbackTimer = window.setTimeout(() => { feedback.hidden = true; }, 2400);
+    return true;
+  } catch (err) {
+    feedback.hidden = true;
+    showWriteError(err.message || "Could not save. Try again.");
+    return false;
+  } finally {
+    saving = false;
+  }
+}
+
+function checkoff(step, roleId = "", profile = "", savedBySource = false) {
+  const label = el("label", "", "checkoff");
+  const input = el("input");
+  input.type = "checkbox";
+  const caption = el("span", steps[step]);
+  const stamp = el("small", "", "detail");
+  const sync = () => {
+    const event = checkedEvent(step, roleId, profile);
+    input.checked = savedBySource || Boolean(event);
+    input.disabled = savedBySource || historyEvents === null;
+    stamp.textContent = savedBySource ? "Logged by Job Hunter" : event ? activityTime(event.at) : "";
+  };
+  label.append(input, caption, stamp);
+  label.dataset.checkoff = checkKey(step, roleId, profile);
+  input.addEventListener("change", async () => {
+    input.disabled = true;
+    const saved = await saveEvent({ step, role_id: roleId, profile, checked: input.checked });
+    sync();
+    if (saved) {
+      if (step === "easy_apply") {
+        render();
+        const replacement = [...byId("records").querySelectorAll("[data-checkoff]")].find((node) => node.dataset.checkoff === label.dataset.checkoff);
+        (replacement?.querySelector("input") || byId("view-title")).focus({ preventScroll: true });
+      } else {
+        document.dispatchEvent(new Event("progress-saved"));
+      }
+    }
+  });
+  document.addEventListener("progress-saved", sync, { signal: renderSignal.signal });
+  sync();
+  return label;
 }
 
 function action(text, url, name) {
@@ -84,29 +225,15 @@ function roleRow(role) {
     : role.source, "detail"));
   const status = recordedStatus(role);
   const progress = cell(el("span", statusName(status), "tag " + (isSubmitted(role) ? "submitted" : "")), "Status");
-  if (role.submitted_at) progress.append(el("span", role.submitted_at, "detail"));
+  const manual = checkedEvent("easy_apply", role.id);
+  if (role.submitted_at || manual) progress.append(el("span", activityTime(role.submitted_at || manual.at), "detail"));
+  if (manual) progress.append(el("span", "Self-reported", "detail"));
+  if (role.ineligible_reason) progress.append(el("span", role.ineligible_reason, "detail"));
   if (role.result_summary) progress.append(el("span", role.result_summary, "detail"));
   const posted = cell(el("span", role.posted || "Not shown", "posted"), "Posted");
   const fit = cell(el("span", fitLabels[role.fit] || "Not rated", "tag " + (fitLabels[role.fit] ? role.fit : "")), "Fit");
   const label = isSubmitted(role) ? "View posting" : role.action_label;
   row.append(who, route, progress, posted, fit, cell(action(label, isSubmitted(role) ? (role.employer_url || role.listing_url) : role.url, role.title)));
-  return row;
-}
-
-function contactRow(person) {
-  const row = el("tr");
-  const who = cell(el("span", person.name, "name"));
-  who.append(el("span", [person.title, person.company].filter(Boolean).join(" · "), "detail"));
-  const type = cell(el("span", person.type, "tag"), "Contact type");
-  if (person.inactive) type.append(el("span", "Not pursuing", "detail"));
-  const roles = el("ul", "", "role-list");
-  for (const role of person.roles) {
-    const item = el("li", role.title);
-    item.append(el("span", statusName(role.status), "detail"));
-    roles.append(item);
-  }
-  if (!person.roles.length) roles.append(el("li", statusName(person.status), "detail"));
-  row.append(who, type, cell(roles, "Related roles & outreach"), cell(action("LinkedIn profile", person.url, person.name)));
   return row;
 }
 
@@ -157,7 +284,22 @@ async function copyField(value, button, text, label, feedback = "Copied to clipb
   }
 }
 
-function draftFields(draft) {
+function roleState(role) {
+  if (isSubmitted(role)) return "Applied · " + (checkedEvent("easy_apply", role.id) ? "Self-reported on LinkedIn" : routes[role.route]);
+  if (role.ineligible_reason) return "Not eligible · " + role.ineligible_reason;
+  if (role.route === "linkedin") return "To apply · Your Easy Apply queue";
+  if (role.route === "check") return role.linkedin_url ? "To check · LinkedIn route unverified" : "Job Hunter · application route needs review";
+  return "Job Hunter · " + statusName(recordedStatus(role));
+}
+
+function connectionControls(profile) {
+  const group = el("fieldset", "", "checkoffs");
+  group.append(el("legend", "LinkedIn connection"));
+  group.append(...["request_sent", "accepted", "declined", "no_response"].map((step) => checkoff(step, "", profile)));
+  return group;
+}
+
+function draftFields(draft, role, showPerson = true) {
   const box = el("article", "", "outreach-draft");
   const header = el("div", "", "draft-head");
   const recipient = el("div");
@@ -168,29 +310,45 @@ function draftFields(draft) {
   }
   header.append(recipient);
   if (draft.url) header.append(action("LinkedIn profile", draft.url, name));
-  box.append(header);
+  if (showPerson) box.append(header);
+  box.append(el("p", role.title + " · " + roleState(role), "role-context"));
   for (const [key, field, copyLabel] of [
-    ["linkedin_note", "LinkedIn note", "Copy note"],
+    ["connection_note", "LinkedIn connection note", "Copy request note"],
+    ["linkedin_message", "LinkedIn message · after acceptance", "Copy LinkedIn message"],
     ["email_subject", "Email subject", "Copy subject"],
     ["email_body", "Email body", "Copy email body"],
   ]) {
-    if (!draft[key]) continue;
+    const value = key === "linkedin_message" ? draft.linkedin_message || draft.linkedin_note : draft[key];
+    if (!value) continue;
     const block = el("div", "", "draft-field");
     const bar = el("div", "", "draft-head");
     const copy = el("button", copyLabel, "button");
     copy.type = "button";
     copy.setAttribute("aria-label", copyLabel + " for " + name);
-    const text = el("p", draft[key], "draft-text");
-    copy.addEventListener("click", () => copyField(draft[key], copy, text, copyLabel));
+    const text = el("p", value, "draft-text");
+    copy.addEventListener("click", () => copyField(value, copy, text, copyLabel));
     bar.append(el("span", field, "draft-field-title"), copy);
     block.append(bar, text);
     box.append(block);
   }
+  if (!draft.linkedin_note && !draft.linkedin_message && !draft.email_body) {
+    box.append(el("p", "No message draft logged for this role yet.", "detail"));
+  }
+  if (draft.url) {
+    if (showPerson) box.append(connectionControls(draft.url));
+    if (draft.status && !["drafted", "not_pursuing"].includes(draft.status)) {
+      box.append(el("p", "Source outreach status: " + statusName(draft.status), "detail"));
+    }
+    const group = el("fieldset", "", "checkoffs");
+    group.append(el("legend", "Messages for this role"));
+    group.append(...["message_sent", "reply_received", "follow_up_due"].map((step) => checkoff(step, role.id, draft.url)));
+    box.append(group);
+  }
   return box;
 }
 
-function showDrafts(pane, drafts) {
-  if (!pane.childElementCount) pane.append(...drafts.map(draftFields));
+function showDrafts(pane, role) {
+  if (!pane.childElementCount) pane.append(...role.outreach_drafts.map((draft) => draftFields(draft, role)));
 }
 
 function draftCount(role) {
@@ -200,7 +358,6 @@ function draftCount(role) {
 
 function roleRows(role, index) {
   const row = roleRow(role);
-  if (!role.outreach_drafts?.length) return [row];
   const draftRow = el("tr", "", "draft-row");
   draftRow.id = "role-drafts-" + index;
   const pane = el("div", "", "draft-list");
@@ -208,8 +365,15 @@ function roleRows(role, index) {
   detailCell.colSpan = row.cells.length;
   draftRow.append(detailCell);
   draftRow.hidden = !expandedDrafts.has(role.id);
-  if (!draftRow.hidden) showDrafts(pane, role.outreach_drafts);
-  const button = el("button", draftCount(role), "button draft-toggle");
+  const fill = () => {
+    if (pane.childElementCount) return;
+    pane.append(auditPanel(role));
+    const drafts = el("div", "", "draft-list");
+    pane.append(drafts);
+    showDrafts(drafts, role);
+  };
+  if (!draftRow.hidden) fill();
+  const button = el("button", "Audit & outreach", "button draft-toggle");
   button.type = "button";
   button.setAttribute("aria-controls", draftRow.id);
   button.setAttribute("aria-expanded", !draftRow.hidden);
@@ -218,7 +382,7 @@ function roleRows(role, index) {
     if (draftRow.hidden) expandedDrafts.delete(role.id);
     else {
       expandedDrafts.add(role.id);
-      showDrafts(pane, role.outreach_drafts);
+      fill();
     }
     button.setAttribute("aria-expanded", !draftRow.hidden);
   });
@@ -281,6 +445,8 @@ function prepCard(role) {
     }
   }
   const actions = el("div", "", "prep-actions");
+  actions.append(checkoff("easy_apply", role.id, "", sourceSubmitted(role)));
+  if (role.route === "check") actions.append(el("p", "Tick only if you submitted using LinkedIn Easy Apply, not on an employer site.", "detail"));
   if (!isSubmitted(role)) {
     const review = el("button", reviewed.has(role.id) ? "Undo reviewed" : "Mark prep reviewed", "button");
     review.type = "button";
@@ -289,17 +455,17 @@ function prepCard(role) {
   }
   const linkLabel = isSubmitted(role) ? "View posting" : role.route === "linkedin" ? "Apply on LinkedIn" : "Check on LinkedIn";
   actions.append(action(linkLabel, role.linkedin_url, role.title));
-  content.append(actions);
+  content.append(actions, auditPanel(role));
   if (role.outreach_drafts?.length) {
     const details = el("details", "", "nested-drafts");
     const pane = el("div", "", "draft-list");
     details.append(el("summary", draftCount(role)), pane);
     details.open = expandedDrafts.has(role.id);
-    if (details.open) showDrafts(pane, role.outreach_drafts);
+    if (details.open) showDrafts(pane, role);
     details.addEventListener("toggle", () => {
       if (details.open) {
         expandedDrafts.add(role.id);
-        showDrafts(pane, role.outreach_drafts);
+        showDrafts(pane, role);
       } else expandedDrafts.delete(role.id);
     });
     content.append(details);
@@ -309,7 +475,7 @@ function prepCard(role) {
 }
 
 function prepRows() {
-  return payload.roles.filter((r) => r.linkedin_url).sort((a, b) => Number(b.route === "linkedin") - Number(a.route === "linkedin"));
+  return payload.roles.filter((r) => r.linkedin_url && !r.ineligible_reason).sort((a, b) => Number(b.route === "linkedin") - Number(a.route === "linkedin"));
 }
 
 function updatePrepProgress() {
@@ -323,15 +489,20 @@ function updatePrepProgress() {
 
 function renderPrep(selection) {
   const rows = prepRows();
+  const rules = {
+    all: () => true, todo: (r) => r.route === "linkedin" && !isSubmitted(r),
+    check: (r) => r.route === "check" && !isSubmitted(r), submitted: isSubmitted,
+    reviewed: (r) => reviewed.has(r.id),
+  };
   const visible = rows.filter((r) =>
-    (selection.category === "all" || selection.category === r.route || (selection.category === "reviewed" && reviewed.has(r.id))) &&
+    rules[selection.category](r) &&
     matches([r.title, r.company, r.location], selection.query)
   );
   byId("result-count").textContent = visible.length + (visible.length === 1 ? " role" : " roles");
   const toolbar = el("div", "", "prep-toolbar");
   const label = el("p");
   label.id = "prep-progress";
-  const next = el("button", "Next unreviewed role", "button");
+  const next = el("button", "Next unreviewed role", "button primary");
   next.id = "next-prep";
   next.type = "button";
   next.addEventListener("click", () => {
@@ -349,29 +520,344 @@ function renderPrep(selection) {
   toolbar.append(label, next);
   const list = el("div", "", "prep-list");
   list.append(...visible.map(prepCard));
-  const none = selection.category === "linkedin" && !rows.some((r) => r.route === "linkedin")
-    ? "No Easy Apply buttons have been confirmed. Choose Route not checked to review LinkedIn listings."
-    : "No roles match this filter.";
+  const none = selection.category === "todo" && !selection.query
+    ? "No confirmed Easy Apply tasks left. Choose Route not checked to review other LinkedIn listings."
+    : "No LinkedIn roles match this filter.";
   byId("records").replaceChildren(toolbar, visible.length ? list : el("p", none, "empty"));
   updatePrepProgress();
 }
 
+function auditEntry(event, includeRole = false) {
+  const item = el("li", "", "audit-entry");
+  const meta = [activityTime(event.at), event.step.replaceAll("_", " ")];
+  if (includeRole) meta.push(event.company, event.title);
+  item.append(el("strong", meta.filter(Boolean).join(" · ")));
+  if (event.text) item.append(el("blockquote", event.text));
+  if (event.proof) item.append(proofDetails(event.proof, "Screenshot for this step", event.title || event.company || event.step));
+  return item;
+}
+
+function proofDetails(url, title, name) {
+  const details = el("details", "", "proof");
+  details.append(el("summary", title), action("Open screenshot", url, name));
+  details.addEventListener("toggle", () => {
+    if (!details.open || details.querySelector("img")) return;
+    const image = el("img");
+    image.alt = title + " for " + name;
+    image.addEventListener("error", () => image.remove(), { once: true });
+    image.src = url;
+    details.append(image);
+  });
+  return details;
+}
+
+function auditPanel(role) {
+  const panel = el("section", "", "role-audit");
+  const links = el("div", "", "inline-links");
+  if (role.listing_url === role.employer_url) {
+    links.append(action("Employer listing · original source", role.employer_url, role.title));
+  } else {
+    links.append(action("Source listing", role.listing_url, role.title));
+    if (role.employer_url) links.append(action("Employer listing", role.employer_url, role.title));
+  }
+  panel.append(el("h3", "Application trail"), el("p", roleState(role), "detail"), links);
+  if (role.apply_channel) panel.append(el("p", "Route logged: " + ({
+    linkedin_easy_apply: "LinkedIn Easy Apply", linkedin_redirect: "LinkedIn → employer",
+    external: "Employer site / ATS",
+  }[role.apply_channel] || statusName(role.apply_channel)), "detail"));
+  if (!role.audit.length && role.result_summary) panel.append(el("p", role.result_summary));
+  const manual = checkedEvent("easy_apply", role.id);
+  if (manual) panel.append(el("p", "Easy Apply marked done " + activityTime(manual.at), "detail"));
+  if (role.submitted_at) panel.append(el("p", "Submission logged " + activityTime(role.submitted_at), "detail"));
+  if (role.audit.length) {
+    const list = el("ol", "", "audit-list");
+    list.append(...role.audit.map((event) => auditEntry(event)));
+    panel.append(list);
+  } else {
+    panel.append(el("p", "No site transcript logged for this role.", "detail"));
+  }
+  if (role.screening_questions) {
+    const prompts = el("details", "", "form-questions");
+    const questions = el("ul");
+    questions.append(...role.screening_questions.split(/;\s+/).map((question) => el("li", question)));
+    prompts.append(el("summary", "Form questions recorded"), questions);
+    panel.append(prompts);
+  }
+  if (role.proof.length) {
+    for (const [i, url] of role.proof.entries()) {
+      const title = (isSubmitted(role) ? "Confirmation screenshot" : "Outcome screenshot") + (role.proof.length > 1 ? " " + (i + 1) : "");
+      panel.append(proofDetails(url, title, role.title));
+    }
+  } else if (isSubmitted(role)) {
+    panel.append(el("p", "Confirmation screenshot not on file.", "proof-missing"));
+  }
+  return panel;
+}
+
+function renderPeople(rows) {
+  const grouped = new Map();
+  for (const role of payload.roles) {
+    for (const draft of role.outreach_drafts) {
+      if (!draft.url) continue;
+      const key = JSON.stringify([draft.url, role.company.toLowerCase()]);
+      const records = grouped.get(key) || [];
+      records.push([role, draft]);
+      grouped.set(key, records);
+    }
+  }
+  const list = el("div", "", "people-list");
+  for (const person of rows) {
+    const card = el("article", "", "person-card");
+    card.append(el("h3", person.name), el("p", [person.title, person.company, person.type].filter(Boolean).join(" · "), "detail"),
+      action("LinkedIn profile", person.url, person.name));
+    if (person.inactive) {
+      card.append(el("p", "Not pursuing", "detail"));
+    } else {
+      const related = grouped.get(JSON.stringify([person.url, person.company.toLowerCase()])) || [];
+      if (related.length) card.append(...related.map(([role, draft]) => draftFields(draft, role, false)));
+      else card.append(el("p", "No uniquely matched opening or message draft logged yet.", "detail"));
+      card.append(connectionControls(person.url));
+    }
+    list.append(card);
+  }
+  byId("records").replaceChildren(list);
+}
+
+function renderApplied(roles) {
+  const list = el("div", "", "people-list");
+  for (const role of roles) {
+    const card = el("article", "", "person-card");
+    card.append(el("h3", role.title), el("p", role.company, "detail"), auditPanel(role));
+    const drafts = el("div", "", "draft-list");
+    showDrafts(drafts, role);
+    if (drafts.childElementCount) {
+      const details = el("details", "", "nested-drafts");
+      details.append(el("summary", draftCount(role)), drafts);
+      card.append(details);
+    }
+    list.append(card);
+  }
+  byId("records").replaceChildren(list);
+}
+
+function renderAudit(selection) {
+  const entries = payload.audit_log.filter((event) =>
+    matches([event.company, event.title, event.step.replaceAll("_", " "), event.text, event.at], selection.query));
+  byId("result-count").textContent = entries.length + " events";
+  if (!entries.length) {
+    byId("records").replaceChildren(el("p", selection.query ? "No matching audit events." : "No portal or application responses have been synced yet.", "empty"));
+    return;
+  }
+  const list = el("ol", "", "audit-list global-audit");
+  list.append(...entries.map((event) => auditEntry(event, true)));
+  byId("records").replaceChildren(list);
+}
+
+function field(title, type, maxLength) {
+  const label = el("label", title);
+  const input = el("input");
+  input.type = type;
+  input.required = true;
+  if (maxLength) input.maxLength = maxLength;
+  label.append(input);
+  return [label, input];
+}
+
+function postLog(today) {
+  const panel = el("section", "", "sprint-box");
+  panel.append(el("h3", "LinkedIn Voice posts"),
+    el("p", "Log published posts and observed replies or mentions. Timing alone doesn’t prove a post caused a reply.", "detail"));
+  const form = el("form", "", "post-form");
+  const [dayLabel, day] = field("Post date", "date");
+  const [topicLabel, topic] = field("Topic", "text", 180);
+  const [urlLabel, url] = field("LinkedIn post link", "url", 1000);
+  const [observedLabel, observed] = field("Observed impact (optional)", "text", 400);
+  day.value = today;
+  day.max = today;
+  observed.required = false;
+  const submit = el("button", "Log published post", "button primary");
+  submit.type = "submit";
+  submit.disabled = historyEvents === null;
+  form.append(dayLabel, topicLabel, urlLabel, observedLabel, submit);
+  form.addEventListener("submit", async (evt) => {
+    evt.preventDefault();
+    submit.disabled = true;
+    if (await saveEvent({ step: "post_logged", day: day.value, topic: topic.value, url: url.value, observed: observed.value })) {
+      render();
+      byId("records").querySelector(".post-form button").focus();
+    } else {
+      submit.disabled = false;
+    }
+  });
+  panel.append(form);
+  const list = el("ul", "", "post-list");
+  for (const post of posts) {
+    const item = el("li");
+    const remove = el("button", "Remove", "button");
+    remove.type = "button";
+    remove.setAttribute("aria-label", "Remove post: " + post.topic);
+    remove.addEventListener("click", async () => {
+      if (!window.confirm("Remove this post from the sprint log?")) return;
+      remove.disabled = true;
+      if (await saveEvent({ step: "post_removed", post_id: post.post_id })) render();
+      else remove.disabled = false;
+    });
+    item.append(el("span", post.day + " · " + post.topic, "name"), action("View post", post.url, post.topic));
+    if (post.observed) item.append(el("p", post.observed, "detail"));
+    item.append(remove);
+    list.append(item);
+  }
+  if (!posts.length) panel.append(el("p", "No posts logged.", "detail"));
+  panel.append(list);
+  return panel;
+}
+
+function goTo(target, settings = {}, updateHistory = true) {
+  view = target;
+  Object.assign(viewState[target], settings);
+  if (updateHistory && location.hash !== "#" + target) window.history.pushState(null, "", "#" + target);
+  showWriteError("");
+  render();
+  byId("view-title").focus({ preventScroll: true });
+  byId("workspace").scrollIntoView({ block: "start" });
+}
+
+function sprintShortcut(label, caption, target, settings = {}) {
+  const button = el("button", "", "metric sprint-shortcut");
+  button.type = "button";
+  button.append(el("strong", label), el("span", caption, "metric-caption"));
+  button.addEventListener("click", () => goTo(target, {
+    query: "", category: target === "people" ? "active" : "all", status: "all", fit: "all", ...settings,
+  }));
+  return button;
+}
+
+function renderSprint() {
+  const today = uaeDay(new Date());
+  const submissions = payload.roles.filter(isSubmitted);
+  const waiting = payload.roles.filter((role) => !isSubmitted(role) && !role.ineligible_reason);
+  const current = [...checkoffs.values()].filter((event) => event.checked);
+  const byStep = (step) => current.filter((event) => event.step === step).length;
+  const timeline = new Map();
+  const add = (day, type, text) => {
+    if (!day) return;
+    if (!timeline.has(day)) timeline.set(day, []);
+    timeline.get(day).push({ type, text });
+  };
+  for (const role of submissions.filter(sourceSubmitted)) {
+    add(activityDay(role.submitted_at), "Applications", role.company + " · " + role.title + " — submission logged");
+  }
+  for (const event of current) {
+    const type = {
+      easy_apply: "Applications", request_sent: "Requests", message_sent: "Messages", reply_received: "Replies",
+    }[event.step] || "Updates";
+    const title = [event.person, event.company, event.title].filter(Boolean).join(" · ");
+    if (event.step === "easy_apply" && submissions.some((role) => role.id === event.role_id && sourceSubmitted(role))) continue;
+    add(activityDay(event.at), type, steps[event.step] + " · " + title);
+  }
+  for (const post of posts) add(post.day, "Posts", "Published post · " + post.topic + (post.observed ? " — " + post.observed : ""));
+  for (const event of payload.audit_log) {
+    add(activityDay(event.at), "Audit", [event.company, event.title, event.step.replaceAll("_", " ")].filter(Boolean).join(" · "));
+  }
+  const dates = [...timeline.keys()].sort();
+  const start = dates[0] && dates[0] < today ? dates[0] : today;
+  const firstDay = new Date(start + "T00:00:00Z");
+  const activity = el("section", "", "sprint-box");
+  activity.append(el("h3", "Daily activity"), el("p", "Days are in UAE time. Checkoffs are self-reported. Site transcripts are in Application audit.", "detail"));
+  const list = el("div", "", "sprint-days");
+  const dayCount = 25;
+  const latest = Math.max(0, Math.floor((Date.parse(today) - +firstDay) / 86400000));
+  const currentSprint = Math.floor(latest / dayCount);
+  const page = sprintPage ?? currentSprint;
+  const first = page * dayCount;
+  if (currentSprint > 0) {
+    const navigation = el("div", "", "inline-links");
+    for (const [label, nextPage, disabled] of [
+      ["Previous sprint", page - 1, page <= 0], ["Next sprint", page + 1, page >= currentSprint],
+    ]) {
+      const button = el("button", label, "button");
+      button.type = "button";
+      button.disabled = disabled;
+      button.addEventListener("click", () => { sprintPage = nextPage; render(); });
+      navigation.append(button);
+    }
+    activity.append(navigation);
+  }
+  for (let n = first; n < first + dayCount; n++) {
+    const date = new Date(+firstDay + n * 86400000);
+    const day = date.toISOString().slice(0, 10);
+    const events = timeline.get(day) || [];
+    const counts = Object.entries(events.reduce((out, event) => {
+      out[event.type] = (out[event.type] || 0) + 1;
+      return out;
+    }, {})).map(([type, count]) => count + " " + type.toLowerCase()).join(" · ");
+    const title = "Day " + (n - first + 1) + " · " + dayLabel.format(date) + (day === today ? " · Today" : "");
+    if (!events.length) {
+      const line = el("div", "", "sprint-day no-activity");
+      line.append(el("span", title), el("span", day > today ? "Upcoming" : "No activity logged", "detail"));
+      list.append(line);
+      continue;
+    }
+    const details = el("details", "", "sprint-day");
+    details.open = day === today;
+    details.append(el("summary", title + " — " + counts));
+    const entries = el("ul");
+    entries.append(...events.map((event) => el("li", event.text)));
+    details.append(entries);
+    list.append(details);
+  }
+  activity.append(list);
+  const next = el("section", "", "sprint-box");
+  const counts = el("div", "", "sprint-shortcuts");
+  counts.append(
+    sprintShortcut(waiting.filter((r) => r.route === "linkedin").length + " Easy Apply", "Apply on LinkedIn", "linkedin", { category: "todo" }),
+    sprintShortcut(waiting.filter((r) => r.route === "check" && r.linkedin_url).length + " to verify", "Check unconfirmed LinkedIn listings", "linkedin", { category: "check" }),
+    sprintShortcut(waiting.filter((r) => r.route === "external").length + " external", "Review open Job Hunter applications", "external", { status: "open" }),
+    sprintShortcut(submissions.length + " applied", "See application trail & proof", "applied"),
+    sprintShortcut(byStep("request_sent") + " requests · " + byStep("accepted") + " accepted", "Review connection progress", "people"),
+    sprintShortcut(byStep("message_sent") + " sent · " + byStep("reply_received") + " replies", "Open drafts and messages", "people"),
+    sprintShortcut(waiting.filter((r) => r.route === "check" && !r.linkedin_url).length + " route reviews", "Review leads without a LinkedIn destination", "roles", { category: "no_linkedin" }),
+  );
+  const waitingAcceptance = current.filter((event) => event.step === "request_sent" &&
+    !["accepted", "declined", "no_response"].some((step) => checkedEvent(step, "", event.profile))).length;
+  const followUps = current.filter((event) => event.step === "follow_up_due" && !checkedEvent("reply_received", event.role_id, event.profile)).length;
+  next.append(el("h3", "Progress & next actions"), counts,
+    el("p", waitingAcceptance + " requests awaiting acceptance · " + followUps + " follow-ups marked due", "detail"));
+  if (historyEvents === null) next.append(el("p", "Saved checkoffs are temporarily unavailable.", "proof-missing"));
+  const grid = el("div", "", "sprint-layout");
+  grid.append(next, postLog(today), activity);
+  byId("result-count").textContent = "UAE time";
+  byId("records").replaceChildren(grid);
+}
+
 function render() {
+  renderSignal.abort();
+  renderSignal = new AbortController();
   const people = view === "people";
   const linkedin = view === "linkedin";
   const external = view === "external";
+  const applied = view === "applied";
+  const audit = view === "audit";
+  const simple = view === "sprint";
   const selection = viewState[view];
   document.querySelectorAll("[data-view]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.view === view));
   byId("view-title").textContent = pageInfo[view][0];
   byId("view-description").textContent = pageInfo[view][1];
-  byId("query").placeholder = people ? "Search name, company, or role" : "Search role, company, or location";
+  byId("filters").hidden = simple;
+  byId("notice").hidden = true;
+  if (simple) {
+    if (payload) renderSprint();
+    return;
+  }
+  byId("query").placeholder = audit ? "Search company, role, step, or quote" : people ? "Search name, company, or role" : "Search role, company, or location";
   if (byId("query").value !== selection.query) byId("query").value = selection.query;
   byId("category-label").textContent = people || linkedin ? "Show" : "Route";
-  byId("category").closest("label").hidden = external;
+  byId("category").closest("label").hidden = external || audit;
   optionList(byId("category"), Object.entries(people ? contactGroups : linkedin ? prepGroups : queues), selection.category);
-  byId("status-filter").hidden = people || linkedin;
-  byId("fit-filter").hidden = people || linkedin;
+  byId("status-filter").hidden = people || linkedin || audit || applied;
+  byId("fit-filter").hidden = people || linkedin || audit || applied;
   if (!payload) return;
+  if (audit) return renderAudit(selection);
 
   const notice = byId("notice");
   notice.hidden = !people || !payload.missing_profiles;
@@ -391,15 +877,20 @@ function render() {
       return matches([contact.name, contact.company, contact.title, contact.type, ...contact.roles.map((role) => role.title)], selection.query);
     });
   } else {
-    const candidates = external ? payload.roles.filter((r) => r.route === "external") : payload.roles;
+    const candidates = external ? payload.roles.filter((r) => r.route === "external")
+      : applied ? payload.roles.filter(isSubmitted).sort((a, b) =>
+        (b.submitted_at || checkedEvent("easy_apply", b.id)?.at || "").localeCompare(a.submitted_at || checkedEvent("easy_apply", a.id)?.at || ""))
+      : payload.roles;
     const statuses = new Set(candidates.map(recordedStatus).filter(Boolean));
     const options = [["all", "Any status"], ["", "Not logged"], ...[...statuses].sort().map((s) => [s, statusName(s)])];
+    if (external) options.splice(1, 0, ["open", "Not submitted"]);
     if (!options.some(([value]) => value === selection.status)) selection.status = "all";
     optionList(byId("status"), options, selection.status);
     byId("fit").value = selection.fit;
     rows = candidates.filter((r) =>
-      (selection.category === "all" || r.route === selection.category) &&
-      (selection.status === "all" || recordedStatus(r) === selection.status) &&
+      (selection.category === "all" || r.route === selection.category ||
+        (selection.category === "no_linkedin" && r.route === "check" && !r.linkedin_url && !isSubmitted(r) && !r.ineligible_reason)) &&
+      (selection.status === "all" || recordedStatus(r) === selection.status || (selection.status === "open" && !isSubmitted(r) && !r.ineligible_reason)) &&
       (selection.fit === "all" || r.fit === selection.fit) &&
       matches([r.title, r.company, r.location, r.source], selection.query)
     );
@@ -413,12 +904,12 @@ function render() {
     byId("records").replaceChildren(el("p", message, "empty"));
     return;
   }
+  if (people) return renderPeople(rows);
+  if (applied) return renderApplied(rows);
   const table = el("table", "", "table");
   table.setAttribute("role", "table");
   table.setAttribute("aria-labelledby", "view-title");
-  const headings = people
-    ? ["Name & company", "Contact type", "Related roles & outreach", "Profile"]
-    : ["Role & company", "Application route", "Status", "Posted", "Fit", "Listing"];
+  const headings = ["Role & company", "Application route", "Status", "Posted", "Fit", "Listing"];
   const header = table.createTHead().insertRow();
   for (const title of headings) {
     const th = el("th", title);
@@ -426,7 +917,7 @@ function render() {
     header.append(th);
   }
   const body = table.createTBody();
-  body.append(...(people ? rows.map(contactRow) : rows.flatMap(roleRows)));
+  body.append(...rows.flatMap(roleRows));
   byId("records").replaceChildren(table);
 }
 
@@ -435,20 +926,25 @@ async function refresh(manual = false) {
   refreshing = true;
   byId("refresh").disabled = true;
   try {
-    const response = await fetch("/api/tracker", { cache: "no-store" });
-    if (!response.ok) throw new Error("Tracker fetch failed");
-    const next = await response.json();
+    const version = progressVersion;
+    const read = async (path) => {
+      const response = await fetch(path, { cache: "no-store" });
+      if (!response.ok) throw new Error("Tracker fetch failed");
+      return response.json();
+    };
+    const [tracker, progress] = await Promise.allSettled([read("/api/tracker"), read("/api/progress")]);
+    if (tracker.status !== "fulfilled") throw tracker.reason;
+    const next = tracker.value;
     const changed = !payload || payload.source_synced_at !== next.source_synced_at || Boolean(payload.stale) !== Boolean(next.stale);
+    const progressChanged = progress.status === "fulfilled" && !saving && version === progressVersion &&
+      (historyEvents === null || progress.value.length !== historyEvents.length);
+    if (progressChanged) indexProgress(progress.value);
     payload = next;
     const time = dubaiTime.format(new Date(payload.source_synced_at));
     const freshness = payload.stale ? "Source update unavailable · showing the last good snapshot"
       : (manual && !changed ? "Up to date on this server · " : "Source snapshot · ") + time + " UAE";
     if (byId("freshness").textContent !== freshness) byId("freshness").textContent = freshness;
-    if (changed) {
-      for (const route of Object.keys(routes)) {
-        byId("count-" + route).textContent = payload.roles.filter((role) => role.route === route).length;
-      }
-      byId("count-people").textContent = payload.contacts.filter((contact) => !contact.inactive).length;
+    if (changed || progressChanged || manual) {
       render();
     }
   } catch {
@@ -462,18 +958,12 @@ async function refresh(manual = false) {
 }
 
 document.querySelectorAll("[data-view]").forEach((button) => button.addEventListener("click", () => {
-  view = button.dataset.view;
-  render();
+  goTo(button.dataset.view);
 }));
-document.querySelectorAll("[data-jump]").forEach((button) => button.addEventListener("click", () => {
-  const key = button.dataset.jump;
-  view = key === "check" ? "linkedin" : key;
-  const category = key === "people" ? "active" : key === "external" ? "all" : key;
-  Object.assign(viewState[view], { query: "", category, status: "all", fit: "all" });
-  render();
-  byId("workspace").scrollIntoView({ block: "start" });
-  byId("query").focus({ preventScroll: true });
-}));
+window.addEventListener("hashchange", () => {
+  const target = location.hash.slice(1) || "sprint";
+  if (Object.hasOwn(viewState, target) && view !== target) goTo(target, {}, false);
+});
 for (const id of ["query", "category", "status", "fit"]) {
   const input = byId(id);
   input.addEventListener(id === "query" ? "input" : "change", () => {
