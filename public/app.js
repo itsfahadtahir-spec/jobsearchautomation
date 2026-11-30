@@ -774,8 +774,10 @@ function renderApplied(roles) {
     const answers = el("section", "", "applied-answers");
     answers.append(el("h4", "Answers entered"));
     const rows = new Map(role.submitted_answers.map((entry) => [entry.question.toLowerCase(), entry]));
-    for (const { form_answer: entry } of role.audit) {
-      if (entry && !rows.get(entry.question.toLowerCase())?.answer) rows.set(entry.question.toLowerCase(), entry);
+    if (sourceSubmitted(role)) {
+      for (const { form_answer: entry } of role.audit) {
+        if (entry && !rows.has(entry.question.toLowerCase())) rows.set(entry.question.toLowerCase(), entry);
+      }
     }
     if (rows.size) {
       const list = el("dl");

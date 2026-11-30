@@ -86,16 +86,20 @@ def role_key(raw):
     return urlunsplit(url._replace(netloc=url.netloc.lower(), path=url.path.rstrip("/"), fragment=""))
 
 
-def read_rows(path, fields):
+def read_rows(path, fields, allow_legacy=False):
     with path.open(encoding="utf-8-sig", newline="") as stream:
         reader = csv.DictReader(stream, strict=True)
         if not fields.issubset(reader.fieldnames or ()):
             raise ValueError(f"Unexpected headers in {path.name}")
         rows = []
         for row in reader:
-            if None in row or None in row.values():
+            if None in row or any(row[field] is None for field in fields) or (
+                not allow_legacy and None in row.values()
+            ):
                 raise ValueError(f"Unexpected field count in {path.name}:{reader.line_num}")
-            rows.append({key: value.strip() for key, value in row.items()})
+            if allow_legacy and all(row[field] == field for field in fields):
+                continue
+            rows.append({key: (value or "").strip() for key, value in row.items()})
         return rows
 
 
@@ -364,10 +368,38 @@ def reviewable_answer(row, role):
     return None
 
 
+def evidence_keys(raw):
+    key = role_key(raw)
+    yield key
+    url = urlsplit(key)
+    if url.hostname in {"amazon.jobs", "www.amazon.jobs"}:
+        match = re.fullmatch(r"/[a-zA-Z-]+/jobs/(\d+)(?:/[^/]*)?/?", url.path)
+        if match:
+            yield f"amazon:{match[1]}"
+
+
+def evidence_role_lookup(roles):
+    source_ids = {role["id"] for role in roles}
+    aliases = defaultdict(set)
+    for role in roles:
+        for url in (role["listing_url"], role["employer_url"]):
+            for key in evidence_keys(url):
+                if key and key not in source_ids:
+                    aliases[key].add(role["id"])
+    lookup = {key: next(iter(ids)) for key, ids in aliases.items() if len(ids) == 1}
+    lookup.update((key, key) for key in source_ids)
+
+    def key_for(raw):
+        return next((lookup[key] for key in evidence_keys(raw) if key in lookup), role_key(raw))
+
+    return key_for
+
+
 def submitted_answers(roles, rows):
     by_role = defaultdict(dict)
+    key_for = evidence_role_lookup(roles)
     for row in rows:
-        key, question = role_key(row["role_url"]), row["question"].strip()
+        key, question = key_for(row["role_url"]), row["question"].strip()
         if not key or not question or PRIVATE_ANSWER.search(question):
             continue
         given = row["answer_entered"].strip()
@@ -382,13 +414,14 @@ def submitted_answers(roles, rows):
 
 def application_audit(roles, rows, directory):
     by_id = {role["id"]: role for role in roles}
+    key_for = evidence_role_lookup(roles)
     portal_roles = defaultdict(list)
-    entries = []
+    by_event = {}
     for role in roles:
         role["audit"] = []
         portal_roles[label_key(role["company"])].append(role)
     for row in rows:
-        key = role_key(row["role_url"])
+        key = key_for(row["role_url"])
         role = by_id.get(key)
         event = {
             "at": row["at"], "step": row["step"], "company": row["company"],
@@ -396,7 +429,13 @@ def application_audit(roles, rows, directory):
             "proof": image_ref(row, directory),
             "form_answer": reviewable_answer(row, role),
         }
-        entries.append(event)
+        identity = (key, event["company"], event["step"], event["at"], event["text"], row.get("question", ""))
+        if identity in by_event:
+            previous = by_event[identity]
+            previous["proof"] = previous["proof"] or event["proof"]
+            previous["form_answer"] = previous["form_answer"] or event["form_answer"]
+            continue
+        by_event[identity] = event
         if role:
             role["audit"].append(event)
         elif not key and "portal" in row["step"].casefold():
@@ -404,7 +443,7 @@ def application_audit(roles, rows, directory):
                 candidate["audit"].append(event)
     for role in roles:
         role["audit"].sort(key=audit_time)
-    return sorted(entries, key=audit_time, reverse=True)
+    return sorted(by_event.values(), key=audit_time, reverse=True)
 
 
 def image_ref(row, directory):
@@ -424,10 +463,11 @@ def image_ref(row, directory):
 
 def application_proof(roles, rows, directory):
     urls = defaultdict(dict)
+    key_for = evidence_role_lookup(roles)
     for row in rows:
         url = image_ref(row, directory)
         if url:
-            urls[role_key(row["role_url"])][url] = None
+            urls[key_for(row["role_url"])][url] = None
     for role in roles:
         role["proof"] = list(urls[role["id"]])
 
@@ -457,7 +497,7 @@ class Store:
                     signature += (("confirmations", directory.stat().st_mtime_ns),)
                 if signature != self.signature:
                     rows = {
-                        name: read_rows(self.root / relative, fields) if name in stats else []
+                        name: read_rows(self.root / relative, fields, allow_legacy=name == "audit") if name in stats else []
                         for name, (relative, fields) in FILES.items()
                     }
                     roles = roles_data(rows["roles"], rows["applications"], rows["linkedin_prep"],

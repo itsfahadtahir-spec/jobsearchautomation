@@ -301,6 +301,7 @@ class TrackerTest(unittest.TestCase):
 
     def test_recovered_answers_are_role_scoped_and_do_not_invent_missing_values(self):
         self.write("applications", [{"role_url": self.external, "apply_channel": "external", "status": "submitted"}])
+        self.assertEqual(self.roles()["Analyst"]["submitted_answers"], [])
         self.write("submitted_answers", [
             {"role_url": self.external, "question": "Degree?", "answer_entered": "Bachelor of Commerce",
              "recovered_from": "saved form"},
@@ -310,13 +311,37 @@ class TrackerTest(unittest.TestCase):
              "recovered_from": ""},
             {"role_url": self.external, "question": "Home address?", "answer_entered": "Private",
              "recovered_from": "saved form"},
+            {"role_url": self.external, "question": "Start date?", "answer_entered": "Unverified guess",
+             "recovered_from": ""},
             {"role_url": self.linkedin, "question": "Degree?", "answer_entered": "Draft",
              "recovered_from": "saved form"},
         ])
         self.assertEqual(self.roles()["Analyst"]["submitted_answers"], [
             {"question": "Degree?", "answer": "Bachelor of Commerce"}, {"question": "Languages?", "answer": ""},
+            {"question": "Start date?", "answer": ""},
         ])
         self.assertEqual(self.roles()["Finance Manager"]["submitted_answers"], [])
+
+    def test_audit_handles_legacy_rows_and_duplicate_paste_without_losing_evidence(self):
+        audit = self.root / tracker.FILES["audit"][0]
+        header = "role_url,company,step,at,site_said"
+        event = f"{self.external},Acme,submission,2026-11-30T07:00:00Z,Application received"
+        audit.write_text(f"{header},screenshot_path\n{event},confirmations/receipt.png\n{header}\n{event}\n")
+        rows = self.roles()["Analyst"]["audit"]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["proof"], "/confirmation/receipt.png")
+
+    def test_employer_alias_joins_evidence_and_answers_to_the_source_listing(self):
+        employer = "https://careers.example.test/workday/789"
+        self.write("applications", [{"role_url": self.external, "employer_url": employer, "apply_channel": "external", "status": "submitted"}])
+        self.write("proof", [{"role_url": employer, "screenshot_path": "confirmations/receipt.png"}])
+        self.write("submitted_answers", [{"role_url": employer, "question": "Degree?", "answer_entered": "B.Com", "recovered_from": "saved form"}])
+        role = self.roles()["Analyst"]
+        self.assertEqual(role["proof"], ["/confirmation/receipt.png"])
+        self.assertEqual(role["submitted_answers"], [{"question": "Degree?", "answer": "B.Com"}])
+        amazon = "https://amazon.jobs/en/jobs/10531078/verified-title"
+        lookup = tracker.evidence_role_lookup([{"id": amazon, "listing_url": amazon, "employer_url": ""}])
+        self.assertEqual(lookup("https://www.amazon.jobs/en/jobs/10531078/different-title"), amazon)
 
     def test_non_linkedin_source_without_linkedin_destination_requires_route_review(self):
         self.write("applications", [{
