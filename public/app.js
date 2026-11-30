@@ -791,19 +791,31 @@ function renderApplied(roles) {
       const zoom = el("button", "", "button");
       zoom.type = "button";
       const zoomKey = "receipt:" + role.id + ":" + i;
+      const preview = el("div", "", "receipt-preview");
+      preview.id = "receipt-preview-" + role.id + "-" + i;
+      preview.setAttribute("role", "region");
+      preview.setAttribute("aria-label", caption.textContent + " for " + role.title);
+      preview.append(image);
+      zoom.setAttribute("aria-controls", preview.id);
       const updateZoom = () => {
         const expanded = disclosureState.get(zoomKey) === true;
         figure.classList.toggle("expanded", expanded);
         zoom.setAttribute("aria-expanded", String(expanded));
         zoom.textContent = expanded ? "Fit receipt" : "Enlarge receipt";
+        preview.tabIndex = expanded ? 0 : -1;
+        if (!expanded) {
+          preview.scrollTop = 0;
+          preview.scrollLeft = 0;
+        }
       };
+      image.addEventListener("error", () => { preview.hidden = true; zoom.hidden = true; }, { once: true });
       zoom.addEventListener("click", () => {
         disclosureState.set(zoomKey, !disclosureState.get(zoomKey));
         updateZoom();
       });
       updateZoom();
       caption.append(zoom);
-      figure.append(caption, image, fallback);
+      figure.append(caption, preview, fallback);
       receipts.append(figure);
     }
     if (!role.proof.length) receipts.append(el("p", "Confirmation screenshot not on file.", "proof-missing"));
