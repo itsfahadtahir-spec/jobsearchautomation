@@ -210,6 +210,104 @@ class TrackerTest(unittest.TestCase):
             response = tracker.application(environ, lambda status, h: headers.extend([status, dict(h)]))
         return headers[0], headers[1], response[0]
 
+    def test_responses_are_gated_read_only_and_keep_email_out_of_tracker_api(self):
+        path = self.root / tracker.RESPONSES_FILE
+        path.write_text("role_url,response_status,checked_at\n", encoding="utf-8")
+        with patch.dict(tracker.os.environ, {"WORKSPACE_PRIVATE_RESPONSES": ""}):
+            self.assertEqual(self.request("/api/responses")[0], "404 Not Found")
+        with patch.dict(tracker.os.environ, {"WORKSPACE_PRIVATE_RESPONSES": "1"}):
+            status, headers, body = self.request("/api/responses")
+            self.assertEqual(status, "200 OK")
+            self.assertEqual(headers["Cache-Control"], "no-store")
+            self.assertEqual(json.loads(body), {"state": "ready", "checked_at": "", "roles": []})
+            self.assertEqual(self.request("/api/responses", "POST")[0], "405 Method Not Allowed")
+            self.assertNotIn("responses", json.loads(self.request("/api/tracker")[2]))
+            path.unlink()
+            self.assertEqual(json.loads(self.request("/api/responses")[2]), {"state": "pending"})
+            path.write_text("invalid headers\n", encoding="utf-8")
+            self.assertEqual(self.request("/api/responses")[0], "503 Service Unavailable")
+            self.assertEqual(self.request("/api/tracker")[0], "200 OK")
+
+    def test_responses_match_only_applied_roles_and_keep_latest_verified_email(self):
+        self.write("applications", [{
+            "role_url": self.external, "apply_channel": "external", "status": "submitted",
+        }])
+        initial = {"role_url": self.external, "response_status": "application_received", "checked_at": "2026-11-29T17:00:00+04:00",
+                   "email_date": "2026-11-28T16:00:00Z", "email_subject": "Application received",
+                   "email_excerpt": "Thank you, example@example.test."}
+        followup = {**initial, "response_status": "not_this_time", "email_date": "2026-11-30T16:00:00+04:00",
+                    "checked_at": "2026-11-30T17:00:00+04:00", "email_subject": "Application decision",
+                    "gmail_url": "https://mail.google.com/mail/u/0/#all/abc123"}
+        rows = [followup, initial, {**followup, "role_url": self.linkedin, "response_status": "interview_invited",
+                                    "gmail_url": "https://other.example/mail"},
+                {**initial, "response_status": "no_response", "email_date": "", "checked_at": "2026-12-01T17:00:00+04:00"}]
+        roles = list(self.roles().values())
+        data = tracker.application_responses(roles, rows, [])
+        self.assertEqual(data["checked_at"], "2026-12-01T17:00:00+04:00")
+        self.assertEqual([(r["title"], r["status"]) for r in data["roles"]], [("Analyst", "not_this_time")])
+        email = data["roles"][0]
+        self.assertEqual(email["gmail_url"], followup["gmail_url"])
+        self.assertEqual(email["excerpt"], "Thank you, [email redacted].")
+        marked = [{"step": "easy_apply", "role_id": "linkedin:123", "checked": True}]
+        data = tracker.application_responses(roles, rows, marked)
+        linkedin = next(role for role in data["roles"] if role["id"] == "linkedin:123")
+        self.assertEqual(linkedin["status"], "interview_invited")
+        self.assertEqual(linkedin["gmail_url"], "")
+        cleared = tracker.application_responses(roles, rows, marked + [{**marked[0], "checked": False}])
+        self.assertEqual(len(cleared["roles"]), 1)
+
+    def test_responses_show_verified_application_action_deadlines_without_guessing(self):
+        summary = "Complete the behavioral games assessment."
+        outcome = tracker.response_action(
+            {"action_required": "true", "email_date": "2026-11-30T11:54:54+04:00"}, "assessment_invited",
+            "Please complete the assessment within 3 days of receiving this email.", summary,
+        )
+        self.assertEqual(outcome, {"next_step": summary, "deadline": "Within 3 days of receiving the email",
+                                   "deadline_at": "2026-12-03T07:54:54+00:00"})
+        outcome = tracker.response_action(
+            {"action_required": "true", "email_date": "2026-11-30T07:54:54Z"}, "assessment_invited",
+            "Please complete the assessment within 3 business days of receiving this email.", summary,
+        )
+        self.assertEqual(outcome, {"next_step": summary, "deadline": "Within 3 business days of receiving the email"})
+        outcome = tracker.response_action(
+            {"action_required": "Choose an interview slot."}, "interview_invited",
+            "We will respond within 2 days.", summary,
+        )
+        self.assertEqual(outcome, {"next_step": "Choose an interview slot."})
+        self.assertEqual(tracker.response_action(
+            {"action_required": "false"}, "application_received", "", summary,
+        ), {})
+
+    def test_response_statuses_never_serve_email_evidence_with_gate_off(self):
+        self.write("applications", [{"role_url": self.external, "apply_channel": "external", "status": "submitted"}])
+        row = {
+            "role_url": self.external, "response_status": "assessment_invited",
+            "checked_at": "2026-11-30T12:00:00Z", "email_date": "2026-11-30T07:54:54Z",
+            "email_subject": "Private subject", "email_from": "Private sender",
+            "email_excerpt": "Private excerpt. Please complete the assessment within 3 days of receiving this email.",
+            "gmail_url": "https://mail.google.com/mail/u/0/#all/opaqueMessageId",
+            "action_required": "Private next step", "response_summary": "Private summary",
+        }
+        with (self.root / tracker.RESPONSES_FILE).open("w", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=list(row))
+            writer.writeheader()
+            writer.writerow(row)
+        with patch.dict(tracker.os.environ, {"WORKSPACE_PRIVATE_RESPONSES": ""}):
+            self.assertEqual(self.request("/api/responses")[0], "404 Not Found")
+            self.assertEqual(self.request("/api/response-statuses", "POST")[0], "405 Method Not Allowed")
+            status, headers, body = self.request("/api/response-statuses")
+            self.assertEqual(status, "200 OK")
+            self.assertEqual(headers["Cache-Control"], "no-store")
+            self.assertNotIn(b"Private", body)
+            self.assertNotIn(b"opaqueMessageId", body)
+            snapshot = json.loads(body)
+            self.assertTrue(snapshot["email_evidence_hidden"])
+            self.assertEqual(set(snapshot["roles"][0]), {"id", "title", "company", "status", "at", "deadline", "deadline_at"})
+            self.assertEqual(snapshot["roles"][0]["deadline_at"], "2026-12-03T07:54:54+00:00")
+        with patch.dict(tracker.os.environ, {"WORKSPACE_PRIVATE_RESPONSES": "1"}):
+            self.assertIn(b"opaqueMessageId", self.request("/api/responses")[2])
+            self.assertNotIn(b"opaqueMessageId", self.request("/api/response-statuses")[2])
+
     def test_audit_joins_exact_role_and_sorts_across_time_zones(self):
         self.write("audit", [
             {"role_url": self.linkedin, "company": "Acme", "step": "application submitted",

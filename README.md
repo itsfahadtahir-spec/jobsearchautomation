@@ -37,6 +37,12 @@ The server detects updated files on the next request. The page checks every minu
 
 Only add Community Host or LinkedIn Voice material cleared by Chief of Staff for the internal workspace, with `review_status=approved`. These files are outside the checkout and raw rows are not served; unapproved rows are omitted from the portal API.
 
+## Private application responses
+
+The separate Gmail check writes `uae-job-hunt/responses.csv`. The app reads it without Gmail access and joins only roles recorded as submitted or marked applied. Use canonical `role_url`, `response_status`, and `checked_at`; confirmed updates also need `email_date` and a Gmail link or a subject and shareable excerpt. Never include credentials or private interview/assessment links in excerpts or summaries. Unconfirmed emails are not shown.
+
+`/api/response-statuses` returns only the applied role, controlled status and dates. It never returns source email details. The separate read-only email evidence endpoint is off unless `WORKSPACE_PRIVATE_RESPONSES=1`. Enable it on the hosted App only after verifying **Sharing → General access → Only people with access** and the allowed users. For browser review, use a loopback listener with copied synthetic Careers and response fixtures (including an assessment deadline), disposable databases, and Voice relay unset.
+
 ## Private Finance Nights and LinkedIn Voice
 
 Do not set `WORKSPACE_PRIVATE_COMMUNITY_DATA` for the hosted App until its Devin App **Sharing → General access** is **Only people with access** and the allowed users are verified. Organization administrators retain access under Devin’s sharing model. Without the variable the planning endpoint returns 404. Set it to the path of the reviewed JSON seed in a restricted directory outside the repository. The original artifact and its link are not served. Votes, assignments, venue picks, partner status and LinkedIn handoffs are saved in a separate SQLite file `WORKSPACE_COMMUNITY_PROGRESS` (default `~/.local/share/job-hunter/community.sqlite3`); use a separate file and loopback listener for tests. Keep financial planning and unpublished drafts out of public channels, app thumbnails and source control.

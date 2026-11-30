@@ -13,6 +13,7 @@ const companyIcons = {
   "Transguard Workforce Solutions": "transguard",
 };
 const receiptCrops = {
+  "carma-fpa-lead-owner-receipt.png": [0, 60, 100, 40],
   "choithrams-accountant-submitted.png": [6, 5, 90, 16],
   "choithrams-fpa-manager-submitted.png": [6, 5, 90, 16],
   "baker-hughes-r171535-outcome.png": [19, 13.4, 61, 5.2],
@@ -57,6 +58,7 @@ const viewState = {
   "community-logistics": { venues: "evening_nights_1_and_3", budget: "lean" },
   "community-research": { category: "", city: "" },
   voice: {},
+  responses: {},
   audit: { query: "" },
   applied: { query: "", category: "all", status: "all", fit: "all" },
   linkedin: { query: "", category: "todo" },
@@ -72,7 +74,8 @@ const pageInfo = {
   "community-logistics": ["Venues & partners", "Compare venue estimates, budget scenarios and potential partners."],
   "community-research": ["City & Dubai research", "See how other cities run finance events and how those formats compare with Dubai."],
   voice: ["LinkedIn Voice", "Review proposed content here and keep a separate record of what you published."],
-  applied: ["Applied roles", "Recorded submissions by Job Hunter and the Easy Applies you marked done."],
+  applied: ["Applied roles", "Recorded submissions and the Easy Applies you marked done."],
+  responses: ["Responses", "See the latest employer update and any deadline for each application."],
   audit: ["Application audit", "Portal steps and exact site responses as recorded, with private details removed."],
   linkedin: ["LinkedIn apply", "Open the job directly, or review its suggested answers first. Mark it applied only after you submit."],
   external: ["External applications", "See the employer listing when confirmed, plus the result of any attempt."],
@@ -89,6 +92,8 @@ const savedEntry = history.state?.jobHunter;
 if (savedEntry?.view === view) Object.assign(viewState[view], savedEntry.filters);
 let focusedRole = savedEntry?.view === view ? savedEntry.role || "" : "";
 let payload = null;
+let responsesSnapshot = null;
+let responsesLoading = false;
 let historyEvents = null;
 let checkoffs = new Map();
 let posts = [];
@@ -531,7 +536,7 @@ function draftFields(draft, role, showPerson = true, scope = "all") {
       box.append(outreachControls(draft.url, name));
     }
     if (draft.status && !["drafted", "not_pursuing"].includes(draft.status)) {
-      box.append(el("p", "Source outreach status: " + statusName(draft.status), "detail"));
+      box.append(el("p", "Imported status (before workspace tracking): " + statusName(draft.status), "detail"));
     }
   }
   return box;
@@ -1231,6 +1236,7 @@ function goTo(target, settings = {}, role = "", trigger = null, person = "", rep
   showWriteError("");
   render();
   if (isCommunityView() || view === "voice") refreshCommunity();
+  if (view === "responses") refreshResponses();
   byId("view-title").focus({ preventScroll: true });
   byId("workspace").scrollIntoView({ block: "start" });
 }
@@ -1247,6 +1253,7 @@ function restoreView() {
   showWriteError("");
   render();
   if (isCommunityView() || view === "voice") refreshCommunity();
+  if (view === "responses") refreshResponses();
   const trigger = saved?.focus && document.querySelector(`[data-nav-anchor="${CSS.escape(saved.focus)}"]`);
   const focusTarget = trigger?.closest("details:not([open])")?.querySelector("summary") || trigger || byId("view-title");
   focusTarget.focus({ preventScroll: true });
@@ -1465,8 +1472,7 @@ function renderSprint() {
   const grid = el("div", "", "sprint-layout");
   const hero = el("section", "", "sprint-hero");
   const time = el("div", "", "sprint-time");
-  time.append(el("span", "Sprint " + (currentSprint + 1), "sprint-eyebrow"),
-    el("h3", "Day " + sprintDay + " of " + dayCount));
+  time.append(el("h3", "Day " + sprintDay + " of " + dayCount));
   const calendar = el("div", "", "sprint-meter");
   calendar.setAttribute("role", "progressbar");
   calendar.setAttribute("aria-label", "Current sprint calendar day");
@@ -1480,7 +1486,7 @@ function renderSprint() {
   }
   const summary = el("div", "", "sprint-totals");
   summary.append(el("strong", submissions.length + " applied"), el("span", withProof + " with receipts"));
-  time.append(calendar, el("p", "Calendar days in UAE time", "sprint-muted"));
+  time.append(calendar, el("p", "Sprint " + (currentSprint + 1) + " · Calendar days in UAE time", "sprint-muted"));
   hero.append(time, summary);
   grid.append(hero);
   const needsOwner = waiting.filter((role) => role.owner_action);
@@ -1551,6 +1557,95 @@ function renderWorkspaceSection() {
   }
   byId("result-count").textContent = "";
   byId("records").replaceChildren(section);
+}
+
+const responseStates = {
+  interview_invited: ["Interview invitation", "submitted"],
+  action_needed: ["Action requested", "check"],
+  assessment_invited: ["Assessment invitation", "check"],
+  in_progress: ["In review", "linkedin"],
+  application_received: ["Application received", ""],
+  not_this_time: ["Not this time", ""],
+  no_response: ["No employer reply found", ""],
+  unclear: ["Match not confirmed", "check"],
+  not_checked: ["Not yet checked", ""],
+};
+
+function renderResponses() {
+  const section = el("div", "", "workspace-section responses");
+  const snapshot = responsesSnapshot;
+  byId("result-count").textContent = "";
+  if (snapshot?.state !== "ready") {
+    const message = {
+      pending: "No Gmail check has been recorded yet.",
+      error: "Couldn’t load the latest email updates. Use Refresh data to try again.",
+    }[snapshot?.state] || "Loading email updates…";
+    section.append(el("p", message, "empty"));
+    byId("records").replaceChildren(section);
+    return;
+  }
+  if (snapshot.checked_at) section.append(el("p", "Last recorded Gmail check: " + activityTime(snapshot.checked_at), "detail"));
+  if (snapshot.email_evidence_hidden) section.append(el("p", "Email evidence is hidden until workspace sharing is limited to people with access.", "detail"));
+  if (!snapshot.roles.length) section.append(el("p", "No submitted roles to check yet.", "empty"));
+  const list = el("ul", "", "response-list");
+  for (const role of snapshot.roles) {
+    const row = el("li", "", "response-row");
+    const identity = el("div", "", "response-identity");
+    const button = el("button", role.title, "role-title-button");
+    button.type = "button";
+    button.dataset.navAnchor = "response-" + role.id;
+    button.addEventListener("click", () => goTo("applied", { ...defaultViewState.applied }, role.id, button));
+    const title = el("h3");
+    title.append(button);
+    identity.append(title, el("p", role.company, "detail"));
+    const [label, tone] = responseStates[role.status] || responseStates.not_checked;
+    const status = el("div", "", "response-status");
+    status.append(el("span", label, "tag " + tone));
+    if (role.at) status.append(el("p", activityTime(role.at), "detail"));
+    row.append(identity, status);
+    if (role.summary && role.summary !== role.next_step) row.append(el("p", role.summary, "response-summary"));
+    const nextStep = role.next_step || (snapshot.email_evidence_hidden && role.status === "assessment_invited" ? "Complete the assessment." : "");
+    const deadline = role.deadline_at ? activityTime(role.deadline_at) : role.deadline;
+    if (nextStep || deadline) {
+      const plan = el("dl", "", "response-plan");
+      if (nextStep) plan.append(el("dt", "Next step"), el("dd", nextStep));
+      if (deadline) plan.append(el("dt", "Due"), el("dd", deadline));
+      row.append(plan);
+    }
+    if (role.subject || role.sender || role.excerpt || role.gmail_url) {
+      const email = el("details", "", "response-email");
+      rememberDisclosure(email, "response-email:" + role.id);
+      email.append(el("summary", "Email behind this update"));
+      if (role.subject) email.append(el("p", role.subject, "response-subject"));
+      if (role.sender) email.append(el("p", "From: " + role.sender, "detail"));
+      if (role.excerpt) email.append(el("blockquote", role.excerpt, "draft-text"));
+      if (role.gmail_url) email.append(action("Open email in Gmail", role.gmail_url, role.title));
+      row.append(email);
+    }
+    list.append(row);
+  }
+  section.append(list);
+  byId("result-count").textContent = snapshot.roles.length + " applied";
+  byId("records").replaceChildren(section);
+}
+
+async function refreshResponses() {
+  if (responsesLoading) return;
+  responsesLoading = true;
+  let next;
+  try {
+    let response = await fetch("/api/responses", { cache: "no-store" });
+    if (response.status === 404) response = await fetch("/api/response-statuses", { cache: "no-store" });
+    if (!response.ok) throw new Error("Responses unavailable");
+    next = await response.json();
+  } catch {
+    next = { state: "error" };
+  } finally {
+    responsesLoading = false;
+  }
+  if (JSON.stringify(responsesSnapshot) === JSON.stringify(next)) return;
+  responsesSnapshot = next;
+  if (view === "responses") renderResponses();
 }
 
 function voiceImages(proposal) {
@@ -1653,7 +1748,8 @@ function voiceProposal(proposal) {
   const details = el("details", "", "voice-details");
   rememberDisclosure(details, "voice:" + proposal.id);
   details.append(el("summary", slot ? "View planning notes"
-    : images.length ? (images.length > 1 ? "Review images and caption" : "Review image and caption") : "Review draft"));
+    : images.length ? (images.length > 1 ? "Review images and caption" : "Review image and caption")
+      : proposal.format === "reel" ? "Read the reel and proposed caption" : "Review draft"));
   if (images.length) {
     details.append(voiceImages(proposal));
   } else if (proposal.media_url && proposal.format === "reel") {
@@ -1669,7 +1765,12 @@ function voiceProposal(proposal) {
       fallback.hidden = true;
       video.addEventListener("error", () => { fallback.hidden = false; });
       item.append(video, fallback);
-      if (proposal.media_alt) item.append(el("p", proposal.media_alt, "detail"));
+      if (proposal.media_alt) {
+        const description = el("p", proposal.media_alt, "detail voice-visual-description");
+        description.id = "reel-description-" + proposal.id;
+        video.setAttribute("aria-describedby", description.id);
+        item.append(description);
+      }
     } else item.append(action("Open reel preview", proposal.media_url, proposal.title));
   }
   if (proposal.caption) details.append(slot
@@ -1881,7 +1982,7 @@ function render() {
   const applied = view === "applied";
   const audit = view === "audit";
   const careers = view !== "voice" && !isCommunityView();
-  const simple = view === "sprint" || !careers;
+  const simple = view === "sprint" || view === "responses" || !careers;
   document.body.dataset.view = view;
   byId("view-menu").hidden = people || view === "voice";
   byId("view-menu-title").textContent = careers ? "Career views" : "Event views";
@@ -1890,7 +1991,7 @@ function render() {
   if (!people && view !== "voice" && compactViews.dataset.section !== section) {
     compactViews.dataset.section = section;
     const options = careers
-      ? ["sprint", "linkedin", "applied", "external", "roles", "audit"].map((key) => [key, key === "sprint" ? "Overview" : pageInfo[key][0]])
+      ? ["sprint", "linkedin", "applied", "responses", "external", "roles", "audit"].map((key) => [key, key === "sprint" ? "Overview" : pageInfo[key][0]])
       : Object.entries(communityViews);
     compactViews.replaceChildren(...options.map(([key, label]) => {
       const link = el("a", label, "view");
@@ -1909,7 +2010,7 @@ function render() {
   });
   const from = Object.hasOwn(pageInfo, backTo) ? backTo : isCommunityView() && view !== "community" ? "community" : "sprint";
   const back = byId("back-view");
-  back.hidden = view === "sprint" && !backTo;
+  back.hidden = !focusedRole && !focusedPerson && (!isCommunityView() || view === "community");
   back.textContent = "← Back to " + ({ sprint: "Overview", people: "Outreach", community: "Community" }[from]
     || communityViews[from] || pageInfo[from][0]);
   byId("view-title").textContent = pageInfo[view][0];
@@ -1918,7 +2019,8 @@ function render() {
   byId("clear-filters").hidden = Object.entries(defaultViewState[view]).every(([key, value]) => value === selection[key]);
   byId("notice").hidden = true;
   if (simple) {
-    if (view !== "sprint") renderWorkspaceSection();
+    if (view === "responses") renderResponses();
+    else if (view !== "sprint") renderWorkspaceSection();
     else if (payload) renderSprint();
     return;
   }
@@ -2000,6 +2102,7 @@ async function refresh(manual = false) {
   refreshing = true;
   byId("compact-refresh").disabled = true;
   if (isCommunityView() || view === "voice") refreshCommunity();
+  if (view === "responses") refreshResponses();
   try {
     const version = progressVersion;
     const read = async (path) => {

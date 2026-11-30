@@ -7,7 +7,7 @@ import re
 import sqlite3
 import unicodedata
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from pathlib import Path
 from threading import Lock
@@ -49,6 +49,17 @@ PROOF_PREFIX = "/confirmation/"
 PROOF_FILENAME = re.compile(r"[a-z0-9][a-z0-9_.-]{0,127}\.(?:png|jpe?g|webp)", re.I)
 VOICE_PREFIX = "/voice-media/"
 VOICE_FILENAME = re.compile(r"[a-z0-9][a-z0-9_.-]{0,127}\.(?:png|jpe?g|webp|mp4)", re.I)
+RESPONSES_FILE = "uae-job-hunt/responses.csv"
+RESPONSE_FIELDS = {"role_url", "response_status", "checked_at"}
+RESPONSE_STATES = {"application_received", "assessment_invited", "interview_invited", "action_needed",
+                   "in_progress", "not_this_time", "no_response", "unclear"}
+RESPONSE_WITHOUT_EMAIL = {"no_response", "unclear"}
+RESPONSE_ACTION_STATES = {"assessment_invited", "interview_invited", "action_needed"}
+RESPONSE_DEADLINE = re.compile(
+    r"\b(?:complete|finish|submit|respond|reply|schedule|book)\b[^.!?\n]{0,90}?\bwithin\s+"
+    r"(\d{1,3}\s+(?:(?:business|calendar)\s+)?(?:days?|hours?|minutes?))\s+(?:of|after)\s+"
+    r"(?:receiving\s+)?(?:this|the)\s+(?:email|message|notice)\b", re.I
+)
 
 
 def safe_url(raw):
@@ -530,6 +541,93 @@ def submitted_answers(roles, rows):
         role["submitted_answers"] = list(by_role[role["id"]].values()) if has_submission else []
 
 
+def gmail_message_url(raw):
+    url = urlsplit(safe_url(raw))
+    if url.netloc == "mail.google.com" and re.fullmatch(r"/mail/(?:u/\d+/)?", url.path) and not url.query:
+        fragment = urlsplit(raw).fragment
+        if re.fullmatch(r"(?:all|inbox)/[A-Za-z0-9]+", fragment):
+            return urlunsplit(url._replace(fragment=fragment))
+    return ""
+
+
+def response_action(row, status, excerpt, summary):
+    raw = row.get("action_required", "").strip()
+    if status not in RESPONSE_ACTION_STATES and token(raw) not in {"true", "yes"}:
+        return {}
+    if token(raw) in {"", "yes", "true", "no", "false", "none", "n/a"}:
+        next_step = summary
+    else:
+        next_step = audit_text(raw)[:400]
+    intervals = {" ".join(match.lower().split()) for match in RESPONSE_DEADLINE.findall(excerpt)}
+    if len(intervals) != 1:
+        return {"next_step": next_step}
+    interval = intervals.pop()
+    deadline = {"deadline": f"Within {interval} of receiving the email"}
+    amount, *words = interval.split()
+    email_at = row.get("email_date", "")
+    if "business" not in words and "T" in email_at and re.search(r"(?:Z|[+-]\d{2}:\d{2})\Z", email_at):
+        received = audit_time({"at": email_at})
+        if received != datetime.min.replace(tzinfo=timezone.utc):
+            unit = words[-1].rstrip("s") + "s"
+            try:
+                deadline["deadline_at"] = (received.astimezone(timezone.utc) + timedelta(**{unit: int(amount)})).isoformat()
+            except OverflowError:
+                pass
+    return {"next_step": next_step, **deadline}
+
+
+def application_responses(roles, rows, events):
+    marked_applied = {}
+    for event in events:
+        if event.get("step") == "easy_apply":
+            marked_applied[event["role_id"]] = event["checked"]
+    applied = [role for role in roles if role["status"] in {"submitted", "applied"} or role["submitted_at"]
+               or marked_applied.get(role["id"])]
+    ids = {role["id"] for role in applied}
+    key_for = evidence_role_lookup(roles)
+    minimum = datetime.min.replace(tzinfo=timezone.utc)
+    latest = {}
+    last_check = ""
+    for row in rows:
+        key = key_for(row["role_url"])
+        status = token(row["response_status"])
+        checked = audit_time({"at": row["checked_at"]})
+        received = audit_time({"at": row.get("email_date", "")})
+        gmail_url = gmail_message_url(row.get("gmail_url", ""))
+        subject = audit_text(row.get("email_subject", ""))[:250]
+        excerpt = audit_text(row.get("email_excerpt", ""))[:1600]
+        summary = audit_text(row.get("response_summary", ""))[:400]
+        if key not in ids or status not in RESPONSE_STATES or checked == minimum:
+            continue
+        has_email = status not in RESPONSE_WITHOUT_EMAIL
+        if has_email and (received == minimum or not (gmail_url or (subject and excerpt))):
+            continue
+        if checked > audit_time({"at": last_check}):
+            last_check = row["checked_at"]
+        # A later scan with no new match must not erase a verified response.
+        order = (received if has_email else minimum, checked)
+        if key in latest and order <= latest[key][0]:
+            continue
+        latest[key] = (order, {"status": status,
+                               **({"at": row["email_date"], "subject": subject, "excerpt": excerpt,
+                                   "sender": audit_text(row.get("email_from", ""))[:200], "gmail_url": gmail_url,
+                                   "summary": summary, **response_action(row, status, excerpt, summary)}
+                                  if has_email else {})})
+    applied.sort(key=lambda r: (latest.get(r["id"], ((minimum, minimum), {}))[0][0],
+                                r["submitted_at"], r["id"]), reverse=True)
+    return {"state": "ready", "checked_at": last_check, "roles": [
+        {field: role[field] for field in ("id", "company", "title")} | latest.get(role["id"], (None, {"status": "not_checked"}))[1]
+        for role in applied
+    ]}
+
+
+def response_statuses(snapshot):
+    visible = {"id", "company", "title", "status", "at", "deadline", "deadline_at"}
+    return {"state": snapshot["state"], "checked_at": snapshot["checked_at"], "email_evidence_hidden": True, "roles": [
+        {key: value for key, value in role.items() if key in visible} for role in snapshot["roles"]
+    ]}
+
+
 def application_audit(roles, rows, directory):
     by_id = {role["id"]: role for role in roles}
     key_for = evidence_role_lookup(roles)
@@ -836,6 +934,21 @@ def application(environ, start_response):
     elif method not in {"GET", "HEAD"}:
         status, body = "405 Method Not Allowed", b"Read-only tracker"
         headers.append(("Allow", "GET, HEAD"))
+    elif path in {"/api/responses", "/api/response-statuses"}:
+        kind = "application/json; charset=utf-8"
+        statuses_only = path == "/api/response-statuses"
+        if statuses_only or os.environ.get("WORKSPACE_PRIVATE_RESPONSES") == "1":
+            try:
+                source = store.root / RESPONSES_FILE
+                rows = read_rows(source, RESPONSE_FIELDS)
+                data = application_responses(store.read()["roles"], rows, progress.read())
+                if statuses_only:
+                    data = response_statuses(data)
+                status, body = "200 OK", json.dumps(data, ensure_ascii=False).encode()
+            except FileNotFoundError:
+                status, body = "200 OK", b'{"state":"pending"}'
+            except (OSError, ValueError, csv.Error, sqlite3.Error):
+                status, body = "503 Service Unavailable", b'{"error":"Email updates are temporarily unavailable."}'
     elif path == "/api/tracker":
         kind = "application/json; charset=utf-8"
         try:

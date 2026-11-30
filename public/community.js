@@ -535,7 +535,7 @@ function cityResearch(plan) {
   const filters = el("div", "", "research-filters");
   filters.append(communityFilter("Format", categories, "category"), communityFilter("City", cities, "city"));
   const inspiration = el("details", "", "community-detail workspace-block");
-  rememberDisclosure(inspiration, "research:benchmark", true);
+  rememberDisclosure(inspiration, "research:benchmark");
   inspiration.append(el("summary", "Other-city benchmarks · " + benchmarks.length), filters);
   const rows = benchmarks.filter((entry) => (!category || entry.category === category) && (!city || entry.city === city));
   const gallery = el("div", "", "community-cards");
