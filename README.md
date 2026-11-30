@@ -11,7 +11,7 @@ JOB_HUNTER_DATA=/path/to/files .venv/bin/waitress-serve --listen=127.0.0.1:8765 
 python -m unittest discover -s tests -v
 ```
 
-The application defaults to the bot's shared memory `files` directory. It never exposes the CSVs themselves, contact email addresses, or private application/outreach notes. Only put shareable text in `result_summary` and `linkedin-prep.csv`: everyone with app access can read those fields. Use placeholders for personal answers rather than copying private information into the app.
+The application defaults to the bot's shared memory `files` directory. It never exposes the CSVs themselves, contact email addresses, private notes, or applicant form answers. People with app access can read the explicitly supported outreach drafts, outcome summaries and LinkedIn prep. Use placeholders for sensitive personal answers.
 
 ## Refresh
 
@@ -21,7 +21,7 @@ The server detects updated files on the next request. The page checks every minu
 | --- | --- |
 | `uae-job-hunt/roles-seen.csv` | Role, employer, source, fit, posting link |
 | `uae-job-hunt/people.csv` | LinkedIn profiles and related roles |
-| `outreach/outreach_tracker.csv` | Outreach status |
+| `outreach/outreach_tracker.csv` | Outreach status and optional `linkedin_note,email_subject,email_body`; drafts join by `role_url` or a unique company and related role. Named recipients need a direct LinkedIn profile. |
 | `uae-job-hunt/applications.csv` (optional) | `role_url,apply_channel,status,submitted_at,notes`; optional `employer_url` for a verified employer posting, `apply_url` for another known destination, `route_verified` (yes/no), and shareable `result_summary` |
 | `uae-job-hunt/linkedin-prep.csv` (optional) | `role_url,question,suggested_answer,question_status`; one row per question, `likely` or `confirmed` |
 

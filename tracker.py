@@ -3,6 +3,8 @@ import json
 import mimetypes
 import os
 import re
+import unicodedata
+from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 from threading import Lock
@@ -27,6 +29,7 @@ CHANNELS = {"linkedin_easy_apply": "linkedin", "linkedin_redirect": "external", 
 CONTACT_TYPES = {
     "hiring_mgr": "Hiring manager", "cfo_mentor": "CFO / mentor", "recruiter": "Recruiter"
 }
+UNNAMED = {"", "not found", "unknown", "not disclosed", "n/a"}
 
 
 def safe_url(raw):
@@ -174,7 +177,7 @@ def contact_data(people, outreach):
     missing = set()
     for row in [*people, *outreach]:
         name = row["person"]
-        if name.casefold() in {"", "not found", "unknown", "not disclosed", "n/a"}:
+        if name.casefold() in UNNAMED:
             continue
         company = row.get("company", "")
         identity = (name.casefold(), company.casefold())
@@ -208,6 +211,54 @@ def contact_data(people, outreach):
     return sorted(contacts.values(), key=lambda c: (c["inactive"], c["company"].casefold(), c["name"].casefold())), len(missing)
 
 
+def label_key(value):
+    return " ".join(re.findall(r"\w+", unicodedata.normalize("NFKC", value).casefold()))
+
+
+def role_outreach(roles, contacts, outreach):
+    by_id = {role["id"]: role for role in roles}
+    by_label = defaultdict(list)
+    for role in roles:
+        role["outreach_drafts"] = []
+        by_label[(label_key(role["company"]), label_key(role["title"]))].append(role)
+    profiles = defaultdict(set)
+    for contact in contacts:
+        if not contact["inactive"]:
+            profiles[(label_key(contact["company"]), label_key(contact["name"]))].add(contact["url"])
+
+    for row in outreach:
+        if token(row.get("status(drafted/sent/replied/call/no_reply)") or row.get("status", "")) == "not_pursuing":
+            continue
+        if row.get("title", "").casefold().startswith("former "):
+            continue
+        fields = {key: row.get(key, "") for key in ("linkedin_note", "email_subject", "email_body")}
+        if not any(fields.values()):
+            continue
+        company = label_key(row.get("company", ""))
+        candidates = by_label.get((company, label_key(row.get("related_role", ""))), [])
+        role = by_id.get(role_key(row.get("role_url")))
+        if role is None and len(candidates) == 1:
+            role = candidates[0]
+        if role is None:
+            continue
+        named = row["person"].casefold() not in UNNAMED
+        url = profile_url(row["linkedin_url"])
+        if named and not url:
+            matches = profiles.get((company, label_key(row["person"])), ())
+            if len(matches) == 1:
+                url = next(iter(matches))
+        if named and not url:
+            continue
+        role["outreach_drafts"].append({
+            **fields,
+            "name": row["person"] if named else "",
+            "title": row.get("title", "") if named else "",
+            "url": url if named else "",
+        })
+    for role in roles:
+        role["outreach_drafts"].sort(key=lambda draft: not draft["name"])
+
+
 class Store:
     def __init__(self, root):
         self.root = root
@@ -235,6 +286,7 @@ class Store:
                     }
                     roles = roles_data(rows["roles"], rows["applications"], rows["linkedin_prep"])
                     contacts, missing = contact_data(rows["people"], rows["outreach"])
+                    role_outreach(roles, contacts, rows["outreach"])
                     self.payload = {
                         "roles": roles, "contacts": contacts, "missing_profiles": missing,
                         "source_synced_at": datetime.fromtimestamp(

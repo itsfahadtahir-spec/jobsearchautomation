@@ -124,6 +124,27 @@ class TrackerTest(unittest.TestCase):
         self.assertEqual(contact["roles"], [{"title": "Analyst", "status": "drafted"}])
         self.assertNotIn("private@example.test", json.dumps(result))
 
+    def test_outreach_drafts_are_scoped_to_the_matching_role_and_verified_profile(self):
+        self.write("outreach", [
+            {"person": "J. Example", "company": "ACME", "related_role": "Analyst",
+             "linkedin_url": "", "linkedin_note": "Connection note", "email_subject": "Hello",
+             "email_body": "Draft email", "email": "private@example.test", "notes": "private notes"},
+            {"person": "not found", "company": "Acme", "related_role": "Analyst",
+             "linkedin_url": "", "email_body": "Unassigned template"},
+            {"person": "Unknown Link", "company": "Acme", "related_role": "Analyst",
+             "linkedin_url": "", "email_body": "Do not expose an unverified person"},
+            {"person": "J. Example", "company": "Other company", "related_role": "Analyst",
+             "linkedin_url": "https://www.linkedin.com/in/example", "email_body": "Wrong role"},
+        ])
+        roles = self.roles()
+        self.assertFalse(roles["Finance Manager"]["outreach_drafts"])
+        linked, unassigned = roles["Analyst"]["outreach_drafts"]
+        self.assertEqual((linked["name"], linked["url"]), ("J. Example", "https://www.linkedin.com/in/example"))
+        self.assertEqual((linked["linkedin_note"], linked["email_subject"], linked["email_body"]),
+                         ("Connection note", "Hello", "Draft email"))
+        self.assertEqual((unassigned["name"], unassigned["url"]), ("", ""))
+        self.assertNotIn("private", json.dumps(roles))
+
     def test_former_contact_stays_out_of_active_outreach(self):
         self.write("people", [{"person": "J. Example", "company": "Acme", "title": "Former recruiter", "linkedin_url": "https://linkedin.com/in/example"}])
         self.assertTrue(self.store.read()["contacts"][0]["inactive"])
@@ -147,6 +168,8 @@ class TrackerTest(unittest.TestCase):
             tracker.application({"PATH_INFO": "/api/tracker", "REQUEST_METHOD": "POST"}, start)
             self.assertEqual(status[-1], "405 Method Not Allowed")
             tracker.application({"PATH_INFO": "/uae-job-hunt/people.csv", "REQUEST_METHOD": "GET"}, start)
+            self.assertEqual(status[-1], "404 Not Found")
+            tracker.application({"PATH_INFO": "/applicant-answers.json", "REQUEST_METHOD": "GET"}, start)
             self.assertEqual(status[-1], "404 Not Found")
 
 

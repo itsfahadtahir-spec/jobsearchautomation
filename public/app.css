@@ -133,6 +133,18 @@ h2 { font-size: 22px; font-weight: 720; letter-spacing: -.035em; line-height: 1.
 .prep-actions { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 12px; }
 .prep-actions .action { margin-left: auto; }
 .question .button { margin-top: 7px; min-height: 30px; }
+.draft-toggle { display: flex; margin: 6px 0 0 auto; white-space: nowrap; min-height: 30px; }
+.table .draft-row td { padding: 12px 18px; text-align: left; background: var(--soft); }
+.draft-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 10px; }
+.outreach-draft { border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius); padding: 12px; }
+.draft-head { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 8px; }
+.draft-field { border-top: 1px solid var(--border); margin-top: 9px; padding-top: 9px; }
+.draft-field-title { font-weight: 660; font-size: 12px; }
+.draft-field .button { min-height: 30px; }
+.draft-text { margin-top: 6px; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.nested-drafts { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 10px; }
+.nested-drafts > summary { font-weight: 650; cursor: pointer; color: var(--link); }
+.nested-drafts .draft-list { padding-top: 10px; }
 .empty { border-top: 1px solid var(--border); padding: 36px 18px; text-align: center; color: var(--text-muted); }
 .footer { display: flex; justify-content: space-between; gap: 10px; padding-block: 19px 27px; color: var(--text-muted); font-size: 12px; }
 .skip, .visually-hidden { position: absolute; padding: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -156,6 +168,8 @@ h2 { font-size: 22px; font-weight: 720; letter-spacing: -.035em; line-height: 1.
   .table td, .table td:first-child, .table td:last-child { padding: 0; border: 0; width: auto; text-align: left; }
   .table td:first-child, .table td:last-child { grid-column: 1 / -1; }
   .table td[data-label]::before { content: attr(data-label); display: block; color: var(--text-muted); font-size: 10px; margin-bottom: 2px; }
+  .table .draft-row { grid-template-columns: 1fr; padding: 0; }
+  .draft-toggle { margin-left: 0; }
 }
 @media (max-width: 435px) {
   .shell { width: calc(100% - 28px); }

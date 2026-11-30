@@ -28,6 +28,7 @@ let payload = null;
 let refreshing = false;
 let openPrep = null;
 const reviewed = new Set();
+const expandedDrafts = new Set();
 try {
   for (const id of JSON.parse(localStorage.getItem("job-hunter-prep-reviewed") || "[]")) reviewed.add(id);
 } catch {}
@@ -139,12 +140,12 @@ function recordReview(id, button, label) {
   }
 }
 
-async function copyDraft(answer, button, text) {
+async function copyField(value, button, text, label, feedback = "Copied to clipboard.") {
   try {
-    await navigator.clipboard.writeText(answer);
+    await navigator.clipboard.writeText(value);
     button.textContent = "Copied";
-    byId("feedback").textContent = "Draft copied. Check it and replace any placeholders before submitting.";
-    window.setTimeout(() => { button.textContent = "Copy draft"; }, 1800);
+    byId("feedback").textContent = feedback;
+    window.setTimeout(() => { button.textContent = label; }, 1800);
   } catch {
     const range = document.createRange();
     range.selectNodeContents(text);
@@ -154,6 +155,75 @@ async function copyDraft(answer, button, text) {
     button.textContent = "Draft selected";
     byId("feedback").textContent = "Clipboard unavailable. Copy the selected draft manually.";
   }
+}
+
+function draftFields(draft) {
+  const box = el("article", "", "outreach-draft");
+  const header = el("div", "", "draft-head");
+  const recipient = el("div");
+  const name = draft.name || "Unassigned draft";
+  recipient.append(el("span", name, "name"));
+  if (draft.title || !draft.name) {
+    recipient.append(el("span", draft.title || "No verified recipient yet. Review before sending.", "detail"));
+  }
+  header.append(recipient);
+  if (draft.url) header.append(action("LinkedIn profile", draft.url, name));
+  box.append(header);
+  for (const [key, field, copyLabel] of [
+    ["linkedin_note", "LinkedIn note", "Copy note"],
+    ["email_subject", "Email subject", "Copy subject"],
+    ["email_body", "Email body", "Copy email body"],
+  ]) {
+    if (!draft[key]) continue;
+    const block = el("div", "", "draft-field");
+    const bar = el("div", "", "draft-head");
+    const copy = el("button", copyLabel, "button");
+    copy.type = "button";
+    copy.setAttribute("aria-label", copyLabel + " for " + name);
+    const text = el("p", draft[key], "draft-text");
+    copy.addEventListener("click", () => copyField(draft[key], copy, text, copyLabel));
+    bar.append(el("span", field, "draft-field-title"), copy);
+    block.append(bar, text);
+    box.append(block);
+  }
+  return box;
+}
+
+function showDrafts(pane, drafts) {
+  if (!pane.childElementCount) pane.append(...drafts.map(draftFields));
+}
+
+function draftCount(role) {
+  const count = role.outreach_drafts?.length || 0;
+  return count + (count === 1 ? " outreach draft" : " outreach drafts");
+}
+
+function roleRows(role, index) {
+  const row = roleRow(role);
+  if (!role.outreach_drafts?.length) return [row];
+  const draftRow = el("tr", "", "draft-row");
+  draftRow.id = "role-drafts-" + index;
+  const pane = el("div", "", "draft-list");
+  const detailCell = cell(pane);
+  detailCell.colSpan = row.cells.length;
+  draftRow.append(detailCell);
+  draftRow.hidden = !expandedDrafts.has(role.id);
+  if (!draftRow.hidden) showDrafts(pane, role.outreach_drafts);
+  const button = el("button", draftCount(role), "button draft-toggle");
+  button.type = "button";
+  button.setAttribute("aria-controls", draftRow.id);
+  button.setAttribute("aria-expanded", !draftRow.hidden);
+  button.addEventListener("click", () => {
+    draftRow.hidden = !draftRow.hidden;
+    if (draftRow.hidden) expandedDrafts.delete(role.id);
+    else {
+      expandedDrafts.add(role.id);
+      showDrafts(pane, role.outreach_drafts);
+    }
+    button.setAttribute("aria-expanded", !draftRow.hidden);
+  });
+  row.lastElementChild.append(button);
+  return [row, draftRow];
 }
 
 function prepCard(role) {
@@ -170,7 +240,9 @@ function prepCard(role) {
   saved.hidden = !reviewed.has(role.id);
   const chevron = el("span", "", "prep-chevron");
   chevron.setAttribute("aria-hidden", "true");
-  state.append(saved, el("span", isSubmitted(role) ? "Submitted" : routes[role.route], "tag " + (isSubmitted(role) ? "submitted" : role.route)), chevron);
+  state.append(saved, el("span", isSubmitted(role) ? "Submitted" : routes[role.route], "tag " + (isSubmitted(role) ? "submitted" : role.route)));
+  if (role.outreach_drafts?.length) state.append(el("span", role.outreach_drafts.length + (role.outreach_drafts.length === 1 ? " draft" : " drafts"), "tag"));
+  state.append(chevron);
   head.append(who, state);
 
   const content = el("div", "", "prep-body");
@@ -198,7 +270,9 @@ function prepCard(role) {
         const copy = el("button", "Copy draft", "button");
         copy.type = "button";
         copy.setAttribute("aria-label", "Copy draft for: " + entry.question);
-        copy.addEventListener("click", () => copyDraft(entry.answer, copy, text));
+        copy.addEventListener("click", () => copyField(
+          entry.answer, copy, text, "Copy draft", "Draft copied. Check it and replace any placeholders before submitting."
+        ));
         item.append(text, copy);
       } else {
         item.append(el("p", "No suggested answer logged.", "detail"));
@@ -216,6 +290,20 @@ function prepCard(role) {
   const linkLabel = isSubmitted(role) ? "View posting" : role.route === "linkedin" ? "Apply on LinkedIn" : "Check on LinkedIn";
   actions.append(action(linkLabel, role.linkedin_url, role.title));
   content.append(actions);
+  if (role.outreach_drafts?.length) {
+    const details = el("details", "", "nested-drafts");
+    const pane = el("div", "", "draft-list");
+    details.append(el("summary", draftCount(role)), pane);
+    details.open = expandedDrafts.has(role.id);
+    if (details.open) showDrafts(pane, role.outreach_drafts);
+    details.addEventListener("toggle", () => {
+      if (details.open) {
+        expandedDrafts.add(role.id);
+        showDrafts(pane, role.outreach_drafts);
+      } else expandedDrafts.delete(role.id);
+    });
+    content.append(details);
+  }
   card.append(head, content);
   return card;
 }
@@ -338,7 +426,7 @@ function render() {
     header.append(th);
   }
   const body = table.createTBody();
-  body.append(...rows.map(people ? contactRow : roleRow));
+  body.append(...(people ? rows.map(contactRow) : rows.flatMap(roleRows)));
   byId("records").replaceChildren(table);
 }
 
