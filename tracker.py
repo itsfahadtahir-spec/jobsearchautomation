@@ -15,7 +15,9 @@ FILES = {
     "people": ("uae-job-hunt/people.csv", {"person", "linkedin_url"}),
     "outreach": ("outreach/outreach_tracker.csv", {"person", "linkedin_url"}),
     "applications": ("uae-job-hunt/applications.csv", {"apply_channel", "status"}),
+    "linkedin_prep": ("uae-job-hunt/linkedin-prep.csv", {"role_url", "question"}),
 }
+OPTIONAL_FILES = {"applications", "linkedin_prep"}
 ASSETS = {"/": "index.html", **{
     f"/{name}": name for name in (
         "app.css", "app.js", "icon.svg", "icon-192.png", "icon-512.png", "manifest.webmanifest"
@@ -80,12 +82,22 @@ def token(value):
     return re.sub(r"[^a-z0-9]+", "_", value.casefold()).strip("_")
 
 
-def roles_data(rows, applications):
+def roles_data(rows, applications, linkedin_prep=()):
     outcomes = {}
     for row in applications:
         key = role_key(row.get("role_url") or row.get("role url") or row.get("url"))
         if key:
             outcomes[key] = row
+    prep = {}
+    for row in linkedin_prep:
+        key = role_key(row["role_url"])
+        question = row["question"]
+        if key and question:
+            prep.setdefault(key, {})[question.casefold()] = {
+                "question": question,
+                "answer": row.get("suggested_answer", ""),
+                "confirmed": token(row.get("question_status", "")) == "confirmed",
+            }
 
     results = {}
     for row in rows:
@@ -95,26 +107,53 @@ def roles_data(rows, applications):
             continue
         outcome = outcomes.get(key, {})
         channel = token(outcome.get("apply_channel", ""))
-        apply_url = safe_url(outcome.get("apply_url") or row.get("apply_url"))
+        employer_url = safe_url(outcome.get("employer_url") or row.get("employer_url"))
+        if employer_url and is_linkedin(urlsplit(employer_url).hostname or ""):
+            employer_url = ""
+        apply_url = employer_url or safe_url(outcome.get("apply_url") or row.get("apply_url"))
         linkedin_post = is_linkedin(urlsplit(url).hostname or "")
         route = CHANNELS.get(channel, "check" if linkedin_post else "external")
+        verified = token(outcome.get("route_verified", ""))
+        if route == "linkedin" and (
+            verified in {"no", "false", "unverified", "not_checked"}
+            or (not verified and re.search(r"not (?:yet )?(?:checked|verified|confirmed)|unverified",
+                                           outcome.get("notes", ""), re.IGNORECASE))
+        ):
+            route = "check"
         if route == "check" and apply_url and not is_linkedin(urlsplit(apply_url).hostname or ""):
             route = "external"
+        source = row.get("source", "")
+        if route == "external" and not linkedin_post and source.casefold() in {
+            "employer careers", "workable (employer)"
+        }:
+            employer_url = employer_url or url
         if route == "external" and linkedin_post and not apply_url:
             action_url = url
             action_label = "Open LinkedIn listing"
         else:
-            action_url = apply_url or url
+            action_url = employer_url or apply_url or url
             action_label = {
-                "linkedin": "Apply on LinkedIn", "external": "Open application", "check": "Check on LinkedIn"
+                "linkedin": "Apply on LinkedIn",
+                "external": "Open application destination" if apply_url else "View source listing",
+                "check": "Check on LinkedIn",
             }[route]
+            if route == "external" and employer_url:
+                action_label = "Open employer listing"
         status = token(outcome.get("status", ""))
+        if route == "external" and status == "listed_for_fahad":
+            status = "needs_route_review"
+        linkedin_url = action_url if is_linkedin(urlsplit(action_url).hostname or "") else ""
+        if route == "linkedin" and not linkedin_url:
+            route = "check"
         results[key] = {
-            "title": row["title"], "company": row.get("company", ""),
+            "id": key, "title": row["title"], "company": row.get("company", ""),
             "location": row.get("location", ""), "posted": row.get("posted", ""),
-            "source": row.get("source", ""), "fit": row.get("seniority_fit", "").lower(),
+            "source": source, "fit": row.get("seniority_fit", "").lower(),
             "route": route, "status": status, "submitted_at": outcome.get("submitted_at", ""),
             "url": action_url, "listing_url": url, "action_label": action_label,
+            "employer_url": employer_url, "result_summary": outcome.get("result_summary", ""),
+            "linkedin_url": linkedin_url if route in {"linkedin", "check"} else "",
+            "questions": list(prep.get(key, {}).values()) if route in {"linkedin", "check"} else [],
         }
     return sorted(results.values(), key=lambda r: (
         r["posted"][:10] if re.match(r"\d{4}-\d{2}-\d{2}", r["posted"]) else "",
@@ -184,7 +223,7 @@ class Store:
                     try:
                         stats[name] = (self.root / relative).stat()
                     except FileNotFoundError:
-                        if name != "applications":
+                        if name not in OPTIONAL_FILES:
                             raise
                 signature = tuple(
                     (key, stat.st_ino, stat.st_mtime_ns, stat.st_size) for key, stat in stats.items()
@@ -194,7 +233,7 @@ class Store:
                         name: read_rows(self.root / relative, fields) if name in stats else []
                         for name, (relative, fields) in FILES.items()
                     }
-                    roles = roles_data(rows["roles"], rows["applications"])
+                    roles = roles_data(rows["roles"], rows["applications"], rows["linkedin_prep"])
                     contacts, missing = contact_data(rows["people"], rows["outreach"])
                     self.payload = {
                         "roles": roles, "contacts": contacts, "missing_profiles": missing,

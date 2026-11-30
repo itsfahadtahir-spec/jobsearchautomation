@@ -3,17 +3,34 @@
 const byId = (id) => document.getElementById(id);
 const routes = { linkedin: "LinkedIn Easy Apply", external: "External application", check: "Route not checked" };
 const queues = { all: "All routes", linkedin: "Apply on LinkedIn", external: "External applications", check: "Route not checked" };
+const prepGroups = { all: "All LinkedIn roles", linkedin: "Confirmed Easy Apply", check: "Route not checked", reviewed: "Reviewed on this device" };
 const contactGroups = { active: "Active contacts", "Hiring manager": "Hiring managers", Recruiter: "Recruiters", "CFO / mentor": "CFOs / mentors", inactive: "Not pursuing" };
 const fitLabels = { strong: "Strong", ok: "Good", stretch: "Stretch" };
-const stateLabels = { no_reply: "No reply", not_pursuing: "Not pursuing", submitted: "Submitted", applied: "Submitted" };
+const stateLabels = { no_reply: "No reply", not_pursuing: "Not pursuing", submitted: "Submitted", applied: "Submitted", listed_for_fahad: "In your queue", needs_route_review: "Needs route review" };
 const dubaiTime = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Dubai", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false,
 });
 
-const viewState = { roles: { query: "", category: "all", status: "all", fit: "all" }, people: { query: "", category: "active" } };
-let view = "roles";
+const viewState = {
+  linkedin: { query: "", category: "all" },
+  external: { query: "", category: "all", status: "all", fit: "all" },
+  roles: { query: "", category: "all", status: "all", fit: "all" },
+  people: { query: "", category: "active" },
+};
+const pageInfo = {
+  linkedin: ["LinkedIn apply", "Review likely questions, copy a draft, then open LinkedIn to apply yourself."],
+  external: ["External applications", "See the employer listing when confirmed, plus the result of any attempt."],
+  roles: ["All roles", "Browse listings by application route, status and fit."],
+  people: ["People & outreach", "Find hiring managers, recruiters and mentors, and see the latest outreach status."],
+};
+let view = "linkedin";
 let payload = null;
 let refreshing = false;
+let openPrep = null;
+const reviewed = new Set();
+try {
+  for (const id of JSON.parse(localStorage.getItem("job-hunter-prep-reviewed") || "[]")) reviewed.add(id);
+} catch {}
 
 function el(tag, text, className) {
   const node = document.createElement(tag);
@@ -61,14 +78,17 @@ function roleRow(role) {
   const who = cell(el("span", role.title, "name"));
   who.append(el("span", [role.company, role.location].filter(Boolean).join(" · "), "detail"));
   const route = cell(el("span", routes[role.route], "tag " + role.route), "Application route");
-  route.append(el("span", role.source, "detail"));
+  route.append(el("span", role.route === "external"
+    ? (role.employer_url ? "Employer listing" : "Employer link not confirmed")
+    : role.source, "detail"));
   const status = recordedStatus(role);
   const progress = cell(el("span", statusName(status), "tag " + (isSubmitted(role) ? "submitted" : "")), "Status");
   if (role.submitted_at) progress.append(el("span", role.submitted_at, "detail"));
+  if (role.result_summary) progress.append(el("span", role.result_summary, "detail"));
   const posted = cell(el("span", role.posted || "Not shown", "posted"), "Posted");
   const fit = cell(el("span", fitLabels[role.fit] || "Not rated", "tag " + (fitLabels[role.fit] ? role.fit : "")), "Fit");
   const label = isSubmitted(role) ? "View posting" : role.action_label;
-  row.append(who, route, progress, posted, fit, cell(action(label, isSubmitted(role) ? role.listing_url : role.url, role.title)));
+  row.append(who, route, progress, posted, fit, cell(action(label, isSubmitted(role) ? (role.employer_url || role.listing_url) : role.url, role.title)));
   return row;
 }
 
@@ -101,21 +121,168 @@ function optionList(select, options, selected) {
   select.value = selected;
 }
 
+function recordReview(id, button, label) {
+  if (reviewed.has(id)) reviewed.delete(id);
+  else reviewed.add(id);
+  try {
+    localStorage.setItem("job-hunter-prep-reviewed", JSON.stringify([...reviewed]));
+  } catch {}
+  button.textContent = reviewed.has(id) ? "Undo reviewed" : "Mark prep reviewed";
+  label.textContent = reviewed.has(id) ? "Reviewed" : "";
+  label.hidden = !reviewed.has(id);
+  byId("feedback").textContent = reviewed.has(id) ? "Prep marked reviewed on this device." : "Prep marked not reviewed.";
+  if (viewState.linkedin.category === "reviewed") {
+    render();
+    byId("category").focus();
+  } else {
+    updatePrepProgress();
+  }
+}
+
+async function copyDraft(answer, button, text) {
+  try {
+    await navigator.clipboard.writeText(answer);
+    button.textContent = "Copied";
+    byId("feedback").textContent = "Draft copied. Check it and replace any placeholders before submitting.";
+    window.setTimeout(() => { button.textContent = "Copy draft"; }, 1800);
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    button.textContent = "Draft selected";
+    byId("feedback").textContent = "Clipboard unavailable. Copy the selected draft manually.";
+  }
+}
+
+function prepCard(role) {
+  const card = el("details", "", "prep-card");
+  card.name = "linkedin-prep";
+  card.dataset.roleId = role.id;
+  card.open = openPrep === role.id;
+  const head = el("summary");
+  head.addEventListener("click", () => { openPrep = card.open ? null : role.id; });
+  const who = el("div");
+  who.append(el("span", role.title, "name"), el("span", [role.company, role.location].filter(Boolean).join(" · "), "detail"));
+  const state = el("span", "", "card-state");
+  const saved = el("span", "Reviewed", "tag strong");
+  saved.hidden = !reviewed.has(role.id);
+  const chevron = el("span", "", "prep-chevron");
+  chevron.setAttribute("aria-hidden", "true");
+  state.append(saved, el("span", isSubmitted(role) ? "Submitted" : routes[role.route], "tag " + (isSubmitted(role) ? "submitted" : role.route)), chevron);
+  head.append(who, state);
+
+  const content = el("div", "", "prep-body");
+  const checklist = el("ol");
+  const instructions = [
+    "Have your current CV and LinkedIn sign-in ready.",
+    role.route === "check"
+      ? "Open the posting and check the button. If it sends you to a company site, leave that application to Job Hunter."
+      : "Check the details LinkedIn pre-fills before you submit.",
+    "Replace placeholders and confirm every answer against the form.",
+  ];
+  checklist.append(...instructions.map((instruction) => el("li", instruction)));
+  content.append(el("h3", "Before you open LinkedIn"), checklist, el("h3", "Screening question prep"));
+  if (!role.questions.length) {
+    content.append(el("p", "No role-specific screening questions have been logged yet. Check the application form for the exact questions.", "detail"));
+  } else {
+    for (const entry of role.questions) {
+      const item = el("div", "", "question");
+      const title = el("div", "", "question-head");
+      title.append(el("p", entry.question, "question-title"),
+        el("span", entry.confirmed ? "Confirmed question" : "Likely question", "tag " + (entry.confirmed ? "strong" : "check")));
+      item.append(title);
+      if (entry.answer) {
+        const text = el("p", entry.answer, "detail");
+        const copy = el("button", "Copy draft", "button");
+        copy.type = "button";
+        copy.setAttribute("aria-label", "Copy draft for: " + entry.question);
+        copy.addEventListener("click", () => copyDraft(entry.answer, copy, text));
+        item.append(text, copy);
+      } else {
+        item.append(el("p", "No suggested answer logged.", "detail"));
+      }
+      content.append(item);
+    }
+  }
+  const actions = el("div", "", "prep-actions");
+  if (!isSubmitted(role)) {
+    const review = el("button", reviewed.has(role.id) ? "Undo reviewed" : "Mark prep reviewed", "button");
+    review.type = "button";
+    review.addEventListener("click", () => recordReview(role.id, review, saved));
+    actions.append(review);
+  }
+  const linkLabel = isSubmitted(role) ? "View posting" : role.route === "linkedin" ? "Apply on LinkedIn" : "Check on LinkedIn";
+  actions.append(action(linkLabel, role.linkedin_url, role.title));
+  content.append(actions);
+  card.append(head, content);
+  return card;
+}
+
+function prepRows() {
+  return payload.roles.filter((r) => r.linkedin_url).sort((a, b) => Number(b.route === "linkedin") - Number(a.route === "linkedin"));
+}
+
+function updatePrepProgress() {
+  const eligible = prepRows().filter((row) => !isSubmitted(row));
+  const total = eligible.filter((row) => reviewed.has(row.id)).length;
+  byId("prep-progress").textContent = total + " of " + eligible.length + " prep reviews on this device";
+  byId("next-prep").disabled = ![...document.querySelectorAll("[data-role-id]")].some((c) =>
+    eligible.some((r) => r.id === c.dataset.roleId && !reviewed.has(r.id))
+  );
+}
+
+function renderPrep(selection) {
+  const rows = prepRows();
+  const visible = rows.filter((r) =>
+    (selection.category === "all" || selection.category === r.route || (selection.category === "reviewed" && reviewed.has(r.id))) &&
+    matches([r.title, r.company, r.location], selection.query)
+  );
+  byId("result-count").textContent = visible.length + (visible.length === 1 ? " role" : " roles");
+  const toolbar = el("div", "", "prep-toolbar");
+  const label = el("p");
+  label.id = "prep-progress";
+  const next = el("button", "Next unreviewed role", "button");
+  next.id = "next-prep";
+  next.type = "button";
+  next.addEventListener("click", () => {
+    const cards = [...document.querySelectorAll("[data-role-id]")];
+    const current = cards.findIndex((c) => c.open);
+    const nextCard = [...cards.slice(current + 1), ...cards.slice(0, current + 1)].find((c) =>
+      visible.some((r) => r.id === c.dataset.roleId && !isSubmitted(r) && !reviewed.has(r.id))
+    );
+    if (!nextCard) return;
+    openPrep = nextCard.dataset.roleId;
+    nextCard.open = true;
+    nextCard.querySelector("summary").focus();
+    nextCard.scrollIntoView({ block: "nearest" });
+  });
+  toolbar.append(label, next);
+  const list = el("div", "", "prep-list");
+  list.append(...visible.map(prepCard));
+  const none = selection.category === "linkedin" && !rows.some((r) => r.route === "linkedin")
+    ? "No Easy Apply buttons have been confirmed. Choose Route not checked to review LinkedIn listings."
+    : "No roles match this filter.";
+  byId("records").replaceChildren(toolbar, visible.length ? list : el("p", none, "empty"));
+  updatePrepProgress();
+}
+
 function render() {
   const people = view === "people";
+  const linkedin = view === "linkedin";
+  const external = view === "external";
   const selection = viewState[view];
-  byId("roles-view").setAttribute("aria-pressed", !people);
-  byId("people-view").setAttribute("aria-pressed", people);
-  byId("view-title").textContent = people ? "People & outreach" : "Roles";
-  byId("view-description").textContent = people
-    ? "Find hiring managers, recruiters and mentors, and see the latest outreach status."
-    : "Browse listings by application route. Only confirmed Easy Apply roles appear in your queue.";
+  document.querySelectorAll("[data-view]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.view === view));
+  byId("view-title").textContent = pageInfo[view][0];
+  byId("view-description").textContent = pageInfo[view][1];
   byId("query").placeholder = people ? "Search name, company, or role" : "Search role, company, or location";
   if (byId("query").value !== selection.query) byId("query").value = selection.query;
-  byId("category-label").textContent = people ? "Show" : "Route";
-  optionList(byId("category"), Object.entries(people ? contactGroups : queues), selection.category);
-  byId("status-filter").hidden = people;
-  byId("fit-filter").hidden = people;
+  byId("category-label").textContent = people || linkedin ? "Show" : "Route";
+  byId("category").closest("label").hidden = external;
+  optionList(byId("category"), Object.entries(people ? contactGroups : linkedin ? prepGroups : queues), selection.category);
+  byId("status-filter").hidden = people || linkedin;
+  byId("fit-filter").hidden = people || linkedin;
   if (!payload) return;
 
   const notice = byId("notice");
@@ -123,6 +290,10 @@ function render() {
   notice.textContent = payload.missing_profiles
     ? payload.missing_profiles + " named " + (payload.missing_profiles === 1 ? "contact is" : "contacts are") + " hidden until a direct LinkedIn profile is available."
     : "";
+  if (linkedin) {
+    renderPrep(selection);
+    return;
+  }
   let rows;
   if (people) {
     rows = payload.contacts.filter((contact) => {
@@ -132,12 +303,13 @@ function render() {
       return matches([contact.name, contact.company, contact.title, contact.type, ...contact.roles.map((role) => role.title)], selection.query);
     });
   } else {
-    const statuses = new Set(payload.roles.map(recordedStatus).filter(Boolean));
+    const candidates = external ? payload.roles.filter((r) => r.route === "external") : payload.roles;
+    const statuses = new Set(candidates.map(recordedStatus).filter(Boolean));
     const options = [["all", "Any status"], ["", "Not logged"], ...[...statuses].sort().map((s) => [s, statusName(s)])];
     if (!options.some(([value]) => value === selection.status)) selection.status = "all";
     optionList(byId("status"), options, selection.status);
     byId("fit").value = selection.fit;
-    rows = payload.roles.filter((r) =>
+    rows = candidates.filter((r) =>
       (selection.category === "all" || r.route === selection.category) &&
       (selection.status === "all" || recordedStatus(r) === selection.status) &&
       (selection.fit === "all" || r.fit === selection.fit) &&
@@ -207,8 +379,9 @@ document.querySelectorAll("[data-view]").forEach((button) => button.addEventList
 }));
 document.querySelectorAll("[data-jump]").forEach((button) => button.addEventListener("click", () => {
   const key = button.dataset.jump;
-  view = key === "people" ? "people" : "roles";
-  Object.assign(viewState[view], { query: "", category: key === "people" ? "active" : key, status: "all", fit: "all" });
+  view = key === "check" ? "linkedin" : key;
+  const category = key === "people" ? "active" : key === "external" ? "all" : key;
+  Object.assign(viewState[view], { query: "", category, status: "all", fit: "all" });
   render();
   byId("workspace").scrollIntoView({ block: "start" });
   byId("query").focus({ preventScroll: true });

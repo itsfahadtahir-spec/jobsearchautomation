@@ -53,12 +53,14 @@
 
     <section id="workspace" aria-labelledby="view-title" class="workspace">
       <div class="navigation" aria-label="Tracker views">
-        <button class="view" id="roles-view" type="button" data-view="roles" aria-pressed="true">Roles</button>
+        <button class="view" id="linkedin-view" type="button" data-view="linkedin" aria-pressed="true">LinkedIn apply</button>
+        <button class="view" id="external-view" type="button" data-view="external" aria-pressed="false">External applications</button>
+        <button class="view" id="roles-view" type="button" data-view="roles" aria-pressed="false">All roles</button>
         <button class="view" id="people-view" type="button" data-view="people" aria-pressed="false">People &amp; outreach</button>
       </div>
       <div class="panel">
         <div class="panel-head">
-          <div><h2 id="view-title">Roles</h2><p id="view-description" class="panel-copy">Browse the job log by application route.</p></div>
+          <div><h2 id="view-title">LinkedIn apply</h2><p id="view-description" class="panel-copy">Get ready for the roles you’re applying to yourself.</p></div>
           <span class="result-count" id="result-count" aria-live="polite"></span>
         </div>
         <div class="filters">
@@ -86,6 +88,7 @@
           </label>
         </div>
         <div id="notice" class="notice" role="status" hidden></div>
+        <p id="feedback" class="visually-hidden" aria-live="polite"></p>
         <div id="records" class="records"></div>
       </div>
     </section>

@@ -79,6 +79,42 @@ class TrackerTest(unittest.TestCase):
         path.unlink()
         self.assertEqual(self.roles()["Finance Manager"]["route"], "check")
 
+    def test_unverified_easy_apply_is_a_checkable_lead_not_a_confirmed_route(self):
+        self.write("applications", [{
+            "role_url": self.linkedin,
+            "apply_channel": "linkedin_easy_apply",
+            "status": "listed_for_fahad",
+            "notes": "Easy Apply vs redirect not checked.",
+        }])
+        role = self.roles()["Finance Manager"]
+        self.assertEqual(role["route"], "check")
+        self.assertEqual(role["linkedin_url"], self.linkedin)
+        self.assertNotIn("not checked", json.dumps(role))
+
+    def test_linkedin_prep_joins_questions_and_does_not_expose_external_rows(self):
+        self.write("linkedin_prep", [
+            {"role_url": "https://www.linkedin.com/jobs/view/123/", "question": "Experience?", "suggested_answer": "[your years]", "question_status": "likely"},
+            {"role_url": self.linkedin, "question": "Availability?", "suggested_answer": "[your notice period]", "question_status": "confirmed"},
+            {"role_url": self.external, "question": "External question", "suggested_answer": "not part of this view"},
+        ])
+        roles = self.roles()
+        self.assertEqual(roles["Finance Manager"]["questions"], [
+            {"question": "Experience?", "answer": "[your years]", "confirmed": False},
+            {"question": "Availability?", "answer": "[your notice period]", "confirmed": True},
+        ])
+        self.assertEqual(roles["Analyst"]["questions"], [])
+
+    def test_verified_employer_destination_and_result_are_exposed_without_private_notes(self):
+        employer = "https://careers.example.test/openings/456"
+        self.write("applications", [{
+            "role_url": self.external, "apply_channel": "external", "status": "submitted",
+            "employer_url": employer, "result_summary": "The site confirmed receipt.", "notes": "private note",
+        }])
+        role = self.roles()["Analyst"]
+        self.assertEqual((role["url"], role["employer_url"], role["action_label"]), (employer, employer, "Open employer listing"))
+        self.assertEqual(role["result_summary"], "The site confirmed receipt.")
+        self.assertNotIn("private note", json.dumps(role))
+
     def test_contacts_dedupe_across_logs_and_require_profile_links(self):
         result = self.store.read()
         self.assertEqual(result["missing_profiles"], 1)
