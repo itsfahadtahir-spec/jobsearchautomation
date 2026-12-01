@@ -6,7 +6,7 @@ let communityError = "";
 let communitySaving = false;
 let checkedCommunity = false;
 const communityViews = {
-  community: "Season pass", "community-lineup": "Lineup & ideas", "community-logistics": "Venues & partners",
+  community: "Community", "community-season": "Season pass", "community-lineup": "Lineup & ideas", "community-logistics": "Venues & partners",
   "community-research": "City & Dubai research",
 };
 const venueGroups = {
@@ -17,8 +17,8 @@ const nightStatuses = { planning: "Planning", venue_booked: "Venue booked", luma
 const fullDate = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short", year: "numeric" });
 const aed = new Intl.NumberFormat("en-AE", { style: "currency", currency: "AED", maximumFractionDigits: 0 });
 
-function isCommunityView() {
-  return Object.hasOwn(communityViews, view);
+function isCommunityView(target = view) {
+  return Object.hasOwn(communityViews, target);
 }
 
 async function refreshCommunity() {
@@ -43,7 +43,7 @@ async function refreshCommunity() {
   } finally {
     checkedCommunity = true;
     communityLoading = false;
-    if ((isCommunityView() || view === "voice") &&
+    if ((isCommunityView() || view === "voice-proposals") &&
         (firstLoad || communitySnapshot !== previousSnapshot || communityError !== previousError)) render();
   }
 }
@@ -68,7 +68,7 @@ async function saveCommunity(change, control) {
     showWriteError("Couldn’t save that planning choice. Try again.");
   } finally {
     communitySaving = false;
-    if (isCommunityView() || view === "voice") {
+    if (isCommunityView() || view === "voice-proposals") {
       render();
       if (key) {
         const next = document.querySelector(`[data-community-control="${CSS.escape(key)}"]`);
@@ -116,24 +116,10 @@ function communityCard(title, subtitle, level = "h4") {
 function financeNights() {
   const { plan, choices } = communitySnapshot;
   const wrapper = el("div", "", "finance-nights");
-  const tabs = el("nav", "", "community-tabs");
-  tabs.setAttribute("aria-label", "Finance Nights views");
-  for (const [target, name] of Object.entries(communityViews)) {
-    const link = el("a", name, "view");
-    link.href = "#" + target;
-    link.dataset.navAnchor = target;
-    if (view === target) link.setAttribute("aria-current", "page");
-    link.addEventListener("click", (event) => {
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      event.preventDefault();
-      goTo(target, {}, "", link);
-    });
-    tabs.append(link);
-  }
   const contents = {
-    community: seasonPass, "community-lineup": lineupBoard, "community-logistics": logistics, "community-research": cityResearch,
+    "community-season": seasonPass, "community-lineup": lineupBoard, "community-logistics": logistics, "community-research": cityResearch,
   };
-  wrapper.append(el("p", "Finance Nights · " + plan.series + " · Private planning", "community-kicker"), tabs);
+  wrapper.append(el("p", "Finance Nights · " + plan.series + " · Private planning", "community-kicker"));
   if (communityError) wrapper.append(el("p", communityError, "notice"));
   wrapper.append(contents[view](plan, choices));
   return wrapper;
@@ -207,12 +193,12 @@ function seasonPass(plan, choices) {
       });
     } else handoff.append(el("p", "Assign an idea to this night to prepare its post handoff.", "detail"));
     const voiceLink = el("a", "Open LinkedIn Voice", "action");
-    voiceLink.href = "#voice";
+    voiceLink.href = "#voice-proposals";
     voiceLink.dataset.navAnchor = "night-voice-" + number;
     voiceLink.addEventListener("click", (event) => {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
-      goTo("voice", {}, "", voiceLink);
+      goTo("voice-proposals", {}, "", voiceLink);
     });
     handoff.append(voiceLink);
     card.append(handoff);

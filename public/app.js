@@ -54,26 +54,32 @@ const legacyOutreachStatus = { request_sent: "sent", message_sent: "sent", no_re
 const viewState = {
   sprint: {},
   community: {},
+  "community-season": {},
   "community-lineup": {},
   "community-logistics": { venues: "evening_nights_1_and_3", budget: "lean" },
   "community-research": { category: "", city: "" },
   voice: {},
+  "voice-proposals": {},
+  "voice-published": {},
   responses: {},
   audit: { query: "" },
   applied: { query: "", category: "all", status: "all", fit: "all" },
   linkedin: { query: "", category: "todo" },
   external: { query: "", category: "all", status: "all", fit: "all" },
   roles: { query: "", category: "all", status: "all", fit: "all" },
-  people: { query: "", category: "active" },
+  people: { query: "", category: "active", layout: "roles" },
 };
 const defaultViewState = structuredClone(viewState);
 const pageInfo = {
   sprint: ["Welcome, Fahad", "Your " + sprintLength + "-day sprint at a glance."],
-  community: ["Community", "Review event ideas by city and keep upcoming plans in one place."],
+  community: ["Community", "Plan upcoming events, compare ideas and see what works in other cities."],
+  "community-season": ["Season pass", "See each night’s lineup, readiness and event-page draft."],
   "community-lineup": ["Lineup & ideas", "Compare the ideas, then decide what you want to keep."],
   "community-logistics": ["Venues & partners", "Compare venue estimates, budget scenarios and potential partners."],
   "community-research": ["City & Dubai research", "See how other cities run finance events and how those formats compare with Dubai."],
-  voice: ["LinkedIn Voice", "Review proposed content here and keep a separate record of what you published."],
+  voice: ["LinkedIn Voice", "Review proposed content and keep track of what you publish yourself."],
+  "voice-proposals": ["Proposed content", "Review captions, images and reels before you post on LinkedIn."],
+  "voice-published": ["Published log", "Record what you published and how it performed."],
   applied: ["Applied roles", "Recorded submissions and the Easy Applies you marked done."],
   responses: ["Responses", "See the latest employer update and any deadline for each application."],
   audit: ["Application audit", "Portal steps and exact site responses as recorded, with private details removed."],
@@ -82,23 +88,50 @@ const pageInfo = {
   roles: ["All roles", "Browse listings by application route, status and fit."],
   people: ["People & outreach", "Find each person’s profile, the role they’re tied to, and what to send right under their link."],
 };
+const careerViews = ["sprint", "linkedin", "applied", "responses", "external", "roles", "audit"];
+const voiceViews = ["voice", "voice-proposals", "voice-published"];
+const sectionHomes = { careers: "sprint", community: "community", voice: "voice", outreach: "people" };
+const backLabels = { sprint: "Overview", people: "Outreach" };
+const itemBackLabels = { applied: "application details", linkedin: "screening prep", "voice-proposals": "post details", people: "contact details" };
+
+function viewSection(target) {
+  if (isCommunityView(target)) return "community";
+  if (voiceViews.includes(target)) return "voice";
+  return target === "people" ? "outreach" : "careers";
+}
+
+function backDestination() {
+  if (focusedRole || focusedPerson) return Object.hasOwn(pageInfo, backTo) ? backTo : view;
+  const home = sectionHomes[viewSection(view)];
+  return view === home ? "" : home;
+}
+
 function hashView() {
   const hash = location.hash.slice(1).split("?")[0];
   return Object.hasOwn(viewState, hash) ? hash : "sprint";
 }
 
-function linkedAppliedRole() {
-  return new URLSearchParams(location.hash.split("?")[1]).get("role") || "";
+function itemParameter(target) {
+  return target === "voice-proposals" ? "post" : "role";
+}
+
+function itemViewHash(target, item) {
+  return "#" + target + "?" + itemParameter(target) + "=" + encodeURIComponent(item);
 }
 
 function appliedRoleHash(role) {
-  return "#applied?role=" + encodeURIComponent(role);
+  return itemViewHash("applied", role);
+}
+
+function routeItem(target) {
+  return ["applied", "linkedin", "voice-proposals"].includes(target)
+    ? new URLSearchParams(location.hash.split("?")[1]).get(itemParameter(target)) || "" : "";
 }
 
 let view = hashView();
 const savedEntry = history.state?.jobHunter;
 if (savedEntry?.view === view) Object.assign(viewState[view], savedEntry.filters);
-let focusedRole = savedEntry?.view === view ? savedEntry.role || "" : view === "applied" ? linkedAppliedRole() : "";
+let focusedRole = routeItem(view);
 let payload = null;
 let responsesSnapshot = null;
 let responsesLoading = false;
@@ -122,7 +155,6 @@ let focusedPerson = savedEntry?.view === view ? savedEntry.person || "" : "";
 let renderSignal = new AbortController();
 let saveFeedbackTimer;
 let refreshing = false;
-let openPrep = null;
 let postDraft = {};
 const disclosureState = new Map();
 const reviewed = new Set();
@@ -396,7 +428,7 @@ function recordReview(id, button, label) {
   label.textContent = reviewed.has(id) ? "Reviewed" : "";
   label.hidden = !reviewed.has(id);
   byId("feedback").textContent = reviewed.has(id) ? "Prep marked reviewed on this device." : "Prep marked not reviewed.";
-  if (viewState.linkedin.category === "reviewed") {
+  if (!focusedRole && viewState.linkedin.category === "reviewed") {
     render();
     byId("category").focus();
   } else {
@@ -498,8 +530,10 @@ function draftFields(draft, role, showPerson = true, scope = "all") {
   const recipient = el("div");
   const name = draft.name || "Unassigned draft";
   recipient.append(el("span", name, "name"));
-  if (draft.title || !draft.name) {
-    recipient.append(el("span", draft.title || "No verified recipient yet. Review before sending.", "detail"));
+  const contactType = draft.contact_type === "Contact" ? "" : draft.contact_type;
+  if (contactType || draft.title || !draft.name) {
+    recipient.append(el("span", [contactType, draft.title].filter(Boolean).join(" · ")
+      || "No verified recipient yet. Review before sending.", "detail"));
   }
   header.append(recipient);
   if (draft.url) header.append(action("LinkedIn profile", draft.url, name));
@@ -734,6 +768,9 @@ function prepCard(role) {
     : role.route === "check" ? "Job Hunter to verify" : current?.checked === false ? "Not applied" : "Ready to apply";
   const state = el("span", tag, "tag " + (submitted ? "submitted" : role.route));
   title.append(state);
+  const saved = el("span", "Reviewed", "tag strong");
+  saved.hidden = !reviewed.has(role.id);
+  title.append(saved);
   const quick = el("div", "", "linkedin-role-actions");
   const link = action(submitted || role.route === "check" ? "View LinkedIn posting" : "Open LinkedIn job", role.linkedin_url, role.title);
   link.classList.add("button", "open-linkedin");
@@ -742,17 +779,21 @@ function prepCard(role) {
   if (!sourceSubmitted(role) && (role.route === "linkedin" || current)) quick.append(linkedinStatusControls(role));
   header.append(who, quick);
   wrapper.append(header);
-  const card = el("details", "", "prep-card");
-  card.name = "linkedin-prep";
-  card.dataset.roleId = role.id;
-  card.open = openPrep === role.id;
-  const head = el("summary");
-  head.addEventListener("click", () => { openPrep = card.open ? null : role.id; });
-  const saved = el("span", "Reviewed", "tag strong");
-  saved.hidden = !reviewed.has(role.id);
-  head.append(el("span", "Screening questions & suggested answers"), saved);
+  if (!focusedRole) {
+    const prep = el("a", "Screening questions & suggested answers", "prep-open");
+    prep.href = itemViewHash("linkedin", role.id);
+    prep.dataset.navAnchor = "prep-" + role.id;
+    prep.addEventListener("click", (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      goTo("linkedin", {}, role.id, prep);
+    });
+    wrapper.append(prep);
+    return wrapper;
+  }
 
   const content = el("div", "", "prep-body");
+  content.append(el("h4", "Screening questions & suggested answers"));
   const prepChecklist = el("details", "", "prep-checklist");
   const checklist = el("ol");
   const instructions = [
@@ -823,8 +864,7 @@ function prepCard(role) {
     });
     content.append(details);
   }
-  card.append(head, content);
-  wrapper.append(card);
+  wrapper.append(content);
   return wrapper;
 }
 
@@ -833,10 +873,12 @@ function prepRows() {
 }
 
 function updatePrepProgress() {
-  const displayed = new Set([...byId("records").querySelectorAll("[data-role-id]")].map((card) => card.dataset.roleId));
+  const progress = byId("prep-progress");
+  if (!progress) return;
+  const displayed = new Set([...byId("records").querySelectorAll("[data-linkedin-role]")].map((card) => card.dataset.linkedinRole));
   const eligible = prepRows().filter((row) => !isSubmitted(row) && displayed.has(row.id));
   const total = eligible.filter((row) => reviewed.has(row.id)).length;
-  byId("prep-progress").textContent = eligible.length
+  progress.textContent = eligible.length
     ? total + " of " + eligible.length + " visible roles reviewed on this device"
     : "No prep to do in this view";
   byId("next-prep").disabled = total === eligible.length;
@@ -844,6 +886,14 @@ function updatePrepProgress() {
 
 function renderPrep(selection) {
   const rows = prepRows();
+  const list = el("div", "", "prep-list");
+  if (focusedRole) {
+    const role = rows.find((row) => row.id === focusedRole);
+    byId("result-count").textContent = "";
+    list.append(role ? prepCard(role) : el("p", "This LinkedIn role is no longer available.", "empty"));
+    byId("records").replaceChildren(list);
+    return;
+  }
   const rules = {
     all: () => true, todo: (r) => r.route === "linkedin" && !isSubmitted(r),
     check: (r) => r.route === "check" && !isSubmitted(r), submitted: isSubmitted,
@@ -861,19 +911,11 @@ function renderPrep(selection) {
   next.id = "next-prep";
   next.type = "button";
   next.addEventListener("click", () => {
-    const cards = [...document.querySelectorAll("[data-role-id]")];
-    const current = cards.findIndex((c) => c.open);
-    const nextCard = [...cards.slice(current + 1), ...cards.slice(0, current + 1)].find((c) =>
-      visible.some((r) => r.id === c.dataset.roleId && !isSubmitted(r) && !reviewed.has(r.id))
-    );
-    if (!nextCard) return;
-    openPrep = nextCard.dataset.roleId;
-    nextCard.open = true;
-    nextCard.querySelector("summary").focus();
-    nextCard.scrollIntoView({ block: "nearest" });
+    const role = visible.find((r) => !isSubmitted(r) && !reviewed.has(r.id));
+    if (role) goTo("linkedin", {}, role.id, next);
   });
+  next.dataset.navAnchor = "next-prep";
   toolbar.append(label, next);
-  const list = el("div", "", "prep-list");
   list.append(...visible.map(prepCard));
   const none = selection.category === "todo" && !selection.query
     ? "No confirmed Easy Apply tasks left. Choose Applied to see what you marked done."
@@ -1192,6 +1234,35 @@ function renderPeople(rows, sections) {
     }
   }
   const list = el("div", "", "people-list contacts-list");
+  if (!focusedPerson) {
+    const selection = viewState.people;
+    const heading = el("div", "", "outreach-directory-heading");
+    heading.append(el("h3", "LinkedIn contacts"));
+    const modes = el("div", "", "quick-status");
+    modes.setAttribute("role", "group");
+    modes.setAttribute("aria-label", "Group LinkedIn contacts by");
+    for (const [layout, label] of [["roles", "By role"], ["people", "By person"]]) {
+      const control = el("button", label, "button quick-choice");
+      control.type = "button";
+      control.dataset.outreachLayout = layout;
+      control.setAttribute("aria-pressed", String(selection.layout === layout));
+      control.addEventListener("click", () => {
+        if (selection.layout === layout) return;
+        selection.layout = layout;
+        rememberView();
+        render();
+        document.querySelector(`[data-outreach-layout="${layout}"]`)?.focus({ preventScroll: true });
+      });
+      modes.append(control);
+    }
+    heading.append(modes);
+    list.append(heading);
+    if (selection.layout === "roles") {
+      renderRoleContacts(list, rows);
+      byId("records").replaceChildren(...sections, list);
+      return;
+    }
+  }
   for (const person of rows) {
     const card = el("article", "", "person-card contact-card");
     const identity = el("div", "", "contact-identity");
@@ -1224,8 +1295,45 @@ function renderPeople(rows, sections) {
     }
     list.append(card);
   }
-  if (rows.length && sections.length) list.prepend(el("h3", "LinkedIn contacts"));
-  byId("records").replaceChildren(...sections, ...(rows.length ? [list] : []));
+  if (!focusedPerson && !rows.length) list.append(el("p", "No people match this filter.", "empty"));
+  byId("records").replaceChildren(...sections, list);
+}
+
+function renderRoleContacts(list, rows) {
+  const key = (url, company) => JSON.stringify([url.toLowerCase(),
+    company.normalize("NFKC").toLowerCase().match(/[\p{L}\p{N}_]+/gu)?.join(" ") || ""]);
+  const visible = new Set(rows.map((person) => key(person.url, person.company)));
+  const found = new Set();
+  for (const role of payload.roles) {
+    const contacts = outreachContacts(role).filter((person) => visible.has(key(person.url, role.company)));
+    if (!contacts.length) continue;
+    const card = el("article", "", "role-contact-card");
+    card.append(el("h4", role.title), el("p", [role.company, roleState(role)].join(" · "), "detail"));
+    const people = el("ul", "", "role-contact-list");
+    for (const person of contacts) {
+      found.add(key(person.url, role.company));
+      const row = el("li");
+      const identity = el("div");
+      identity.append(el("strong", person.name), el("p",
+        [person.contact_type, person.title].filter(Boolean).join(" · "), "detail"));
+      const links = el("div", "", "role-contact-links");
+      const open = el("button", "View drafts", "back-link");
+      open.type = "button";
+      open.setAttribute("aria-label", "View drafts for " + person.name);
+      open.dataset.navAnchor = "role-contact-" + role.id + ":" + person.url;
+      open.addEventListener("click", () => goTo("people", {}, "", open, person.url));
+      links.append(action("LinkedIn", person.url, person.name), open);
+      row.append(identity, links);
+      people.append(row);
+    }
+    card.append(people);
+    list.append(card);
+  }
+  if (!found.size || found.size < visible.size) {
+    list.append(el("p", found.size
+      ? "Some contacts aren’t linked to a unique role. Use By person to see them."
+      : "No contacts match a role in this filter. Use By person to see unlinked contacts.", "detail outreach-directory-note"));
+  }
 }
 
 function renderApplied(roles) {
@@ -1459,19 +1567,19 @@ function goTo(target, settings = {}, role = "", trigger = null, person = "", rep
   view = target;
   focusedRole = role;
   focusedPerson = person;
-  if (role) disclosureState.set("drafts:" + role, true);
+  if (target === "applied" && role) disclosureState.set("drafts:" + role, true);
   Object.assign(viewState[target], settings);
   if (changed) {
     backTo = replace ? "" : before;
     history[replace ? "replaceState" : "pushState"]({ jobHunter: { view, filters: { ...viewState[view] }, backTo, role, person } },
-      "", view === "applied" && role ? appliedRoleHash(role) : "#" + view);
+      "", role ? itemViewHash(view, role) : "#" + view);
   } else {
     rememberView();
   }
   closeWorkspaceMenus();
   showWriteError("");
   render();
-  if (isCommunityView() || view === "voice") refreshCommunity();
+  if (isCommunityView() || view === "voice-proposals") refreshCommunity();
   if (view === "responses") refreshResponses();
   if (view === "people") refreshEmailOutreach();
   byId("view-title").focus({ preventScroll: true });
@@ -1483,17 +1591,18 @@ function restoreView() {
   const entry = history.state?.jobHunter;
   const saved = entry?.view === view ? entry : null;
   backTo = saved?.backTo || saved?.drillFrom || "";
-  focusedRole = saved?.role || (view === "applied" ? linkedAppliedRole() : "");
+  focusedRole = routeItem(view);
   focusedPerson = saved?.person || "";
   if (saved?.filters) Object.assign(viewState[view], saved.filters);
   closeWorkspaceMenus();
   showWriteError("");
   render();
-  if (isCommunityView() || view === "voice") refreshCommunity();
+  if (isCommunityView() || view === "voice-proposals") refreshCommunity();
   if (view === "responses") refreshResponses();
   if (view === "people") refreshEmailOutreach();
   const trigger = saved?.focus && document.querySelector(`[data-nav-anchor="${CSS.escape(saved.focus)}"]`);
-  const focusTarget = trigger?.closest("details:not([open])")?.querySelector("summary") || trigger || byId("view-title");
+  const focusTarget = trigger?.closest("details:not([open])")?.querySelector("summary") || trigger
+    || (saved?.focus?.startsWith("voice-post-") && byId("voice-skipped")) || byId("view-title");
   focusTarget.focus({ preventScroll: true });
   if (Number.isFinite(saved?.scroll)) window.scrollTo(0, saved.scroll);
   else byId("workspace").scrollIntoView({ block: "start" });
@@ -1518,6 +1627,13 @@ function sprintShortcut(label, caption, target, settings = {}) {
     goTo(target, { ...defaultViewState[target], ...settings }, "", button);
   });
   return button;
+}
+
+function sectionShortcuts(label, links) {
+  const navigation = el("nav", "", "sprint-shortcuts section-shortcuts");
+  navigation.setAttribute("aria-label", label);
+  navigation.append(...links.map(([target, caption]) => sprintShortcut(pageInfo[target][0], caption, target)));
+  return navigation;
 }
 
 function applicationHandoffs(roles, forOwner) {
@@ -1747,6 +1863,21 @@ function renderWorkspaceSection() {
   const section = el("div", "", "workspace-section");
   const content = payload?.workspace;
   if (view === "voice") {
+    section.append(sectionShortcuts("LinkedIn Voice destinations", [
+      ["voice-proposals", "Review drafts, suggest edits or set posts aside."],
+      ["voice-published", "Log what you posted and how it performed."],
+    ]));
+  } else if (view === "voice-published") {
+    section.append(postLog(uaeDay(new Date())));
+  } else if (view === "voice-proposals") {
+    if (focusedRole) {
+      const selected = content?.voice?.find((entry) => entry.id === focusedRole);
+      byId("result-count").textContent = "";
+      section.append(selected ? voiceProposal(selected) : el("p",
+        payload ? "This proposal is no longer available." : "Loading proposal…", "empty"));
+      byId("records").replaceChildren(section);
+      return;
+    }
     const proposals = content?.voice?.filter((entry) => entry.format !== "slot" && voiceReviews.get(entry.id)?.decision !== "skipped");
     const skipped = content?.voice?.filter((entry) => entry.format !== "slot" && voiceReviews.get(entry.id)?.decision === "skipped");
     const slots = content?.voice?.filter((entry) => entry.format === "slot");
@@ -1766,7 +1897,7 @@ function renderWorkspaceSection() {
         restore.addEventListener("click", async () => {
           if (!await saveEvent({ step: "voice_review", draft_id: entry.id, decision: "reopened" })) return;
           render();
-          byId("voice-review-" + entry.id)?.focus();
+          document.querySelector(`[data-nav-anchor="voice-post-${CSS.escape(entry.id)}"]`)?.focus();
         });
         item.append(el("h4", entry.title), restore);
         archive.append(item);
@@ -1776,12 +1907,18 @@ function renderWorkspaceSection() {
     if (slots?.length) section.append(workspaceBlock("Finance Nights content calendar", slots, "", voiceProposal));
     const handoff = voiceHandoff();
     if (handoff) section.append(handoff);
-    section.append(postLog(uaeDay(new Date())));
-  } else {
-    if (communitySnapshot) section.append(financeNights());
-    else section.append(workspaceBlock("Finance Nights planning", [],
-      communityLoading ? "Loading…" : communityError || "Planning is not enabled for this workspace."));
-    if (view === "community" && content?.community?.length) {
+  } else if (view === "community") {
+    const hero = el("header", "", "season-hero");
+    hero.append(el("h3", "Your event workspace"),
+      el("p", "Plan the season, shape each night and turn research into event ideas."));
+    section.append(hero, sectionShortcuts("Community destinations", [
+      ["community-season", "See the calendar and check what each night still needs."],
+      ["community-lineup", "Compare formats, vote on ideas and build the lineup."],
+      ["community-logistics", "Compare venues, funding options and partner plans."],
+      ["community-research", "See what works in other cities and find ideas for Dubai."],
+    ]));
+    if (!communitySnapshot && checkedCommunity) section.append(el("p", communityError, "detail"));
+    if (content?.community?.length) {
       for (const [stage, title] of [["upcoming", "Other upcoming events"], ["idea", "Other city ideas"]]) {
         const entries = content.community.filter((entry) => entry.stage === stage);
         if (entries.length) section.append(workspaceBlock(title, entries, "", (entry) => {
@@ -1792,6 +1929,11 @@ function renderWorkspaceSection() {
         }));
       }
     }
+  } else if (communitySnapshot) {
+    section.append(financeNights());
+  } else {
+    section.append(workspaceBlock("Finance Nights planning", [],
+      checkedCommunity ? communityError || "Private planning is not available here." : "Loading planning…"));
   }
   byId("result-count").textContent = "";
   byId("records").replaceChildren(section);
@@ -1972,7 +2114,7 @@ function voiceProposal(proposal) {
     identity.append(thumb);
   }
   const title = el("div");
-  const heading = el("h4", proposal.title);
+  const heading = el(focusedRole ? "h3" : "h4", proposal.title);
   heading.id = "voice-review-" + proposal.id;
   heading.tabIndex = -1;
   title.append(el("p", type, "detail"), heading,
@@ -1982,12 +2124,25 @@ function voiceProposal(proposal) {
       "tag voice-state " + (review?.decision === "approved" ? "submitted" : "check")));
   identity.append(title);
   item.append(identity);
+  const reviewLabel = slot ? "View planning notes"
+    : images.length ? (images.length > 1 ? "Review images and caption" : "Review image and caption")
+      : proposal.format === "reel" ? "Read the reel and proposed caption" : "Review draft";
+  if (!focusedRole) {
+    const open = el("a", reviewLabel, "button voice-open");
+    open.href = itemViewHash("voice-proposals", proposal.id);
+    open.dataset.navAnchor = "voice-post-" + proposal.id;
+    open.addEventListener("click", (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      goTo("voice-proposals", {}, proposal.id, open);
+    });
+    item.append(open);
+    return item;
+  }
   if (proposal.caveat) item.append(el("p", proposal.caveat, "voice-caveat"));
   const details = el("details", "", "voice-details");
-  rememberDisclosure(details, "voice:" + proposal.id);
-  details.append(el("summary", slot ? "View planning notes"
-    : images.length ? (images.length > 1 ? "Review images and caption" : "Review image and caption")
-      : proposal.format === "reel" ? "Read the reel and proposed caption" : "Review draft"));
+  rememberDisclosure(details, "voice:" + proposal.id, true);
+  details.append(el("summary", reviewLabel));
   if (images.length) {
     details.append(voiceImages(proposal));
   } else if (proposal.media_url && proposal.format === "reel") {
@@ -2071,39 +2226,38 @@ function voiceReviewControls(proposal, review) {
   note.value = held.note;
   note.addEventListener("input", () => { held.note = note.value; rememberForm(); });
   label.append(note);
-  const mic = el("button", "Dictate note", "button");
-  mic.type = "button";
-  const micStatus = el("p", "", "detail");
-  micStatus.setAttribute("aria-live", "polite");
-  mic.addEventListener("click", async () => {
-    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    const unavailable = "On-device dictation is unavailable here. Type, or use your device’s keyboard dictation.";
-    if (!Recognition?.available) { micStatus.textContent = unavailable; return; }
-    mic.disabled = true;
-    try {
-      if (await Recognition.available({ langs: ["en-US"], processLocally: true }) !== "available") {
-        micStatus.textContent = unavailable;
-        mic.disabled = false;
-        return;
+  const chatUrl = payload?.workspace?.voice_chat_url;
+  if (chatUrl) {
+    const chat = el("div", "", "voice-chat");
+    const links = el("div", "", "quick-status");
+    const copy = el("button", "Copy post reference", "button");
+    copy.type = "button";
+    const open = action("Open Chief of Staff chat", chatUrl, "Discuss this draft");
+    const reference = el("input");
+    reference.readOnly = true;
+    reference.hidden = true;
+    reference.setAttribute("aria-label", "Post reference");
+    const postUrl = new URL(location.pathname + itemViewHash("voice-proposals", proposal.id), location.origin);
+    reference.value = "Feedback on “" + proposal.title + "”: " + postUrl.href;
+    const status = el("p", "", "detail");
+    status.setAttribute("aria-live", "polite");
+    copy.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(reference.value);
+        status.textContent = "Post reference copied.";
+      } catch {
+        reference.hidden = false;
+        reference.focus();
+        reference.select();
+        status.textContent = "Copy the selected reference.";
       }
-      const recognition = new Recognition();
-      recognition.lang = "en-US";
-      recognition.processLocally = true;
-      recognition.onresult = (event) => {
-        note.value = (note.value.trimEnd() + " " + event.results[0][0].transcript.trim()).trimStart().slice(0, note.maxLength);
-        note.dispatchEvent(new Event("input"));
-        micStatus.textContent = "Transcript added. Check it before sending.";
-      };
-      recognition.onerror = () => { micStatus.textContent = unavailable; };
-      recognition.onend = () => { mic.disabled = false; };
-      renderSignal.signal.addEventListener("abort", () => recognition.abort(), { once: true });
-      recognition.start();
-      micStatus.textContent = "Listening on this device…";
-    } catch {
-      micStatus.textContent = unavailable;
-      mic.disabled = false;
-    }
-  });
+    });
+    links.append(copy, open);
+    chat.append(el("strong", "Prefer to talk it through?"),
+      el("p", "Paste the post reference into chat, then click the waveform icon to start a voice call.", "detail"),
+      links, reference, status);
+    form.append(chat);
+  }
   const relayEnabled = payload?.workspace?.voice_relay_enabled;
   const hint = el("p", relayEnabled
     ? "Your choices, note and post title go privately through Chief of Staff to LinkedIn Voice. Nothing is published."
@@ -2151,10 +2305,10 @@ function voiceReviewControls(proposal, review) {
     note.value = "";
     showForm(false);
     const item = controls.closest(".voice-item");
-    if (!item || view !== "voice") return;
+    if (!item?.isConnected || view !== "voice-proposals") return;
     if (values.decision === "skipped") {
-      render();
-      byId("voice-skipped")?.focus();
+      disclosureState.set("voice-skipped", true);
+      byId("back-view").click();
       return;
     }
     const status = item.querySelector(".voice-state");
@@ -2184,7 +2338,7 @@ function voiceReviewControls(proposal, review) {
       note.focus();
     }
   });
-  form.append(changes, directions, label, mic, micStatus, hint, error, send);
+  form.append(changes, directions, label, hint, error, send);
   controls.append(approve, summary, skip, form, confirmation);
   return controls;
 }
@@ -2220,18 +2374,17 @@ function render() {
   const external = view === "external";
   const applied = view === "applied";
   const audit = view === "audit";
-  const careers = view !== "voice" && !isCommunityView();
-  const simple = view === "sprint" || view === "responses" || !careers;
+  const section = viewSection(view);
+  const careers = section === "careers";
+  const simple = view === "sprint" || view === "responses" || (!careers && !people);
   document.body.dataset.view = view;
-  byId("view-menu").hidden = people || view === "voice";
-  byId("view-menu-title").textContent = careers ? "Career views" : "Event views";
-  const section = careers ? "careers" : "community";
+  byId("view-menu").hidden = people;
+  byId("view-menu-title").textContent = { careers: "Career views", community: "Event views", voice: "Voice views" }[section] || "Views";
   const compactViews = byId("compact-views");
-  if (!people && view !== "voice" && compactViews.dataset.section !== section) {
+  if (!people && compactViews.dataset.section !== section) {
     compactViews.dataset.section = section;
-    const options = careers
-      ? ["sprint", "linkedin", "applied", "responses", "external", "roles", "audit"].map((key) => [key, key === "sprint" ? "Overview" : pageInfo[key][0]])
-      : Object.entries(communityViews);
+    const views = careers ? careerViews : section === "community" ? Object.keys(communityViews) : voiceViews;
+    const options = views.map((key) => [key, backLabels[key] || pageInfo[key][0]]);
     compactViews.replaceChildren(...options.map(([key, label]) => {
       const link = el("a", label, "view");
       link.href = "#" + key;
@@ -2242,17 +2395,14 @@ function render() {
   }
   const selection = viewState[view];
   document.querySelectorAll("[data-view]").forEach((link) => {
-    const current = link.dataset.section === "careers" ? careers && !people
-      : link.dataset.section === "community" ? isCommunityView() : link.dataset.view === view;
+    const current = link.dataset.section ? link.dataset.section === section : link.dataset.view === view;
     if (current) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
-  const from = Object.hasOwn(pageInfo, backTo) ? backTo : isCommunityView() && view !== "community"
-    ? "community" : view === "applied" && focusedRole ? "applied" : "sprint";
+  const from = backDestination();
   const back = byId("back-view");
-  back.hidden = !focusedRole && !focusedPerson && (!isCommunityView() || view === "community");
-  back.textContent = "← Back to " + ({ sprint: "Overview", people: "Outreach", community: "Community" }[from]
-    || communityViews[from] || pageInfo[from][0]);
+  back.hidden = !from;
+  back.textContent = from ? "← Back to " + (backLabels[from] || pageInfo[from][0]) : "";
   byId("view-title").textContent = pageInfo[view][0];
   byId("view-description").textContent = pageInfo[view][1];
   byId("filters").hidden = simple || Boolean(focusedRole || focusedPerson);
@@ -2327,7 +2477,7 @@ function render() {
       byId("result-count").textContent = (rows.length ? rows.length + " LinkedIn · " : "") + emailCount +
         (emailCount === 1 ? " email contact" : " email contacts");
     }
-    if (rows.length || sections.length) return renderPeople(rows, sections);
+    if (rows.length || !focusedPerson) return renderPeople(rows, sections);
   }
   if (!rows.length) {
     const message = !people && selection.category === "linkedin" && !payload.roles.some((r) => r.route === "linkedin")
@@ -2356,7 +2506,7 @@ async function refresh(manual = false) {
   if (refreshing) return;
   refreshing = true;
   byId("compact-refresh").disabled = true;
-  if (isCommunityView() || view === "voice") refreshCommunity();
+  if (isCommunityView() || view === "voice-proposals") refreshCommunity();
   if (view === "responses") refreshResponses();
   if (view === "people") refreshEmailOutreach();
   try {
@@ -2406,12 +2556,28 @@ function bindViewLink(link) {
 document.querySelectorAll("[data-view]").forEach((link) => bindViewLink(link));
 if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 window.addEventListener("popstate", restoreView);
+byId("records").addEventListener("toggle", (event) => {
+  const details = event.target;
+  if (!(details instanceof HTMLDetailsElement) || !details.open ||
+      details.querySelector(":scope > .inline-back")) return;
+  const summary = details.querySelector(":scope > summary");
+  if (!summary) return;
+  const parent = details.parentElement.closest("details")?.querySelector(":scope > summary");
+  const itemLabel = (focusedRole || focusedPerson) && itemBackLabels[view];
+  const label = parent?.textContent.trim() || itemLabel || backLabels[view] || pageInfo[view][0];
+  const back = el("button", "← Back to " + label, "back-link inline-back");
+  back.type = "button";
+  back.addEventListener("click", () => {
+    details.open = false;
+    summary.focus();
+  });
+  details.append(back);
+}, true);
 byId("back-view").addEventListener("click", () => {
-  if (Object.hasOwn(viewState, backTo)) history.back();
-  else {
-    const parent = isCommunityView() && view !== "community" ? "community" : view === "applied" && focusedRole ? "applied" : "sprint";
-    goTo(parent, {}, "", null, "", true);
-  }
+  const parent = backDestination();
+  if (!parent) return;
+  if (parent === backTo) history.back();
+  else goTo(parent, {}, "", null, "", true);
 });
 byId("clear-filters").addEventListener("click", () => {
   Object.assign(viewState[view], defaultViewState[view]);

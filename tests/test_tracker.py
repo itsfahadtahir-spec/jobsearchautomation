@@ -173,9 +173,38 @@ class TrackerTest(unittest.TestCase):
         self.write("people", [{"person": "J. Example", "company": "Acme", "title": "Former recruiter", "linkedin_url": "https://linkedin.com/in/example"}])
         self.assertTrue(self.store.read()["contacts"][0]["inactive"])
 
+    def test_roles_list_each_matched_contact_manager_first_even_without_a_draft(self):
+        recruiter = {"person": "J. Example", "company": "Acme", "related_role": "Analyst",
+                     "linkedin_url": "https://linkedin.com/in/example", "type": "recruiter"}
+        manager = {"person": "Manager Example", "company": "Acme", "related_role": "Different label",
+                   "role_url": self.external, "linkedin_url": "https://linkedin.com/in/manager",
+                   "type(hiring_mgr/cfo_mentor/recruiter)": "hiring_mgr"}
+        self.write("outreach", [
+            recruiter, {**recruiter, "linkedin_message": "Recruiter draft"},
+            {**recruiter, "email_body": "Recruiter email"},
+            manager, {**manager, "person": "No profile", "linkedin_url": "https://linkedin.com/company/acme"},
+            {**manager, "person": "Not pursuing", "linkedin_url": "https://linkedin.com/in/old", "status": "not_pursuing"},
+        ])
+        drafts = self.roles()["Analyst"]["outreach_drafts"]
+        self.assertEqual([(d["name"], d["contact_type"]) for d in drafts],
+                         [("Manager Example", "Hiring manager"), ("J. Example", "Recruiter")])
+        self.assertEqual(drafts[1]["linkedin_message"], "Recruiter draft")
+        self.assertEqual(drafts[1]["email_body"], "Recruiter email")
+
     def test_url_validation(self):
         for value in ["javascript:alert(1)", "https://linkedin.com.evil.test/in/example", "https://linkedin.com@evil.test/in/example", "https://www.linkedin.com/search/results/people/"]:
             self.assertEqual(tracker.profile_url(value), "")
+
+    def test_manual_voice_chat_is_optional_safe_and_independent_of_relay(self):
+        base = "https://app.devin.ai/sessions/" + "a" * 32
+        for value, expected in [("", None), (base + "?query=private", None), (base, base)]:
+            with self.subTest(value=value), patch.dict(tracker.os.environ, {
+                "WORKSPACE_VOICE_CHAT_URL": value, "WORKSPACE_VOICE_RELAY_CONFIG": ""
+            }):
+                _, _, body = self.request("/api/tracker")
+                workspace = json.loads(body)["workspace"]
+                self.assertEqual(workspace.get("voice_chat_url"), expected)
+                self.assertFalse(workspace["voice_relay_enabled"])
 
     def test_malformed_update_keeps_last_good_snapshot(self):
         initial = self.store.read()

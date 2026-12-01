@@ -323,11 +323,16 @@ def contact_data(people, outreach):
         if not url:
             missing.add(identity)
             continue
+        contact_type = CONTACT_TYPES.get(token(row.get("type") or row.get("type(hiring_mgr/cfo_mentor/recruiter)", "")))
         contact = contacts.setdefault((url.casefold(), company.casefold()), {
             "name": name, "company": company, "title": row.get("title", ""), "url": url,
-            "type": CONTACT_TYPES.get(row.get("type") or row.get("type(hiring_mgr/cfo_mentor/recruiter)"), "Contact"),
+            "type": "Contact",
             "inactive": False, "roles": {},
         })
+        if contact_type:
+            contact["type"] = contact_type
+        if not contact["title"]:
+            contact["title"] = row.get("title", "")
         role = row.get("role") or row.get("related_role", "")
         state = statuses.get((*identity, role.casefold()), "")
         if role:
@@ -375,10 +380,13 @@ def role_outreach(roles, contacts, outreach):
         role["outreach_drafts"] = []
         by_label[(label_key(role["company"]), label_key(role["title"]))].append(role)
     profiles = defaultdict(set)
+    contact_types = {}
     linkedin_drafts = {}
     for contact in contacts:
         if not contact["inactive"]:
-            profiles[(label_key(contact["company"]), label_key(contact["name"]))].add(contact["url"])
+            company = label_key(contact["company"])
+            profiles[(company, label_key(contact["name"]))].add(contact["url"])
+            contact_types[(company, contact["url"].casefold())] = contact["type"]
 
     for row in outreach:
         state = token(row.get("status(drafted/sent/replied/call/no_reply)") or row.get("status", ""))
@@ -391,8 +399,6 @@ def role_outreach(roles, contacts, outreach):
         )}
         fields = {key: draft_text(value) for key, (value, _) in parts.items()}
         review = list(dict.fromkeys(note for _, note in parts.values() if note))
-        if not any(fields.values()) and not review:
-            continue
         company = label_key(row.get("company", ""))
         candidates = by_label.get((company, label_key(row.get("related_role", ""))), [])
         role = by_id.get(role_key(row.get("role_url")))
@@ -401,6 +407,8 @@ def role_outreach(roles, contacts, outreach):
         if role is None or role["ineligible_reason"]:
             continue
         named = row["person"].casefold() not in UNNAMED
+        if not named and not any(fields.values()) and not review:
+            continue
         url = profile_url(row["linkedin_url"])
         if named and not url:
             matches = profiles.get((company, label_key(row["person"])), ())
@@ -447,9 +455,26 @@ def role_outreach(roles, contacts, outreach):
                     "status": related["status"],
                 })
     for role in roles:
+        drafts = []
+        by_profile = {}
         for draft in role["outreach_drafts"]:
+            profile = draft["url"].casefold()
+            existing = by_profile.get(profile)
+            if existing:
+                existing.update({key: value for key, value in draft.items() if value and not existing.get(key)})
+                if draft.get("review_fragments"):
+                    existing["review_fragments"] = list(dict.fromkeys(existing["review_fragments"] + draft["review_fragments"]))
+                continue
+            if profile:
+                by_profile[profile] = draft
+            drafts.append(draft)
+        for draft in drafts:
             draft.update(linkedin_drafts.get(draft["url"], {}))
-        role["outreach_drafts"].sort(key=lambda draft: not draft["name"])
+            if draft["url"]:
+                draft["contact_type"] = contact_types.get(
+                    (label_key(role["company"]), draft["url"].casefold()), "Contact")
+        role["outreach_drafts"] = sorted(drafts, key=lambda draft: (
+            not draft["name"], draft.get("contact_type") != "Hiring manager"))
 
 
 def audit_text(value):
@@ -1022,8 +1047,12 @@ def application(environ, start_response):
         kind = "application/json; charset=utf-8"
         try:
             snapshot = store.read()
-            snapshot = {**snapshot, "workspace": {**snapshot["workspace"],
-                        "voice_relay_enabled": bool(os.environ.get("WORKSPACE_VOICE_RELAY_CONFIG"))}}
+            workspace = {**snapshot["workspace"],
+                         "voice_relay_enabled": bool(os.environ.get("WORKSPACE_VOICE_RELAY_CONFIG"))}
+            voice_chat = os.environ.get("WORKSPACE_VOICE_CHAT_URL", "")
+            if re.fullmatch(r"https://app\.devin\.ai/sessions/[0-9a-f]{32}", voice_chat):
+                workspace["voice_chat_url"] = voice_chat
+            snapshot = {**snapshot, "workspace": workspace}
             status, body = "200 OK", json.dumps(snapshot, ensure_ascii=False).encode()
         except (OSError, ValueError, csv.Error):
             status, body = "503 Service Unavailable", b'{"error":"Tracker data is temporarily unavailable."}'
