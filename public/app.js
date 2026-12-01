@@ -2150,6 +2150,14 @@ function voiceComparison(proposal) {
   return details;
 }
 
+function voiceReviewState(proposal, review) {
+  if (proposal.approval_ready && review?.decision === "approved") return "Approved · not published";
+  if (review?.decision === "changes_requested") return "Changes requested";
+  if (proposal.format === "slot") return "Planning only";
+  if (!proposal.approval_ready) return "Missing caption";
+  return proposal.previous_versions?.length ? "New version ready" : "Awaiting Fahad’s approval";
+}
+
 function voiceProposal(proposal) {
   const slot = proposal.format === "slot";
   const item = el("article", "", "workspace-item voice-item");
@@ -2170,11 +2178,9 @@ function voiceProposal(proposal) {
   const heading = el(focusedRole ? "h3" : "h4", proposal.title);
   heading.id = "voice-review-" + proposal.id;
   heading.tabIndex = -1;
+  const approved = proposal.approval_ready && review?.decision === "approved";
   title.append(el("p", type, "detail"), heading,
-    el("p", review?.decision === "approved" ? "Approved · not published"
-      : review?.decision === "changes_requested" ? "Changes requested"
-      : proposal.previous_versions?.length ? "New version ready" : "Awaiting Fahad’s approval",
-      "tag voice-state " + (review?.decision === "approved" ? "submitted" : "check")));
+    el("p", voiceReviewState(proposal, review), "tag voice-state " + (approved ? "submitted" : "check")));
   identity.append(title);
   item.append(identity);
   const reviewLabel = slot ? "View planning notes"
@@ -2222,6 +2228,7 @@ function voiceProposal(proposal) {
   if (proposal.caption) details.append(slot
     ? el("p", proposal.caption, "draft-text")
     : workspaceCopy("Proposed caption", proposal.caption, "Copy caption"));
+  else if (!slot) details.append(el("p", "This draft needs a caption before it can be approved.", "detail"));
   item.append(details);
   const comparison = voiceComparison(proposal);
   if (comparison) item.append(comparison);
@@ -2233,7 +2240,7 @@ function voiceReviewControls(proposal, review) {
   const controls = el("div", "", "voice-review-controls");
   const approve = el("button", review?.decision === "approved" ? "Approved" : "Approve", "button primary");
   approve.type = "button";
-  approve.disabled = historyEvents === null || review?.decision === "approved";
+  approve.disabled = !proposal.approval_ready || historyEvents === null || review?.decision === "approved";
   const skip = el("button", "Skip", "button");
   skip.type = "button";
   skip.disabled = historyEvents === null;
@@ -2313,8 +2320,8 @@ function voiceReviewControls(proposal, review) {
   }
   const relayEnabled = payload?.workspace?.voice_relay_enabled;
   const hint = el("p", relayEnabled
-    ? "Your choices, note and post title go privately through Chief of Staff to LinkedIn Voice. Nothing is published."
-    : "You can save a request now. It won’t be forwarded until you restrict sharing.", "detail");
+    ? "Saving queues your feedback for a private handoff. It doesn’t confirm delivery."
+    : "Saving keeps your feedback in Workspace. Nothing is forwarded from here.", "detail");
   hint.id = "voice-handoff-" + proposal.id;
   note.setAttribute("aria-describedby", hint.id);
   const confirmation = el("div", "", "voice-review-result");
@@ -2323,16 +2330,16 @@ function voiceReviewControls(proposal, review) {
     confirmation.replaceChildren();
     if (saved?.decision !== "changes_requested") return;
     const forwarded = voiceForwarded.has(saved.request_id);
-    const status = !saved.request_id ? "Saved in Workspace · Not forwarded"
-      : forwarded ? "Forwarded for Chief of Staff to relay" : "Saved · Awaiting private handoff";
+    const status = forwarded ? "Forwarded to Job Hunter for relay"
+      : saved.request_id && relayEnabled ? "Saved · Awaiting private handoff" : "Saved · Not forwarded";
     const quote = [
       saved.change?.length ? "Change: " + saved.change.join(", ") : "",
       saved.how?.length ? "How: " + saved.how.join(", ") : "",
       saved.note ? "Note: " + saved.note : "",
     ].filter(Boolean).join("\n");
     confirmation.append(el("p", status, "detail"));
-    if (saved.request_id && !forwarded && !relayEnabled) {
-      confirmation.append(el("p", "To let this reach LinkedIn Voice, open Share and choose Only people with access.", "detail"));
+    if (!forwarded && !relayEnabled && chatUrl) {
+      confirmation.append(el("p", "To share your feedback now, use Chief of Staff chat.", "detail"));
     }
     confirmation.append(el("blockquote", quote, "voice-review-note voice-caveat draft-text"));
   };
@@ -2340,16 +2347,16 @@ function voiceReviewControls(proposal, review) {
   const error = el("p", "", "inline-warning");
   error.setAttribute("role", "alert");
   error.hidden = true;
-  const send = el("button", "Send", "button primary");
-  send.type = "submit";
-  send.disabled = historyEvents === null;
+  const saveRequest = el("button", "Save change request", "button primary");
+  saveRequest.type = "submit";
+  saveRequest.disabled = historyEvents === null;
   const save = async (values) => {
     if (saving) return;
     error.hidden = true;
-    approve.disabled = skip.disabled = send.disabled = true;
+    approve.disabled = skip.disabled = saveRequest.disabled = true;
     if (!await saveEvent({ step: "voice_review", draft_id: proposal.id, ...values })) {
-      approve.disabled = voiceReviews.get(proposal.id)?.decision === "approved";
-      skip.disabled = send.disabled = false;
+      approve.disabled = !proposal.approval_ready || voiceReviews.get(proposal.id)?.decision === "approved";
+      skip.disabled = saveRequest.disabled = false;
       error.textContent = "Could not save. Try again.";
       error.hidden = false;
       return;
@@ -2365,13 +2372,13 @@ function voiceReviewControls(proposal, review) {
       return;
     }
     const status = item.querySelector(".voice-state");
-    status.textContent = values.decision === "approved" ? "Approved · not published" : "Changes requested";
+    status.textContent = voiceReviewState(proposal, voiceReviews.get(proposal.id));
     status.classList.toggle("submitted", values.decision === "approved");
     status.classList.toggle("check", values.decision !== "approved");
     showRequest(voiceReviews.get(proposal.id));
-    approve.disabled = values.decision === "approved";
-    approve.textContent = approve.disabled ? "Approved" : "Approve";
-    skip.disabled = send.disabled = false;
+    approve.disabled = !proposal.approval_ready || values.decision === "approved";
+    approve.textContent = values.decision === "approved" ? "Approved" : "Approve";
+    skip.disabled = saveRequest.disabled = false;
     held.change = [];
     held.how = [];
     held.note = "";
@@ -2391,8 +2398,9 @@ function voiceReviewControls(proposal, review) {
       note.focus();
     }
   });
-  form.append(changes, directions, label, hint, error, send);
-  controls.append(approve, summary, skip, form, confirmation);
+  form.append(changes, directions, label, hint, error, saveRequest);
+  if (proposal.approval_ready) controls.append(approve);
+  controls.append(summary, skip, form, confirmation);
   return controls;
 }
 

@@ -676,6 +676,33 @@ class TrackerTest(unittest.TestCase):
         self.write("voice", [{**original, "caption": "Revised draft"}])
         self.assertEqual(self.request("/api/progress", "POST", {**review, "decision": "approved"})[0], "400 Bad Request")
 
+    def test_voice_approval_requires_copy_and_rejects_planning_slots(self):
+        rows = [
+            {"title": title, "format": kind, "review_status": "approved", "caption": caption}
+            for title, kind, caption in (
+                ("Planning slot", "slot", "Planning notes, not a caption"),
+                ("Empty text post", "post", ""),
+                ("Blank image caption", "image", " \n "),
+                ("Empty reel caption", "reel", ""),
+                ("Ready post", "post", "A complete draft."),
+            )
+        ]
+        self.store = tracker.Store(self.root, self.write("voice", rows))
+        status, _, body = self.request("/api/tracker")
+        self.assertEqual(status, "200 OK")
+        proposals = json.loads(body)["workspace"]["voice"]
+        self.assertEqual([p["approval_ready"] for p in proposals], [False, False, False, False, True])
+        for proposal in proposals[:-1]:
+            review = {"step": "voice_review", "draft_id": proposal["id"], "decision": "approved"}
+            self.assertEqual(self.request("/api/progress", "POST", review)[0], "400 Bad Request")
+        self.assertEqual(json.loads(self.request("/api/progress")[2]), [])
+        feedback = {"step": "voice_review", "draft_id": proposals[1]["id"],
+                    "decision": "changes_requested", "note": "Please add a caption."}
+        with patch.object(tracker, "wake_voice_relay"):
+            self.assertEqual(self.request("/api/progress", "POST", feedback)[0], "200 OK")
+        review = {"step": "voice_review", "draft_id": proposals[-1]["id"], "decision": "approved"}
+        self.assertEqual(self.request("/api/progress", "POST", review)[0], "200 OK")
+
     def test_voice_gallery_keeps_order_and_only_serves_reviewed_images(self):
         row = {"title": "Reviewed slides", "format": "image", "review_status": "approved",
                "media_files": "one.png | two.png", "media_alts": "Opening | Next step"}

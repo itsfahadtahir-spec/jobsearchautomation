@@ -163,6 +163,7 @@ def approved_workspace_content(community, voice):
         if row.get("revision"):
             proposal["revision"] = row["revision"]
         proposal["id"] = sha256(json.dumps(proposal, sort_keys=True).encode()).hexdigest()[:24]
+        proposal["approval_ready"] = proposal["format"] != "slot" and bool(proposal["caption"].strip())
         poster = row.get("poster_file", "")
         if proposal.get("media_url", "").startswith(VOICE_PREFIX) and row["format"] == "reel" and PROOF_FILENAME.fullmatch(poster):
             proposal["poster_url"] = VOICE_PREFIX + poster

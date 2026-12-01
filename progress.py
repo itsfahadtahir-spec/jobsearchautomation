@@ -106,7 +106,7 @@ def validate_event(data, tracker, history, post_url, clean_text):
     if step == "voice_review":
         draft_id, decision = data.get("draft_id"), data.get("decision")
         proposal = next((p for p in tracker["workspace"]["voice"] if p["id"] == draft_id), None)
-        if not proposal:
+        if not proposal or (decision == "approved" and not proposal["approval_ready"]):
             raise ValueError
         event = {"step": step, "draft_id": draft_id, "decision": decision}
         if decision in ("approved", "skipped", "reopened"):
