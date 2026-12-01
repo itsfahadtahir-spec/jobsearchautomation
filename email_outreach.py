@@ -205,7 +205,27 @@ class EmailOutreach:
                 role_title TEXT NOT NULL, role_url TEXT NOT NULL
             )
         """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS email_preferences (
+                linkedin_url TEXT NOT NULL, company TEXT NOT NULL,
+                PRIMARY KEY (linkedin_url, company)
+            )
+        """)
         return conn
+
+    def set_preference(self, contact, use_email):
+        key = (contact["url"], contact["company"].casefold())
+        with closing(self.connect()) as conn, conn:
+            if use_email:
+                conn.execute("INSERT OR IGNORE INTO email_preferences VALUES (?, ?)", key)
+            else:
+                conn.execute("DELETE FROM email_preferences WHERE linkedin_url = ? AND company = ?", key)
+
+    def preferences(self):
+        if not self.database.exists():
+            return set()
+        with closing(self.connect()) as conn:
+            return {tuple(row) for row in conn.execute("SELECT linkedin_url, company FROM email_preferences")}
 
     def save(self, contact, role, email):
         keys = (contact["url"].casefold(), contact["company"].casefold(), role["id"], email.casefold())

@@ -206,6 +206,25 @@ class TrackerTest(unittest.TestCase):
                 self.assertEqual(workspace.get("voice_chat_url"), expected)
                 self.assertFalse(workspace["voice_relay_enabled"])
 
+    def test_sprint_anchor_and_manual_outreach_chat_are_validated(self):
+        chat = "https://app.devin.ai/sessions/" + "b" * 32
+        for start, url, expected_start, expected_chat in [
+            ("", "", None, None),
+            ("2026-02-30", chat + "?email=private", None, None),
+            ("2026-W49-1", "https://example.com", None, None),
+            ("2026-11-30", chat, "2026-11-30", chat),
+        ]:
+            with self.subTest(start=start, url=url), patch.dict(tracker.os.environ, {
+                "WORKSPACE_SPRINT_START": start, "WORKSPACE_OUTREACH_CHAT_URL": url,
+                "WORKSPACE_PRIVATE_EMAIL_OUTREACH": "",
+            }):
+                _, _, body = self.request("/api/tracker")
+                workspace = json.loads(body)["workspace"]
+                self.assertEqual(workspace.get("sprint_start"), expected_start)
+                self.assertEqual(workspace.get("outreach_chat_url"), expected_chat)
+                status, _, _ = self.request("/api/email-outreach")
+                self.assertEqual(status, "404 Not Found")
+
     def test_malformed_update_keeps_last_good_snapshot(self):
         initial = self.store.read()
         (self.root / "uae-job-hunt" / "roles-seen.csv").write_text("broken\n")
@@ -302,6 +321,37 @@ class TrackerTest(unittest.TestCase):
             self.assertNotIn(b"gmail-private", body)
             self.assertNotIn(b"private-source-ref", body)
             self.assertNotIn(b"private reply text", body)
+
+    def test_existing_email_draft_is_private_and_available_without_an_address_after_marking(self):
+        profile = "https://www.linkedin.com/in/example"
+        self.write("outreach", [{
+            "person": "J. Example", "company": "Acme", "related_role": "Analyst",
+            "linkedin_url": profile, "email_subject": "Private sample subject",
+            "email_body": "Private sample body.\nInternal note: private sample note.",
+        }])
+        data = {"linkedin_url": profile, "company": "Acme", "reach_by_email": True}
+        path = "/api/email-outreach"
+        for gate in ("", "1"):
+            with patch.dict(tracker.os.environ, {"WORKSPACE_PRIVATE_EMAIL_OUTREACH": gate}):
+                self.assertNotIn(b"Private sample", self.request("/api/tracker")[2])
+                self.assertNotIn(b"private sample note", self.request("/api/tracker")[2])
+        with patch.dict(tracker.os.environ, {"WORKSPACE_PRIVATE_EMAIL_OUTREACH": ""}):
+            self.assertEqual(self.request(path, "POST", data)[0], "404 Not Found")
+        with patch.dict(tracker.os.environ, {"WORKSPACE_PRIVATE_EMAIL_OUTREACH": "1"}):
+            self.assertEqual(json.loads(self.request(path)[2])["preferences"], [])
+            self.assertEqual(self.request(path, "POST", data, site="cross-site")[0], "403 Forbidden")
+            self.assertEqual(self.request(path, "POST", {**data, "reach_by_email": "yes"})[0], "400 Bad Request")
+            self.assertEqual(self.request(path, "POST", {**data, "company": "Wrong company"})[0], "400 Bad Request")
+            self.assertEqual(self.request(path, "POST", data)[0], "200 OK")
+            snapshot = json.loads(self.request(path)[2])
+            self.assertEqual(snapshot["requests"], [])
+            self.assertEqual(snapshot["preferences"], [{
+                "linkedin_url": profile, "company": "Acme", "drafts": [{
+                    "role_title": "Analyst", "subject": "Private sample subject", "body": "Private sample body.",
+                }],
+            }])
+            self.assertEqual(self.request(path, "POST", {**data, "reach_by_email": False})[0], "200 OK")
+            self.assertEqual(json.loads(self.request(path)[2])["preferences"], [])
 
     def test_imported_contacts_exclude_unrelated_mail_and_link_only_logged_applications(self):
         source = dict.fromkeys(TRACKER_FIELDS, "")

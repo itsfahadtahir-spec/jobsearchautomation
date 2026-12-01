@@ -112,7 +112,7 @@ function hashView() {
 }
 
 function itemParameter(target) {
-  return target === "voice-proposals" ? "post" : "role";
+  return target === "voice-proposals" ? "post" : target === "people" ? "person" : "role";
 }
 
 function itemViewHash(target, item) {
@@ -124,19 +124,19 @@ function appliedRoleHash(role) {
 }
 
 function routeItem(target) {
-  return ["applied", "linkedin", "voice-proposals"].includes(target)
+  return ["applied", "linkedin", "voice-proposals", "people"].includes(target)
     ? new URLSearchParams(location.hash.split("?")[1]).get(itemParameter(target)) || "" : "";
 }
 
 let view = hashView();
 const savedEntry = history.state?.jobHunter;
 if (savedEntry?.view === view) Object.assign(viewState[view], savedEntry.filters);
-let focusedRole = routeItem(view);
+let focusedRole = view === "people" ? "" : routeItem(view);
 let payload = null;
 let responsesSnapshot = null;
 let responsesLoading = false;
-let emailOutreachSnapshot = null;
-let emailOutreachLoading = false;
+let emailOutreachSnapshot;
+let emailOutreachLoading = null;
 const emailSaveFeedback = new Map();
 let emailContactLimit = 12;
 let historyEvents = null;
@@ -151,7 +151,7 @@ let saving = false;
 let progressVersion = 0;
 let sprintPage = null;
 let backTo = savedEntry?.view === view ? savedEntry.backTo || savedEntry.drillFrom || "" : "";
-let focusedPerson = savedEntry?.view === view ? savedEntry.person || "" : "";
+let focusedPerson = view === "people" ? routeItem(view) || savedEntry?.person || "" : "";
 let renderSignal = new AbortController();
 let saveFeedbackTimer;
 let refreshing = false;
@@ -550,16 +550,11 @@ function draftFields(draft, role, showPerson = true, scope = "all") {
       ...draft.review_fragments.map((note) => el("p", note, "draft-text")));
     box.append(review);
   }
-  const email = el("details", "", "nested-drafts");
-  email.append(el("summary", "Email draft"));
   for (const [key, field, copyLabel] of [
     ["connection_note", "LinkedIn connection note", "Copy request note"],
     ["linkedin_message", "LinkedIn message · after acceptance", "Copy LinkedIn message"],
-    ["email_subject", "Email subject", "Copy subject"],
-    ["email_body", "Email body", "Copy email body"],
   ]) {
-    if (scope === "linkedin" && key.startsWith("email_")) continue;
-    if (scope === "role" && !key.startsWith("email_")) continue;
+    if (scope === "role") continue;
     const value = draft[key];
     if (!value) continue;
     const block = el("div", "", "draft-field");
@@ -571,11 +566,10 @@ function draftFields(draft, role, showPerson = true, scope = "all") {
     copy.addEventListener("click", () => copyField(value, copy, text, copyLabel));
     bar.append(el("span", field, "draft-field-title"), copy);
     block.append(bar, text);
-    (key.startsWith("email_") ? email : box).append(block);
+    box.append(block);
   }
-  if (email.childElementCount > 1) box.append(email);
-  if (scope === "all" && !draft.connection_note && !draft.linkedin_message && !draft.email_body) {
-    box.append(el("p", "No message draft logged for this role yet.", "detail"));
+  if (scope === "all" && !draft.connection_note && !draft.linkedin_message) {
+    box.append(el("p", "No LinkedIn draft logged for this role yet.", "detail"));
   }
   if (draft.url && role) {
     if (showPerson && payload.contacts.some((person) => person.url === draft.url && !person.inactive)) {
@@ -1008,23 +1002,30 @@ const emailEvents = {
   follow_up_sent: "Follow-up sent", bounced: "Delivery failed",
 };
 
-async function refreshEmailOutreach() {
-  if (emailOutreachLoading) return;
-  emailOutreachLoading = true;
-  let next;
-  try {
-    const response = await fetch("/api/email-outreach", { cache: "no-store" });
-    if (response.status === 404) next = null;
-    else if (response.ok) next = await response.json();
-    else throw new Error();
-  } catch {
-    next = { error: true };
-  } finally {
-    emailOutreachLoading = false;
-  }
-  if (JSON.stringify(next) === JSON.stringify(emailOutreachSnapshot)) return;
-  emailOutreachSnapshot = next;
-  if (view === "people") render();
+function refreshEmailOutreach() {
+  if (emailOutreachLoading) return emailOutreachLoading;
+  emailOutreachLoading = (async () => {
+    let next;
+    try {
+      const response = await fetch("/api/email-outreach", { cache: "no-store" });
+      if (response.status === 404) next = null;
+      else if (response.ok) next = await response.json();
+      else throw new Error();
+    } catch {
+      next = { error: true };
+    }
+    if (JSON.stringify(next) === JSON.stringify(emailOutreachSnapshot)) return;
+    emailOutreachSnapshot = next;
+    if (view === "people") render();
+  })().finally(() => { emailOutreachLoading = null; });
+  return emailOutreachLoading;
+}
+
+function emailDraft(event) {
+  const draft = el("details", "", "email-draft");
+  draft.append(el("summary", event.kind === "follow_up_draft" ? "Read follow-up draft" : "Read email draft"),
+    el("p", "Subject: " + event.subject), el("p", event.body, "email-body"));
+  return draft;
 }
 
 function emailRecord(request) {
@@ -1034,6 +1035,7 @@ function emailRecord(request) {
       el("p", [request.role_title, latest ? emailEvents[latest.kind] : "Saved · not handed off"]
         .filter(Boolean).join(" · "), "detail"));
   else if (!request.history.length) return record;
+  if (latest?.body) record.append(emailDraft(latest));
   const history = el("details", "", "email-history");
   const events = el("ol");
   const historyItem = (label, at) => {
@@ -1046,12 +1048,7 @@ function emailRecord(request) {
   if (request.at) events.append(historyItem(request.source === "screenshot" ? "Recruiter lead logged" : "Work email saved", request.at));
   for (const event of request.history) {
     const item = historyItem(emailEvents[event.kind], event.at);
-    if (event.body) {
-      const draft = el("details", "", "email-draft");
-      draft.append(el("summary", event.kind === "follow_up_draft" ? "Read follow-up draft" : "Read email draft"),
-        el("p", "Subject: " + event.subject), el("p", event.body, "email-body"));
-      item.append(draft);
-    }
+    if (event.body && event !== latest) item.append(emailDraft(event));
     events.append(item);
   }
   history.append(el("summary", "Email history"), events);
@@ -1061,10 +1058,69 @@ function emailRecord(request) {
 
 function emailOutreachPanel(person, related) {
   const panel = el("section", "", "email-outreach");
-  panel.append(el("h4", "Work email outreach"), el("p", "Save a work address for a draft. Nothing is sent here.", "detail"));
+  const links = el("div", "", "quick-status");
+  links.append(action("Open Apollo", "https://app.apollo.io/", "Find a work email"));
+  const chat = payload.workspace?.outreach_chat_url;
+  if (chat) links.append(action("Open Job Hunter chat", chat, "Request an email draft privately"));
+  panel.append(el("h4", "Not active on LinkedIn? Use work email"),
+    el("p", "Look up this person in Apollo and confirm their work email yourself.", "detail"), links);
+  if (!emailOutreachSnapshot?.requests) {
+    const status = emailOutreachSnapshot === undefined ? "Checking private email availability."
+      : emailOutreachSnapshot?.error ? "Private email entry and drafts are temporarily unavailable."
+      : "Private email entry and drafts aren’t available in this portal yet.";
+    panel.append(el("p", status, "detail"));
+    panel.append(el("p", "Share the contact name, role and confirmed work email privately with Job Hunter. Email Drafter can prepare a draft for you to review in chat.", "detail"));
+    return panel;
+  }
+  const thisPerson = (entry) => entry.linkedin_url === person.url &&
+    entry.company.toLowerCase() === person.company.toLowerCase();
+  const preference = (emailOutreachSnapshot.preferences || []).find(thisPerson);
+  const personKey = JSON.stringify([person.url, person.company]);
+  const choose = el("button", "Reach by email", "button quick-choice");
+  choose.type = "button";
+  choose.dataset.emailPerson = personKey;
+  choose.setAttribute("aria-pressed", String(Boolean(preference)));
+  const choiceStatus = el("p", preference
+    ? "Marked for email. Nothing has been sent."
+    : "Mark this contact to see any existing draft and add a confirmed address.", "detail");
+  choiceStatus.setAttribute("role", "status");
+  choose.addEventListener("click", async () => {
+    if (choose.hasAttribute("aria-disabled")) return;
+    choose.setAttribute("aria-disabled", "true");
+    try {
+      const result = await fetch("/api/email-outreach", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ linkedin_url: person.url, company: person.company, reach_by_email: !preference }),
+      });
+      if (!result.ok) throw new Error();
+      await emailOutreachLoading;
+      const moveFocus = document.activeElement === choose || document.activeElement === document.body;
+      await refreshEmailOutreach();
+      if (moveFocus && document.activeElement === document.body) {
+        document.querySelector(`[data-email-person="${CSS.escape(personKey)}"]`)?.focus({ preventScroll: true });
+      }
+    } catch {
+      choiceStatus.textContent = "Couldn’t update this contact. Try again.";
+    } finally {
+      choose.removeAttribute("aria-disabled");
+    }
+  });
+  panel.append(choose, choiceStatus);
+  const requests = emailOutreachSnapshot.requests.filter(thisPerson);
+  if (!preference) {
+    panel.append(...requests.map(emailRecord));
+    return panel;
+  }
+  for (const draft of preference.drafts) {
+    const savedDraft = el("div", "", "email-record");
+    savedDraft.append(el("h5", "Existing email draft"), el("p", draft.role_title, "detail"),
+      el("p", "Subject: " + draft.subject), el("p", draft.body, "email-body"));
+    panel.append(savedDraft);
+  }
+  panel.append(el("p", "Save the confirmed address, then ask Job Hunter to hand it to Email Drafter. New drafts appear below when ready.", "detail"));
   const form = el("form", "", "email-request");
   const label = el("label");
-  label.append(el("span", "Work email address"));
+  label.append(el("span", "Confirmed work email address"));
   const input = el("input");
   input.type = "email";
   input.autocomplete = "off";
@@ -1084,7 +1140,6 @@ function emailOutreachPanel(person, related) {
   }
   const save = el("button", "Save for drafting", "button");
   save.type = "submit";
-  const personKey = JSON.stringify([person.url, person.company]);
   form.dataset.emailRequest = personKey;
   const feedback = el("p", emailSaveFeedback.get(personKey), "detail email-feedback");
   feedback.setAttribute("role", "status");
@@ -1103,10 +1158,11 @@ function emailOutreachPanel(person, related) {
       });
       if (!result.ok) throw new Error("Could not save that address. Check it and try again.");
       input.value = "";
-      const message = "Saved. Nothing has been sent.";
+      const message = "Saved. Not yet handed to Email Drafter.";
       emailSaveFeedback.set(personKey, message);
       feedback.textContent = message;
       const moveFocus = form.contains(document.activeElement) || document.activeElement === document.body;
+      await emailOutreachLoading;
       await refreshEmailOutreach();
       if (moveFocus && (form.contains(document.activeElement) || document.activeElement === document.body)) {
         const current = [...document.querySelectorAll(".email-request")]
@@ -1121,8 +1177,6 @@ function emailOutreachPanel(person, related) {
   });
   feedback.tabIndex = -1;
   panel.append(form);
-  const requests = emailOutreachSnapshot.requests.filter((request) =>
-    request.linkedin_url === person.url && request.company.toLowerCase() === person.company.toLowerCase());
   panel.append(...requests.map(emailRecord));
   return panel;
 }
@@ -1283,14 +1337,13 @@ function renderPeople(rows, sections) {
       identity.append(outreachControls(person.url, person.name));
       const messages = el("div", "", "contact-messages");
       const related = grouped.get(JSON.stringify([person.url, person.company.toLowerCase()])) || [];
+      if (focusedPerson) messages.append(emailOutreachPanel(person, related));
       if (related.length) {
         const shared = related.map(([, draft]) => draft).find((draft) => draft.connection_note || draft.linkedin_message);
         if (shared) messages.append(draftFields(shared, null, false, "linkedin"));
         messages.append(...related.map(([role, draft]) => draftFields(draft, role, false, "role")));
       }
       else messages.append(el("p", "No uniquely matched opening or message draft logged yet.", "detail"));
-      if (focusedPerson && emailOutreachSnapshot?.requests) messages.append(emailOutreachPanel(person, related));
-      if (focusedPerson && emailOutreachSnapshot?.error) messages.append(el("p", "Work email history is temporarily unavailable.", "detail"));
       card.append(messages);
     }
     list.append(card);
@@ -1317,9 +1370,9 @@ function renderRoleContacts(list, rows) {
       identity.append(el("strong", person.name), el("p",
         [person.contact_type, person.title].filter(Boolean).join(" · "), "detail"));
       const links = el("div", "", "role-contact-links");
-      const open = el("button", "View drafts", "back-link");
+      const open = el("button", "Outreach options", "back-link");
       open.type = "button";
-      open.setAttribute("aria-label", "View drafts for " + person.name);
+      open.setAttribute("aria-label", "Outreach options for " + person.name);
       open.dataset.navAnchor = "role-contact-" + role.id + ":" + person.url;
       open.addEventListener("click", () => goTo("people", {}, "", open, person.url));
       links.append(action("LinkedIn", person.url, person.name), open);
@@ -1572,7 +1625,7 @@ function goTo(target, settings = {}, role = "", trigger = null, person = "", rep
   if (changed) {
     backTo = replace ? "" : before;
     history[replace ? "replaceState" : "pushState"]({ jobHunter: { view, filters: { ...viewState[view] }, backTo, role, person } },
-      "", role ? itemViewHash(view, role) : "#" + view);
+      "", role || person ? itemViewHash(view, role || person) : "#" + view);
   } else {
     rememberView();
   }
@@ -1591,8 +1644,8 @@ function restoreView() {
   const entry = history.state?.jobHunter;
   const saved = entry?.view === view ? entry : null;
   backTo = saved?.backTo || saved?.drillFrom || "";
-  focusedRole = routeItem(view);
-  focusedPerson = saved?.person || "";
+  focusedRole = view === "people" ? "" : routeItem(view);
+  focusedPerson = view === "people" ? routeItem(view) || saved?.person || "" : "";
   if (saved?.filters) Object.assign(viewState[view], saved.filters);
   closeWorkspaceMenus();
   showWriteError("");
@@ -1747,7 +1800,7 @@ function renderSprint() {
     add(activityDay(event.at), "Audit", [event.company, event.title, event.step.replaceAll("_", " ")].filter(Boolean).join(" · "));
   }
   const dates = [...timeline.keys()].sort();
-  const start = dates[0] && dates[0] < today ? dates[0] : today;
+  const start = payload.workspace?.sprint_start || (dates[0] && dates[0] < today ? dates[0] : today);
   const firstDay = new Date(start + "T00:00:00Z");
   const activity = el("details", "", "sprint-box sprint-disclosure");
   rememberDisclosure(activity, "sprint-activity");
@@ -1756,7 +1809,7 @@ function renderSprint() {
   const dayCount = sprintLength;
   const latest = Math.max(0, Math.floor((Date.parse(today) - +firstDay) / 86400000));
   const currentSprint = Math.floor(latest / dayCount);
-  const sprintDay = latest % dayCount + 1;
+  const sprintDay = today < start ? 0 : latest % dayCount + 1;
   const page = sprintPage ?? currentSprint;
   const first = page * dayCount;
   if (currentSprint > 0) {
@@ -1826,7 +1879,7 @@ function renderSprint() {
   const grid = el("div", "", "sprint-layout");
   const hero = el("section", "", "sprint-hero");
   const time = el("div", "", "sprint-time");
-  time.append(el("h3", "Day " + sprintDay + " of " + dayCount));
+  time.append(el("h3", sprintDay ? "Day " + sprintDay + " of " + dayCount : "Starts " + dayLabel.format(firstDay)));
   const calendar = el("div", "", "sprint-meter");
   calendar.setAttribute("role", "progressbar");
   calendar.setAttribute("aria-label", "Current sprint calendar day");

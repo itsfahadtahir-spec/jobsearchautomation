@@ -7,7 +7,7 @@ import re
 import sqlite3
 import unicodedata
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from hashlib import sha256
 from pathlib import Path
 from threading import Lock
@@ -398,7 +398,8 @@ def role_outreach(roles, contacts, outreach):
             "connection_note", "linkedin_note", "linkedin_message", "post_accept_message", "email_subject", "email_body"
         )}
         fields = {key: draft_text(value) for key, (value, _) in parts.items()}
-        review = list(dict.fromkeys(note for _, note in parts.values() if note))
+        review = list(dict.fromkeys(note for key, (_, note) in parts.items()
+                                    if note and not key.startswith("email_")))
         company = label_key(row.get("company", ""))
         candidates = by_label.get((company, label_key(row.get("related_role", ""))), [])
         role = by_id.get(role_key(row.get("role_url")))
@@ -943,11 +944,14 @@ def email_outreach_response(environ, method):
             return "403 Forbidden", b'{"error":"Requests can only be saved from the workspace."}'
         try:
             data = read_json_request(environ)
-            if not isinstance(data, dict) or set(data) != {"email", "linkedin_url", "company", "role_id"}:
+            if not isinstance(data, dict):
                 raise ValueError
-            if not all(isinstance(value, str) for value in data.values()):
+            preference = set(data) == {"linkedin_url", "company", "reach_by_email"}
+            if not preference and set(data) != {"email", "linkedin_url", "company", "role_id"}:
                 raise ValueError
-            email = work_email(data["email"])
+            if not all(isinstance(value, bool if key == "reach_by_email" else str)
+                       for key, value in data.items()):
+                raise ValueError
             snapshot = store.read()
             profile = profile_url(data["linkedin_url"])
             company = data["company"].casefold()
@@ -955,14 +959,18 @@ def email_outreach_response(environ, method):
                             and row["url"] == profile and row["company"].casefold() == company), None)
             if not contact:
                 raise ValueError
-            role = {"id": "", "title": "", "listing_url": ""}
-            if data["role_id"]:
-                role = next((row for row in snapshot["roles"] if row["id"] == data["role_id"]
-                             and row["company"].casefold() == company
-                             and any(draft["url"] == profile for draft in row["outreach_drafts"])), None)
-                if not role:
-                    raise ValueError
-            result = {"id": email_outreach.save(contact, role, email)}
+            if preference:
+                email_outreach.set_preference(contact, data["reach_by_email"])
+                result = {"reach_by_email": data["reach_by_email"]}
+            else:
+                role = {"id": "", "title": "", "listing_url": ""}
+                if data["role_id"]:
+                    role = next((row for row in snapshot["roles"] if row["id"] == data["role_id"]
+                                 and row["company"].casefold() == company
+                                 and any(draft["url"] == profile for draft in row["outreach_drafts"])), None)
+                    if not role:
+                        raise ValueError
+                result = {"id": email_outreach.save(contact, role, work_email(data["email"]))}
         except ValueError:
             return "400 Bad Request", b'{"error":"Enter one valid email address for the selected contact and role."}'
         except (OSError, sqlite3.Error, csv.Error):
@@ -977,13 +985,30 @@ def email_outreach_response(environ, method):
                 contacts = read_rows(store.root / EMAIL_CONTACTS_FILE, set(EMAIL_CONTACT_FIELDS))
             except FileNotFoundError:
                 contacts = []
+            snapshot = store.read()
+            roles = snapshot["roles"]
             if contacts:
-                roles = store.read()["roles"]
                 contacts = contact_records(contacts, roles, evidence_role_lookup(roles), safe_url, profile_url)
             for row in rows:
                 row["role_url"] = safe_url(row["role_url"])
                 row["linkedin_url"] = profile_url(row["linkedin_url"])
             result = email_snapshot([*email_outreach.read(), *contacts], rows)
+            marked = email_outreach.preferences()
+            preferences = {
+                (contact["url"], contact["company"].casefold()): {
+                    "linkedin_url": contact["url"], "company": contact["company"], "drafts": []
+                }
+                for contact in snapshot["contacts"] if not contact["inactive"]
+                and (contact["url"], contact["company"].casefold()) in marked
+            }
+            for role in roles:
+                for draft in role["outreach_drafts"]:
+                    selected = preferences.get((draft["url"], role["company"].casefold()))
+                    if selected and draft.get("email_subject") and draft.get("email_body"):
+                        selected["drafts"].append({
+                            "role_title": role["title"], "subject": draft["email_subject"], "body": draft["email_body"],
+                        })
+            result["preferences"] = list(preferences.values())
         except (OSError, ValueError, sqlite3.Error, csv.Error):
             return "503 Service Unavailable", b'{"error":"Email history is temporarily unavailable."}'
     return "200 OK", json.dumps(result, ensure_ascii=False).encode()
@@ -1049,10 +1074,22 @@ def application(environ, start_response):
             snapshot = store.read()
             workspace = {**snapshot["workspace"],
                          "voice_relay_enabled": bool(os.environ.get("WORKSPACE_VOICE_RELAY_CONFIG"))}
-            voice_chat = os.environ.get("WORKSPACE_VOICE_CHAT_URL", "")
-            if re.fullmatch(r"https://app\.devin\.ai/sessions/[0-9a-f]{32}", voice_chat):
-                workspace["voice_chat_url"] = voice_chat
-            snapshot = {**snapshot, "workspace": workspace}
+            for setting, key in [("WORKSPACE_VOICE_CHAT_URL", "voice_chat_url"),
+                                 ("WORKSPACE_OUTREACH_CHAT_URL", "outreach_chat_url")]:
+                chat_url = os.environ.get(setting, "")
+                if re.fullmatch(r"https://app\.devin\.ai/sessions/[0-9a-f]{32}", chat_url):
+                    workspace[key] = chat_url
+            sprint_start = os.environ.get("WORKSPACE_SPRINT_START", "")
+            if re.fullmatch(r"\d{4}-\d{2}-\d{2}", sprint_start):
+                try:
+                    workspace["sprint_start"] = date.fromisoformat(sprint_start).isoformat()
+                except ValueError:
+                    pass
+            roles = [{**role, "outreach_drafts": [
+                {key: value for key, value in draft.items() if not key.startswith("email_")}
+                for draft in role["outreach_drafts"]
+            ]} for role in snapshot["roles"]]
+            snapshot = {**snapshot, "workspace": workspace, "roles": roles}
             status, body = "200 OK", json.dumps(snapshot, ensure_ascii=False).encode()
         except (OSError, ValueError, csv.Error):
             status, body = "503 Service Unavailable", b'{"error":"Tracker data is temporarily unavailable."}'

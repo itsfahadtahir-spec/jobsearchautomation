@@ -179,6 +179,11 @@ h2 { font-size: clamp(22px, 3vw, 28px); font-weight: 600; letter-spacing: -.02em
 .contact-messages > .outreach-draft + .outreach-draft { border-top: 1px solid var(--border); }
 .contact-messages > .outreach-draft:first-child, .contact-messages > .outreach-draft:first-child > .draft-field:first-child { padding-top: 0; margin-top: 0; border-top: 0; }
 .email-outreach, .email-record, .email-lead { border-block-start: 1px solid var(--border); padding-block: 12px; margin-block-start: 12px; }
+.contact-messages > .email-outreach { margin-block-start: 0; padding-block-start: 0; border-block-start: 0; }
+.email-outreach + .outreach-draft { border-top: 1px solid var(--border); }
+.email-outreach > h4, .email-outreach > p { margin-block: 0 8px; }
+.email-outreach > .quick-status { margin-block: 0 8px; }
+.email-record > h5 { margin: 0 0 6px; font-size: .875rem; }
 .email-request { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; max-inline-size: var(--reading-width); }
 .email-request label { display: grid; gap: 4px; flex: 1 1 180px; min-inline-size: 0; font-size: .875rem; }
 .email-request input, .email-request select { inline-size: 100%; min-inline-size: 0; }

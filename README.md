@@ -17,6 +17,8 @@ The application defaults to the bot's shared memory `files` directory. It does n
 
 Set `JOB_HUNTER_PROGRESS` to override the SQLite file (default: `~/.local/share/job-hunter/progress.sqlite3`). Keep it outside the checkout and use the same path across deployments; for testing, use a separate file and port. The database stores explicit progress as append-only events. Outreach shows one status per LinkedIn profile; until a status is explicitly set, the latest still-checked request/message, no response or reply supplies the status. Older checks remain in Outreach history. Opening links or marking screening prep reviewed doesn't mark any task done. Prep reviewed is browser-local.
 
+Set `WORKSPACE_SPRINT_START` to the agreed start date in UAE time (`YYYY-MM-DD`). With this setting, historical audit activity does not move Day 1. If unset, Overview uses the earliest known activity date.
+
 ## Refresh
 
 The server detects updated files on the next request. The page checks every minute while visible, or immediately with **Refresh data**. The app's managing session needs to sync shared memory after the weekday run writes its results; no code change or redeploy is needed. On a failed parse the app serves its last valid snapshot with a warning.
@@ -46,6 +48,8 @@ The separate Gmail check writes `uae-job-hunt/responses.csv`. The app reads it w
 ### Private email outreach handoff
 
 Enable `WORKSPACE_PRIVATE_EMAIL_OUTREACH=1` only after verifying restricted App sharing and its allowed users. The portal saves a work address against an existing person and, when selected, a matched role. It does not look up addresses, access Gmail, approve templates, or send messages. A saved request is not a handoff or a send.
+
+On a contact card, open **Outreach options** to find and confirm the address manually in Apollo. With private email enabled, **Reach by email** saves the channel choice and shows any existing outreach-tracker draft for that contact and role, even before an address is added. Drafts never appear in the general tracker response. `WORKSPACE_OUTREACH_CHAT_URL` optionally links to the Job Hunter Devin session, including when the private form and drafts are gated. The link never includes the address or sends a message. Job Hunter hands off to Email Drafter; a returned draft appears on the card when private email outreach is enabled.
 
 Export a selected request with `python email_outreach.py --db PATH --id REQUEST_ID`. The database is configurable with `WORKSPACE_EMAIL_OUTREACH_DB` and defaults to `~/.local/share/job-hunter/email-outreach.sqlite3`. Share only the selected request through a private channel, preserving its request ID. The Gmail intake worker verifies Bisma's sender and recruiter subject, treats screenshots as data, and uses a stable ID per verified recruiter/role from the source message and attachment. It omits unverified details and never invents a LinkedIn profile. Job Hunter coordinates handoff and writes worker-confirmed events to `outreach/email-outreach-events.csv` in the data directory. This source is separate from the applications Responses CSV.
 
