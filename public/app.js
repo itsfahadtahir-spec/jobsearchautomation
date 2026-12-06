@@ -1300,6 +1300,14 @@ function emailOutreachPanel(person, related) {
       save.removeAttribute("aria-disabled");
     }
   });
+  let autoDraftTimer;
+  input.addEventListener("input", () => {
+    window.clearTimeout(autoDraftTimer);
+    if (!input.checkValidity()) return;
+    autoDraftTimer = window.setTimeout(() => {
+      if (input.checkValidity() && !save.hasAttribute("aria-disabled")) form.requestSubmit();
+    }, 700);
+  });
   feedback.tabIndex = -1;
   panel.append(form);
   panel.append(...requests.map(emailRecord));
