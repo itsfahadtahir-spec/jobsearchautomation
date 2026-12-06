@@ -151,6 +151,7 @@ let checkoffs = new Map();
 let posts = [];
 let voiceReviews = new Map();
 let voiceForwarded = new Set();
+let voicePosted = new Map();
 const voiceForms = new Map();
 let outreachStatusesByProfile = new Map();
 let outreachHistoryByProfile = new Map();
@@ -227,6 +228,7 @@ function indexProgress(events) {
   outreachHistoryByProfile = new Map();
   voiceReviews = new Map();
   voiceForwarded = new Set();
+  voicePosted = new Map();
   const explicitOutreach = new Map();
   const activePosts = new Map();
   for (const event of events) {
@@ -235,6 +237,7 @@ function indexProgress(events) {
     else if (event.step === "outreach_status") explicitOutreach.set(event.profile, event);
     else if (event.step === "voice_review") voiceReviews.set(event.draft_id, event);
     else if (event.step === "voice_request_forwarded") voiceForwarded.add(event.request_id);
+    else if (event.step === "voice_posted") voicePosted.set(event.draft_id, event);
     else {
       const outcomes = ["accepted", "declined", "no_response"];
       if (event.checked && outcomes.includes(event.step)) {
@@ -3147,6 +3150,15 @@ function voiceReviewControls(proposal, review) {
   const skip = el("button", "Skip", "button");
   skip.type = "button";
   skip.disabled = historyEvents === null;
+  const posted = voicePosted.get(proposal.id);
+  const postButton = el("button", posted ? "Posted " + shortDate(posted.day) : "Posted", "button");
+  postButton.type = "button";
+  postButton.disabled = historyEvents === null || Boolean(posted) || review?.decision !== "approved";
+  postButton.setAttribute("aria-label", "Save publication date for " + proposal.title);
+  postButton.addEventListener("click", async () => {
+    postButton.disabled = true;
+    if (!await saveEvent({ step: "voice_posted", draft_id: proposal.id, day: uaeDay(new Date()) })) postButton.disabled = false;
+  });
   const key = "voice-change:" + proposal.id;
   const summary = el("button", "Request changes", "button");
   summary.type = "button";
@@ -3162,7 +3174,7 @@ function voiceReviewControls(proposal, review) {
   summary.addEventListener("click", () => showForm(form.hidden));
   const held = voiceForms.get(proposal.id) || { change: [], how: [], note: "" };
   const rememberForm = () => voiceForms.set(proposal.id, held);
-  const hasContent = () => held.change.length || held.how.length || held.note.trim();
+  const hasContent = () => held.change.length || held.how.length || held.note.trim() || held.voiceNote;
   const clearMissingContent = () => {
     if (hasContent() && held.error === "missing") {
       held.error = undefined;
@@ -3230,6 +3242,27 @@ function voiceReviewControls(proposal, review) {
       links, reference, status);
     form.append(chat);
   }
+  const voiceDrop = el("label", "Record or drop a voice note", "voice-note-drop");
+  const audioInput = el("input");
+  audioInput.type = "file";
+  audioInput.accept = "audio/*";
+  const audioStatus = el("span", held.voiceNote ? "Voice note attached" : "Choose an audio note", "detail");
+  audioInput.addEventListener("change", async () => {
+    const file = audioInput.files?.[0];
+    if (!file) return;
+    if (file.size > 900000) {
+      audioStatus.textContent = "Voice note is too large.";
+      return;
+    }
+    const buffer = await file.arrayBuffer();
+    let binary = "";
+    for (const byte of new Uint8Array(buffer)) binary += String.fromCharCode(byte);
+    held.voiceNote = { mime: file.type || "audio/webm", data: btoa(binary), name: file.name };
+    audioStatus.textContent = "Voice note attached";
+    clearMissingContent();
+    rememberForm();
+  });
+  voiceDrop.append(audioInput, audioStatus);
   const relayEnabled = payload?.workspace?.voice_relay_enabled;
   const hint = el("p", relayEnabled
     ? "Saving queues your feedback for a private handoff. It doesn’t confirm delivery."
@@ -3254,6 +3287,13 @@ function voiceReviewControls(proposal, review) {
       confirmation.append(el("p", "To share your feedback now, use Chief of Staff chat.", "detail"));
     }
     confirmation.append(el("blockquote", quote, "voice-review-note voice-caveat draft-text"));
+    if (saved.voice_note?.data) {
+      const audio = el("audio");
+      audio.controls = true;
+      audio.src = "data:" + saved.voice_note.mime + ";base64," + saved.voice_note.data;
+      audio.setAttribute("aria-label", "Voice note for " + proposal.title);
+      confirmation.append(audio);
+    }
   };
   showRequest(review);
   const error = el("p", "", "inline-warning");
@@ -3310,7 +3350,7 @@ function voiceReviewControls(proposal, review) {
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     if (hasContent()) {
-      save({ decision: "changes_requested", change: held.change, how: held.how, note: note.value.trim() });
+      save({ decision: "changes_requested", change: held.change, how: held.how, note: note.value.trim(), voice_note: held.voiceNote });
     }
     else if (held.error !== "save") {
       held.error = "missing";
@@ -3321,9 +3361,9 @@ function voiceReviewControls(proposal, review) {
       note.focus();
     }
   });
-  form.append(changes, directions, label, hint, error, saveRequest);
+  form.append(changes, directions, label, voiceDrop, hint, error, saveRequest);
   if (proposal.approval_ready) controls.append(approve);
-  controls.append(summary, skip, form, confirmation);
+  controls.append(summary, skip, postButton, form, confirmation);
   return controls;
 }
 
