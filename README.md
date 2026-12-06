@@ -19,6 +19,33 @@ Set `JOB_HUNTER_PROGRESS` to override the SQLite file (default: `~/.local/share/
 
 Set `WORKSPACE_SPRINT_START` to the agreed start date in UAE time (`YYYY-MM-DD`). With this setting, historical audit activity does not move Day 1. If unset, Overview uses the earliest known activity date.
 
+## Durable hosting
+
+Deploy the Dockerfile from committed source only. Use one instance, an HTTPS
+domain, a persistent volume at `/data`, and `/healthz` for health checks.
+Set `WORKSPACE_PUBLIC_ORIGIN` to the exact HTTPS origin (no trailing slash),
+`WORKSPACE_AUTH_USER` to the owner's username, and set a randomly generated
+password of at least 24 printable characters in the hosting provider's secret
+store as `WORKSPACE_AUTH_PASSWORD`. Do not run the ungated local Waitress
+command on this host. The container refuses to start without the volume and
+authentication config. Only the process health check is public.
+
+Before copying records, check that signed-out requests to the home page, APIs,
+and evidence routes get a sign-in challenge, then verify authenticated access
+using a synthetic fixture. With [Railway SSH](https://docs.railway.com/cli/ssh),
+copy only the reviewed tracker sources and referenced redacted proof images to
+a private staging directory on the volume. Promote the validated snapshot to
+`/data/files` and keep the SQLite databases in `/data/state` across deployments.
+For initial database migration, use the SQLite backup API and stop writes on
+the old endpoint before taking the final copy. Later source refreshes only
+replace the tracker snapshot, never the live SQLite databases. Verify that an
+authenticated read and a known test checkoff survive a redeploy. No source
+data, app credentials, relay config, or SQLite backups go in Git or the image.
+
+Keep raw email response evidence, private planning, and draft/Voice relays off
+unless their separate release conditions are met. When sharing a hosted URL,
+share credentials separately through the approved private secret exchange.
+
 ## Refresh
 
 The server detects updated files on the next request. The page checks every minute while visible, or immediately with **Refresh data**. The app's managing session needs to sync shared memory after the weekday run writes its results; no code change or redeploy is needed. On a failed parse the app serves its last valid snapshot with a warning.

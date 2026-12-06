@@ -1,0 +1,11 @@
+**
+!requirements.txt
+!hosted.py
+!tracker.py
+!email_outreach.py
+!progress.py
+!community.py
+!public/
+!public/**
+!design-log/
+!design-log/**
