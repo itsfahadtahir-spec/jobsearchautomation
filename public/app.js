@@ -2533,7 +2533,7 @@ function assessmentPanel() {
   for (const item of responses) {
     const card = el("article", "", "assessment-card");
     const due = item.deadline_at || item.deadline || "";
-    const label = item.status === "assessment_completed" ? "Latest assessment note" : "Due or interview time";
+    const label = "Due or interview time";
     const detail = due || "not on file";
     card.append(el("strong", item.company + " · " + item.title), el("span", statusName(item.status), "tag attention"), el("p", label + ": " + detail, "detail"));
     if (item.status === "assessment_completed" && item.summary) card.append(el("p", item.summary, "detail"));
