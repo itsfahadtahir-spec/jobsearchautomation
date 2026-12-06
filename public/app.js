@@ -487,7 +487,7 @@ function roleRow(role) {
   } else if (role.result_summary) {
     messages.push(role.result_summary);
   }
-  const posted = cell(el("span", shortDate(role.posted) || "Not shown", "posted"), "Posted");
+  const posted = cell(el("span", shortDate(role.posted) || "not on file", "posted"), "Posted");
   const fit = cell(el("span", fitLabels[role.fit] || "Not rated", "tag " + (fitLabels[role.fit] ? role.fit : "")), "Fit");
   const label = isSubmitted(role) ? "View posting" : role.action_label;
   row.append(who, route, progress, posted, fit, cell(action(label, isSubmitted(role) ? (role.employer_url || role.listing_url) : role.url, role.title)));
@@ -2023,7 +2023,7 @@ function outreachAfterApplying(roles) {
 }
 
 function postingAge(posted) {
-  if (!posted) return "Posting date not on file";
+  if (!posted || Number.isNaN(Date.parse(posted))) return "Posting date not on file";
   const days = Math.max(0, Math.floor((Date.parse(uaeDay(new Date())) - Date.parse(posted)) / 86400000));
   return days === 0 ? "Posted today" : days === 1 ? "Posted 1 day ago" : "Posted " + days + " days ago";
 }
@@ -2051,7 +2051,7 @@ function careersPeopleList(role) {
   for (const person of people.slice(0, 4)) {
     const journey = person.url ? contactJourney(person) : { state: person.contact_type || "Fahad sends himself", tone: "check", todo: "" };
     const item = el("li");
-    item.append(personAvatar(person), el("span", person.name + " · " + (person.title || "Contact"), "person-line"), el("span", journey.state, "tag " + journey.tone));
+    item.append(personAvatar(person), el("span", person.name + " · " + ((person.title || "Contact").split(";")[0]), "person-line"), el("span", journey.state, "tag " + journey.tone));
     if (person.url) {
       const link = action("LinkedIn", person.url, person.name);
       link.addEventListener("click", () => saveEvent({ step: "profile_opened", profile: person.url }));
@@ -2083,6 +2083,9 @@ function careersCompanyCard(company, roles, mode) {
   const card = el("article", "", "company-card company-heading careers-company-card");
   const body = el("div", "", "company-card-body");
   body.append(el("h3", company));
+  const collapse = el("details", "", "career-company-collapse");
+  const appliedCount = roles.filter(isSubmitted).length;
+  collapse.append(el("summary", roles.length + (roles.length === 1 ? " role" : " roles") + (appliedCount ? " · " + appliedCount + " applied" : " · open")));
   for (const role of roles) {
     const row = el("section", "", "company-role-row career-role-row");
     const head = el("div", "", "role-line");
@@ -2091,7 +2094,7 @@ function careersCompanyCard(company, roles, mode) {
     row.append(head);
     const response = responseForRole(role);
     row.append(el("p", [
-      mode === "apply" ? postingAge(role.posted) : role.posted && "Posted " + shortDate(role.posted),
+      mode === "apply" ? postingAge(role.posted) : role.posted && "Posted " + (shortDate(role.posted) === role.posted ? "not on file" : shortDate(role.posted)),
       role.submitted_at && "Applied " + activityTime(role.submitted_at),
       response?.deadline_at && "Next step " + response.deadline_at,
     ].filter(Boolean).join(" · ") || "Date not on file", "detail"));
@@ -2129,8 +2132,9 @@ function careersCompanyCard(company, roles, mode) {
       row.append(trackDetails);
     }
     row.append(careersPeopleList(role));
-    body.append(row);
+    collapse.append(row);
   }
+  body.append(collapse);
   card.append(companyMark(company), body);
   return card;
 }
@@ -2708,7 +2712,7 @@ function companyCard(company, roles, mode) {
     head.append(el("strong", role.title), el("span", stageForRole(role), "tag " + (stageForRole(role) === "Closed" ? "" : stageForRole(role) === "Applied" ? "submitted" : "check")));
     if (role.route === "linkedin" || role.apply_channel === "linkedin_easy_apply") head.append(linkedinMark());
     row.append(head);
-    row.append(el("p", [role.posted && "Posted " + shortDate(role.posted), role.submitted_at && "Applied " + activityTime(role.submitted_at), responseForRole(role)?.deadline_at && "Due " + responseForRole(role).deadline_at].filter(Boolean).join(" · ") || "Date not on file", "detail"));
+    row.append(el("p", [role.posted && "Posted " + (shortDate(role.posted) === role.posted ? "not on file" : shortDate(role.posted)), role.submitted_at && "Applied " + activityTime(role.submitted_at), responseForRole(role)?.deadline_at && "Due " + responseForRole(role).deadline_at].filter(Boolean).join(" · ") || "Date not on file", "detail"));
     const links = el("div", "", "inline-links");
     const job = role.employer_url || role.listing_url;
     if (job) links.append(action("Job page", job, role.title));
@@ -2721,7 +2725,7 @@ function companyCard(company, roles, mode) {
       for (const person of people.slice(0, 3)) {
         const journey = person.url ? contactJourney(person) : { state: "Not started", tone: "check", todo: "" };
         const item = el("li");
-        item.append(personAvatar(person), el("span", person.name + " · " + (person.title || "Contact"), "person-line"), el("span", journey.state, "tag " + journey.tone));
+        item.append(personAvatar(person), el("span", person.name + " · " + ((person.title || "Contact").split(";")[0]), "person-line"), el("span", journey.state, "tag " + journey.tone));
         if (person.url) {
           const link = action("LinkedIn", person.url, person.name);
           link.addEventListener("click", () => saveEvent({ step: "profile_opened", profile: person.url }));
@@ -2991,7 +2995,7 @@ function homeContactSearch() {
     const head = el("div", "", "role-line");
     head.append(el("strong", role.title), el("span", stageForRole(role), "tag " + (stageForRole(role) === "Applied" ? "submitted" : "check")));
     if (role.route === "linkedin" || role.apply_channel === "linkedin_easy_apply") head.append(linkedinMark());
-    row.append(head, el("p", [roleState(role), role.posted && "Posted " + shortDate(role.posted)].filter(Boolean).join(" · "), "detail"));
+    row.append(head, el("p", [roleState(role), role.posted && "Posted " + (shortDate(role.posted) === role.posted ? "not on file" : shortDate(role.posted))].filter(Boolean).join(" · "), "detail"));
     const links = el("div", "", "inline-links");
     const job = role.employer_url || role.listing_url;
     if (job) links.append(action("Job page", job, role.title));
