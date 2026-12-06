@@ -1449,7 +1449,10 @@ function outreachHero(rows) {
     const count = journeys.filter((journey) => journey.state === state).length;
     if (count) chips.append(el("span", state + " " + count, "career-stage-chip outreach-state-chip"));
   }
-  section.append(chips, outreachChart());
+  const reached = rows.filter((person) => contactJourney(person).request || contactJourney(person).accepted || contactJourney(person).emailed).length;
+  const firstOpen = rows.find((person) => !contactJourney(person).request)?.company || "the first company";
+  const personal = el("p", "Good day, Fahad — " + reached + " of " + rows.length + " people reached. Start with " + firstOpen + ".", "outreach-personal-line");
+  section.append(personal, chips, outreachChart());
   return section;
 }
 
@@ -1522,10 +1525,9 @@ function outreachCompanyCard(company, people, grouped) {
   const waiting = journeys.filter((journey) => journey.todo).length;
   summary.append(el("span", people.length + (people.length === 1 ? " person" : " people") + (waiting ? " · " + waiting + " need Fahad" : " · no action waiting"), "career-summary-count"));
   const context = el("span", "", "career-summary-context");
-  context.textContent = people.map((person) => {
-    const journey = contactJourney(person);
-    return [person.name, journey.state, journey.request ? "sent " + activityTime(journey.request.at) : "not sent"].join(" · ");
-  }).join("  •  ");
+  const sentCount = journeys.filter((journey) => journey.request).length;
+  const repliedCount = journeys.filter((journey) => journey.state === "Replied").length;
+  context.textContent = [sentCount + " sent", repliedCount + " replied", (people.length - sentCount) + " not sent"].join(" · ");
   summary.append(context);
   collapse.append(summary);
   for (const person of people) {
@@ -1554,7 +1556,7 @@ function renderOutreachOverview(rows, sections, grouped) {
     section.append(grid);
     page.append(section);
   }
-  const good = rows.filter((person) => contactJourney(person).state === "Replied").slice(0, 4);
+  const good = rows.filter((person) => ["Replied", "Accepted", "Message due"].includes(contactJourney(person).state)).slice(0, 4);
   const goodSection = homeSection("Good connections", "People who responded and are worth featuring, thanking and nurturing.");
   if (good.length) {
     const grid = el("div", "", "outreach-needed-grid");
@@ -1566,7 +1568,7 @@ function renderOutreachOverview(rows, sections, grouped) {
     }
     goodSection.append(grid);
   } else {
-    goodSection.append(el("p", "No replies yet. When someone responds, they will be featured here for the follow-up and thank-you note.", "detail"));
+    goodSection.append(el("p", "No good connections yet. When someone accepts or responds, they will be featured here for the follow-up and thank-you note.", "detail"));
   }
   page.append(goodSection);
   const directory = homeSection("Outreach by company", "Collapsed company rows keep the scan clean; expand one for drafts, links and next actions.");
