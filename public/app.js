@@ -1460,6 +1460,28 @@ function outreachCopyButton(label, text, container) {
   return button;
 }
 
+function sharedPersonActions(person, journey, row, options = {}) {
+  const links = el("div", "", "inline-links outreach-actions shared-person-actions");
+  if (person.url) {
+    const linkedin = action("LinkedIn", person.url, person.name);
+    linkedin.addEventListener("click", () => saveEvent({ step: "profile_opened", profile: person.url }));
+    links.append(linkedin);
+    const sent = el("button", journey.request ? "Sent ✓" : "Sent", "button sent-button");
+    sent.type = "button";
+    sent.disabled = Boolean(journey.request) || historyEvents === null;
+    sent.addEventListener("click", async () => {
+      sent.disabled = true;
+      if (await saveEvent({ step: "outreach_status", profile: person.url, status: "sent", method: "connection_request" })) document.dispatchEvent(new Event("progress-saved"));
+      else sent.disabled = false;
+    });
+    links.append(sent);
+    if (options.email !== false) links.append(openContactLink(person, "Email options", "outreach-email-" + person.url, true));
+  }
+  if (options.copyNote) links.append(outreachCopyButton("Copy note", options.copyNote, row));
+  if (options.copyMessage) links.append(outreachCopyButton("Copy message", options.copyMessage, row));
+  return links;
+}
+
 function outreachPersonRow(person, related) {
   const journey = contactJourney(person);
   const row = el("section", "", "outreach-person-row");
@@ -1482,23 +1504,11 @@ function outreachPersonRow(person, related) {
   if (!facts.childElementCount) facts.append(el("span", "No outreach saved yet"));
   row.append(facts);
   if (journey.todo) row.append(el("p", journey.todo, "next-step"));
-  const links = el("div", "", "inline-links outreach-actions");
-  const linkedin = action("LinkedIn", person.url, person.name);
-  linkedin.addEventListener("click", () => saveEvent({ step: "profile_opened", profile: person.url }));
-  links.append(linkedin);
-  const sent = el("button", journey.request ? "Sent ✓" : "Sent", "button sent-button");
-  sent.type = "button";
-  sent.disabled = Boolean(journey.request) || historyEvents === null;
-  sent.addEventListener("click", async () => {
-    sent.disabled = true;
-    if (await saveEvent({ step: "outreach_status", profile: person.url, status: "sent", method: "connection_request" })) document.dispatchEvent(new Event("progress-saved"));
-    else sent.disabled = false;
-  });
-  links.append(sent, openContactLink(person, "Email options", "outreach-email-" + person.url, true));
   const shared = related.map(([, draft]) => draft).find((draft) => draft.connection_note || draft.linkedin_message);
-  if (shared?.connection_note) links.append(outreachCopyButton("Copy note", shared.connection_note, row));
-  if (shared?.linkedin_message) links.append(outreachCopyButton("Copy message", shared.linkedin_message, row));
-  row.append(links);
+  row.append(sharedPersonActions(person, journey, row, {
+    copyNote: shared?.connection_note,
+    copyMessage: shared?.linkedin_message,
+  }));
   return row;
 }
 
@@ -1544,6 +1554,21 @@ function renderOutreachOverview(rows, sections, grouped) {
     section.append(grid);
     page.append(section);
   }
+  const good = rows.filter((person) => contactJourney(person).state === "Replied").slice(0, 4);
+  const goodSection = homeSection("Good connections", "People who responded and are worth featuring, thanking and nurturing.");
+  if (good.length) {
+    const grid = el("div", "", "outreach-needed-grid");
+    for (const person of good) {
+      const related = grouped.get(JSON.stringify([person.url, person.company.toLowerCase()])) || [];
+      const card = el("article", "", "outreach-needed-card good-connection-card");
+      card.append(companyMark(person.company), outreachPersonRow(person, related));
+      grid.append(card);
+    }
+    goodSection.append(grid);
+  } else {
+    goodSection.append(el("p", "No replies yet. When someone responds, they will be featured here for the follow-up and thank-you note.", "detail"));
+  }
+  page.append(goodSection);
   const directory = homeSection("Outreach by company", "Collapsed company rows keep the scan clean; expand one for drafts, links and next actions.");
   const companies = new Map();
   for (const person of rows) {
@@ -1555,7 +1580,9 @@ function renderOutreachOverview(rows, sections, grouped) {
     const waiting = (people) => people.filter((person) => contactJourney(person).todo).length;
     return waiting(b[1]) - waiting(a[1]) || a[0].localeCompare(b[0]);
   });
-  for (const [company, people] of sorted) directory.append(outreachCompanyCard(company, people, grouped));
+  const companyGrid = el("div", "", "outreach-company-grid");
+  for (const [company, people] of sorted) companyGrid.append(outreachCompanyCard(company, people, grouped));
+  directory.append(companyGrid);
   if (!rows.length) directory.append(el("p", "No people match this filter.", "empty"));
   page.append(directory);
   byId("records").replaceChildren(page);
@@ -2217,20 +2244,7 @@ function careersPeopleList(role) {
     const item = el("li");
     item.append(personAvatar(person), el("span", person.name + " · " + ((person.title || "Contact").split(";")[0]), "person-line"), el("span", journey.state, "tag " + journey.tone));
     if (person.url) {
-      const link = action("LinkedIn", person.url, person.name);
-      link.addEventListener("click", () => saveEvent({ step: "profile_opened", profile: person.url }));
-      item.append(link);
-      if (!person.inactive) {
-        const sent = el("button", journey.request ? "Sent ✓" : "Sent", "button sent-button");
-        sent.type = "button";
-        sent.disabled = Boolean(journey.request) || historyEvents === null;
-        sent.addEventListener("click", async () => {
-          sent.disabled = true;
-          if (await saveEvent({ step: "outreach_status", profile: person.url, status: "sent", method: "connection_request" })) document.dispatchEvent(new Event("progress-saved"));
-          else sent.disabled = false;
-        });
-        item.append(sent);
-      }
+      item.append(sharedPersonActions(person, journey, item));
     } else if (person.connection_note || person.linkedin_message) {
       const copy = el("button", "Copy referral ask", "button");
       copy.type = "button";
@@ -2523,6 +2537,7 @@ function latestPersonEvent(profile, matcher) {
 
 function contactJourney(person) {
   const accepted = (payload.linkedin_acceptances || []).find((row) => row.linkedin_url === person.url) || null;
+  const opened = latestPersonEvent(person.url, (event) => event.step === "profile_opened");
   const request = outreachStatusesByProfile.get(person.url)?.method === "connection_request"
     ? outreachStatusesByProfile.get(person.url)
     : latestPersonEvent(person.url, (event) => event.step === "request_sent" || event.method === "connection_request");
@@ -2559,6 +2574,10 @@ function contactJourney(person) {
     state = "Switch to email";
     tone = "attention";
     todo = "LinkedIn looks inactive; find a confirmed work email in Apollo.";
+  } else if (opened && activityDay(opened.at) < uaeDay(new Date())) {
+    state = "Mark Sent?";
+    tone = "attention";
+    todo = "You opened this profile earlier; tap Sent if the request went out.";
   }
   if (emailReply || reply) {
     state = "Replied";
@@ -4032,7 +4051,23 @@ function workspaceCopy(label, value, copyLabel) {
   return block;
 }
 
+function needsYouCount() {
+  if (!payload?.roles) return 0;
+  const needs = ownerNeeds();
+  return needs.roles.length + needs.people.length + voiceReviewTodoItems().length;
+}
+
+function updateNeedsCount() {
+  const badge = byId("needs-count");
+  if (!badge) return;
+  const count = needsYouCount();
+  badge.hidden = !count;
+  badge.textContent = count === 1 ? "1 item needs you" : count + " items need you";
+  badge.setAttribute("aria-label", badge.textContent);
+}
+
 function render() {
+  updateNeedsCount();
   byId("result-count").classList.remove("email-contact-count");
   renderSignal.abort();
   renderSignal = new AbortController();
