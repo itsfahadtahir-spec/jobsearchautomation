@@ -1401,6 +1401,158 @@ function emailContactsPanel() {
   return section;
 }
 
+function outreachChart() {
+  const start = payload.workspace?.sprint_start || "2026-11-30";
+  const dayNumber = Math.max(1, Math.min(30, Math.floor((Date.parse(uaeDay(new Date())) - Date.parse(start)) / 86400000) + 1));
+  const submissions = payload.roles.filter(isSubmitted);
+  return sprintTrendChart(start, dayNumber, submissions, payload.application_responses?.roles || []);
+}
+
+function outreachHero(rows) {
+  const section = el("section", "", "home-section careers-hero outreach-hero");
+  const journeys = rows.map((person) => contactJourney(person));
+  const heading = el("div", "", "careers-heading-row");
+  const copy = el("div");
+  copy.append(el("p", "Outreach", "eyebrow"), el("h3", "People, replies and follow-ups"),
+    el("p", "Company first, with each person nested under the employer they can help with.", "detail"));
+  const side = el("div", "", "careers-hero-side");
+  const bot = el("div", "ED", "careers-bot-avatar outreach-bot");
+  bot.setAttribute("aria-label", "Email Drafter and outreach bot");
+  const waiting = journeys.filter((journey) => journey.todo).length;
+  side.append(bot, el("span", waiting + " people need Fahad next", "careers-celebration outreach-celebration"));
+  heading.append(copy, side);
+  section.append(heading);
+  const metrics = el("div", "", "career-metrics outreach-metrics");
+  const values = [
+    [rows.length, "people tracked"],
+    [journeys.filter((journey) => journey.request).length, "requests sent"],
+    [journeys.filter((journey) => journey.accepted).length, "accepted"],
+    [journeys.filter((journey) => journey.reply || journey.emailReply).length, "replied"],
+  ];
+  for (const [value, label] of values) {
+    const item = el("div", "", "career-metric");
+    item.append(el("strong", String(value)), el("span", label));
+    metrics.append(item);
+  }
+  section.append(metrics);
+  const chips = el("div", "", "career-stage-ribbon outreach-state-ribbon");
+  const states = ["Request sent", "Accepted", "Message due", "Follow-up due", "Switch to email", "Emailed", "Replied"];
+  for (const state of states) {
+    const count = journeys.filter((journey) => journey.state === state).length;
+    if (count) chips.append(el("span", state + " " + count, "career-stage-chip outreach-state-chip"));
+  }
+  section.append(chips, outreachChart());
+  return section;
+}
+
+function outreachCopyButton(label, text, container) {
+  const button = el("button", label, "button");
+  button.type = "button";
+  button.addEventListener("click", () => copyField(text, button, container, label, label.replace("Copy ", "") + " copied."));
+  return button;
+}
+
+function outreachPersonRow(person, related) {
+  const journey = contactJourney(person);
+  const row = el("section", "", "outreach-person-row");
+  const head = el("div", "", "outreach-person-head");
+  const identity = el("div", "", "outreach-person-identity");
+  const name = el("button", person.name, "role-title-button");
+  name.type = "button";
+  name.addEventListener("click", () => goTo("people", {}, "", name, person.url));
+  identity.append(personAvatar(person), el("div", "", "outreach-person-copy"));
+  identity.lastElementChild.append(name, el("p", [(person.title || "Contact").split(";")[0], person.type].filter(Boolean).join(" · "), "detail"));
+  head.append(identity, el("span", journey.state, "tag " + journey.tone));
+  row.append(head);
+  const roles = related.map(([role]) => role.title).filter(Boolean);
+  row.append(el("p", roles.length ? roles.join(" · ") : "Role not on file", "detail outreach-role-line"));
+  const facts = el("div", "", "outreach-facts");
+  if (journey.request) facts.append(el("span", "Request " + activityTime(journey.request.at)));
+  if (journey.accepted) facts.append(el("span", "Accepted " + activityTime(journey.accepted.accepted_at)));
+  if (journey.emailed) facts.append(el("span", "Emailed"));
+  if (journey.emailReply || journey.reply) facts.append(el("span", "Reply received"));
+  if (!facts.childElementCount) facts.append(el("span", "No outreach saved yet"));
+  row.append(facts);
+  if (journey.todo) row.append(el("p", journey.todo, "next-step"));
+  const links = el("div", "", "inline-links outreach-actions");
+  const linkedin = action("LinkedIn", person.url, person.name);
+  linkedin.addEventListener("click", () => saveEvent({ step: "profile_opened", profile: person.url }));
+  links.append(linkedin);
+  const sent = el("button", journey.request ? "Sent ✓" : "Sent", "button sent-button");
+  sent.type = "button";
+  sent.disabled = Boolean(journey.request) || historyEvents === null;
+  sent.addEventListener("click", async () => {
+    sent.disabled = true;
+    if (await saveEvent({ step: "outreach_status", profile: person.url, status: "sent", method: "connection_request" })) document.dispatchEvent(new Event("progress-saved"));
+    else sent.disabled = false;
+  });
+  links.append(sent, openContactLink(person, "Email options", "outreach-email-" + person.url, true));
+  const shared = related.map(([, draft]) => draft).find((draft) => draft.connection_note || draft.linkedin_message);
+  if (shared?.connection_note) links.append(outreachCopyButton("Copy note", shared.connection_note, row));
+  if (shared?.linkedin_message) links.append(outreachCopyButton("Copy message", shared.linkedin_message, row));
+  row.append(links);
+  return row;
+}
+
+function outreachCompanyCard(company, people, grouped) {
+  const card = el("article", "", "company-card company-heading careers-company-card outreach-company-card");
+  const body = el("div", "", "company-card-body");
+  body.append(el("h3", company));
+  const collapse = el("details", "", "career-company-collapse outreach-company-collapse");
+  const summary = el("summary", "", "career-summary-line");
+  const journeys = people.map((person) => contactJourney(person));
+  const waiting = journeys.filter((journey) => journey.todo).length;
+  summary.append(el("span", people.length + (people.length === 1 ? " person" : " people") + (waiting ? " · " + waiting + " need Fahad" : " · no action waiting"), "career-summary-count"));
+  const context = el("span", "", "career-summary-context");
+  context.textContent = people.map((person) => {
+    const journey = contactJourney(person);
+    return [person.name, journey.state, journey.request ? "sent " + activityTime(journey.request.at) : "not sent"].join(" · ");
+  }).join("  •  ");
+  summary.append(context);
+  collapse.append(summary);
+  for (const person of people) {
+    const related = grouped.get(JSON.stringify([person.url, person.company.toLowerCase()])) || [];
+    collapse.append(outreachPersonRow(person, related));
+  }
+  body.append(collapse);
+  card.append(companyMark(company), body);
+  return card;
+}
+
+function renderOutreachOverview(rows, sections, grouped) {
+  const page = el("div", "", "careers-page outreach-page");
+  page.append(outreachHero(rows));
+  if (sections.length) page.append(...sections);
+  const needing = rows.filter((person) => contactJourney(person).todo).slice(0, 4);
+  if (needing.length) {
+    const section = homeSection("Needs you", "The next outreach actions waiting on Fahad.");
+    const grid = el("div", "", "outreach-needed-grid");
+    for (const person of needing) {
+      const related = grouped.get(JSON.stringify([person.url, person.company.toLowerCase()])) || [];
+      const card = el("article", "", "outreach-needed-card");
+      card.append(companyMark(person.company), outreachPersonRow(person, related));
+      grid.append(card);
+    }
+    section.append(grid);
+    page.append(section);
+  }
+  const directory = homeSection("Outreach by company", "Collapsed company rows keep the scan clean; expand one for drafts, links and next actions.");
+  const companies = new Map();
+  for (const person of rows) {
+    const company = person.company || "Company not on file";
+    if (!companies.has(company)) companies.set(company, []);
+    companies.get(company).push(person);
+  }
+  const sorted = [...companies.entries()].sort((a, b) => {
+    const waiting = (people) => people.filter((person) => contactJourney(person).todo).length;
+    return waiting(b[1]) - waiting(a[1]) || a[0].localeCompare(b[0]);
+  });
+  for (const [company, people] of sorted) directory.append(outreachCompanyCard(company, people, grouped));
+  if (!rows.length) directory.append(el("p", "No people match this filter.", "empty"));
+  page.append(directory);
+  byId("records").replaceChildren(page);
+}
+
 function renderPeople(rows, sections) {
   const grouped = new Map();
   for (const role of payload.roles) {
@@ -1411,6 +1563,10 @@ function renderPeople(rows, sections) {
       records.push([role, draft]);
       grouped.set(key, records);
     }
+  }
+  if (!focusedPerson) {
+    renderOutreachOverview(rows, sections, grouped);
+    return;
   }
   const list = el("div", "", "people-list contacts-list");
   if (!focusedPerson) {
@@ -2194,6 +2350,9 @@ function careersHeader(ready, employerOpen, submitted, replies) {
     metrics.append(item);
   }
   section.append(metrics);
+  const start = payload.workspace?.sprint_start || "2026-11-30";
+  const dayNumber = Math.max(1, Math.min(30, Math.floor((Date.parse(uaeDay(new Date())) - Date.parse(start)) / 86400000) + 1));
+  section.append(sprintTrendChart(start, dayNumber, submitted, payload.application_responses?.roles || []));
   const links = el("div", "", "inline-links careers-shortcuts");
   for (const [label, target, state] of [
     ["LinkedIn queue", "linkedin", defaultViewState.linkedin], ["Application records", "applied", defaultViewState.applied],
