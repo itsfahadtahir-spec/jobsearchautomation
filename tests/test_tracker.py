@@ -892,6 +892,20 @@ class TrackerTest(unittest.TestCase):
             })
             self.assertEqual(response, "400 Bad Request")
 
+    def test_workspace_write_accepts_same_site_preview_requests(self):
+        request = {"step": "outreach_status", "profile": "https://www.linkedin.com/in/example", "status": "sent"}
+        self.assertEqual(self.request("/api/progress", "POST", request, site="same-site")[0], "200 OK")
+        self.assertEqual(self.request("/api/progress", "POST", request, site="cross-site")[0], "403 Forbidden")
+
+    def test_retried_progress_event_with_client_id_is_saved_once(self):
+        request = {"step": "outreach_status", "profile": "https://www.linkedin.com/in/example", "status": "sent",
+                   "client_id": "retry-test-1234"}
+        self.assertEqual(self.request("/api/progress", "POST", request)[0], "200 OK")
+        self.assertEqual(self.request("/api/progress", "POST", request)[0], "200 OK")
+        events = json.loads(self.request("/api/progress")[2])
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["client_id"], "retry-test-1234")
+
     def test_connection_request_log_is_a_sent_status_with_a_specific_history_entry(self):
         request = {"step": "outreach_status", "profile": "https://www.linkedin.com/in/example", "status": "sent"}
         self.assertEqual(self.request("/api/progress", "POST", {**request, "status": "no_reply", "method": "connection_request"})[0],

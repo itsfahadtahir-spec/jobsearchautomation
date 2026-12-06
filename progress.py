@@ -38,6 +38,11 @@ class Progress:
 
     def record(self, event):
         with closing(self.connect()) as db, db:
+            client_id = event.get("client_id")
+            if client_id and db.execute(
+                "SELECT 1 FROM events WHERE json_extract(event, '$.client_id') = ? LIMIT 1", (client_id,)
+            ).fetchone():
+                return
             self.insert(db, event)
 
     @staticmethod

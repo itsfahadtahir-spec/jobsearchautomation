@@ -422,7 +422,8 @@ def role_outreach(roles, contacts, outreach):
             matches = profiles.get((company, label_key(row["person"])), ())
             if len(matches) == 1:
                 url = next(iter(matches))
-        if named and not url:
+        referral = token(row.get("type") or row.get("type(hiring_mgr/cfo_mentor/recruiter)", "")) == "referrer"
+        if named and not url and not referral:
             continue
         if named and (fields["linkedin_note"] or fields["post_accept_message"]):
             existing = linkedin_drafts.setdefault(url, {})
@@ -446,6 +447,7 @@ def role_outreach(roles, contacts, outreach):
             "title": row.get("title", "") if named else "",
             "url": url if named else "",
             "status": state,
+            **({"contact_type": "Referral"} if referral else {}),
         })
     for person in contacts:
         if person["inactive"]:
@@ -809,7 +811,14 @@ class Store:
                     roles = roles_data(rows["roles"], rows["applications"], rows["linkedin_prep"],
                                        rows["eligibility"], rows["handoffs"])
                     contacts, missing = contact_data(rows["people"], rows["outreach"])
-                    role_outreach(roles, contacts, rows["outreach"])
+                    outreach_rows = []
+                    for row in rows["outreach"]:
+                        related = [part.strip() for part in row.get("related_role", "").split(";") if part.strip()]
+                        if len(related) <= 1:
+                            outreach_rows.append(row)
+                        else:
+                            outreach_rows.extend({**row, "related_role": title} for title in related)
+                    role_outreach(roles, contacts, outreach_rows)
                     application_proof(roles, rows["proof"], directory)
                     submitted_answers(roles, rows["submitted_answers"])
                     self.payload = {
@@ -911,8 +920,11 @@ email_outreach = EmailOutreach(Path(os.environ.get(
 
 
 def is_workspace_write(environ):
+    # Devin Apps preview/proxy traffic can be same-site rather than same-origin even
+    # though the request is still made by the workspace page itself.
+    site = environ.get("HTTP_SEC_FETCH_SITE", "same-origin")
     return (environ.get("CONTENT_TYPE", "").split(";")[0] == "application/json"
-            and environ.get("HTTP_SEC_FETCH_SITE", "same-origin") == "same-origin")
+            and site in {"same-origin", "same-site"})
 
 
 def read_json_request(environ):
@@ -979,6 +991,11 @@ def write_progress(environ):
     try:
         data = read_json_request(environ)
         event = validate_event(data, store.read(), progress, post_url, audit_text)
+        client_id = data.get("client_id")
+        if client_id is not None:
+            if not isinstance(client_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{8,80}", client_id):
+                raise ValueError
+            event["client_id"] = client_id
         progress.record(event)
         if event["step"] == "voice_review" and event["decision"] == "changes_requested":
             wake_voice_relay()
