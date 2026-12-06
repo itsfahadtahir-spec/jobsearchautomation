@@ -135,6 +135,11 @@ def validate_event(data, tracker, history, post_url, clean_text):
         return {**event, "request_id": uuid4().hex, "title": proposal["title"], "note": clean_text(note.strip()),
                 "change": [value for value in VOICE_CHANGES if value in change],
                 "how": [value for value in VOICE_DIRECTIONS if value in how]}
+    if step == "todo_done":
+        key = data.get("todo_key")
+        if not isinstance(key, str) or len(key) > 240:
+            raise ValueError
+        return {"step": step, "todo_key": key, "label": clean_text(str(data.get("label", "")))[:240]}
     if step == "application_note":
         role = next((role for role in tracker["roles"] if role["id"] == data.get("role_id")), None)
         note, stage, next_step, next_date = (data.get(key, "") for key in ("note", "stage", "next_step", "next_date"))

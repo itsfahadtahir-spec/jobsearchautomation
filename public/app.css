@@ -818,3 +818,35 @@ body {
   .company-result, .home-task { align-items:flex-start; }
   .metric-bar { grid-template-columns:78px 1fr 28px; }
 }
+/* Home company-first release layout. */
+.home-section { display:grid; gap:18px; margin-block:32px; }
+.home-section > header h3 { font-size:30px; margin:0; letter-spacing:-.025em; }
+.company-card { padding:18px; align-items:flex-start; }
+.company-card-body { display:grid; gap:16px; width:100%; }
+.company-role-row { padding:14px 0 0; border-top:1px solid var(--navy-200); display:grid; gap:9px; }
+.company-role-row:first-of-type { border-top:0; padding-top:0; }
+.role-line { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+.linkedin-mark {
+  width:25px; height:25px; border-radius:5px; display:inline-grid; place-items:center;
+  background:#0A66C2; color:white; font-weight:800; font-size:13px; letter-spacing:-.06em;
+}
+.company-people { display:grid; gap:10px; padding:0; margin:0; list-style:none; }
+.company-people li {
+  display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:10px; border-radius:14px; background:var(--navy-50);
+}
+.person-line { min-width:min(280px,100%); }
+.todo-list { display:grid; gap:10px; }
+.todo-row {
+  display:flex; gap:12px; align-items:center; justify-content:space-between; padding:14px;
+  border-radius:16px; background:var(--warning-50);
+}
+.progress-board { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px; }
+.progress-column { min-width:0; padding:12px; border-radius:16px; background:var(--navy-50); }
+.progress-column h4 { margin:0 0 10px; }
+.progress-item { display:flex; gap:9px; align-items:center; padding:9px; border-radius:12px; background:white; margin-bottom:8px; }
+.progress-item .company-mark { width:30px; height:30px; font-size:10px; }
+.agenda-filter-row { display:flex; gap:12px; align-items:center; }
+.company-card .company-mark, .company-result .company-mark {
+  width:54px; height:54px; border-radius:14px; background:white; border:1px solid var(--navy-200);
+}
+.company-card .company-mark img, .company-result .company-mark img { width:100%; height:100%; object-fit:contain; padding:6px; }

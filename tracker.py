@@ -37,12 +37,13 @@ FILES = {
     "handoffs": ("uae-job-hunt/application-handoffs.csv", {"role_url", "reason", "next_step"}),
     "submitted_answers": ("uae-job-hunt/submitted-answers.csv", {"role_url", "question", "answer_entered", "recovered_from"}),
     "linkedin_acceptances": ("uae-job-hunt/linkedin-acceptances.csv", {"person", "linkedin_url", "accepted_at", "email_link"}),
+    "contact_emails": ("uae-job-hunt/contact-emails.csv", {"person", "email"}),
     "responses": ("uae-job-hunt/responses.csv", {"role_url", "response_status", "checked_at"}),
     "community": ("workspace/community.csv", {"title", "stage", "city", "review_status"}),
     "voice": ("workspace/linkedin-voice.csv", {"title", "format", "review_status"}),
 }
 OPTIONAL_FILES = {"applications", "linkedin_prep", "audit", "proof", "eligibility", "handoffs", "submitted_answers",
-                  "linkedin_acceptances", "responses", "community", "voice"}
+                  "linkedin_acceptances", "contact_emails", "responses", "community", "voice"}
 ASSETS = {"/": "index.html", **{
     f"/{name}": name for name in (
         "app.css", "app.js", "community.js", "fahad-portrait.webp", "icon.svg", "icon-192.png", "icon-512.png", "manifest.webmanifest",
@@ -722,6 +723,23 @@ def linkedin_acceptance_rows(rows):
     return sorted(accepted.values(), key=lambda row: row["accepted_at"], reverse=True)
 
 
+def contact_email_rows(rows):
+    result = []
+    minimum = datetime.min.replace(tzinfo=timezone.utc)
+    for row in rows:
+        person = audit_text(row.get("person", ""))[:160]
+        email = row.get("email", "").strip()
+        if not person or not email:
+            continue
+        result.append({
+            "person": person, "email": email,
+            "emailed_at": row.get("emailed_at", "") if audit_time({"at": row.get("emailed_at", "")}) != minimum else "",
+            "replied_at": row.get("replied_at", "") if audit_time({"at": row.get("replied_at", "")}) != minimum else "",
+            "email_link": gmail_message_url(row.get("email_link", "")) or safe_url(row.get("email_link")),
+        })
+    return result
+
+
 def sensitive_proof_name(name):
     return bool({"password", "passcode", "otp", "credential", "credentials"} & set(token(unquote(name)).split("_")))
 
@@ -798,6 +816,7 @@ class Store:
                         "roles": roles, "contacts": contacts, "missing_profiles": missing,
                         "audit_log": application_audit(roles, rows["audit"], directory),
                         "linkedin_acceptances": linkedin_acceptance_rows(rows["linkedin_acceptances"]),
+                        "contact_emails": contact_email_rows(rows["contact_emails"]),
                         "application_responses": application_responses(roles, rows["responses"], []),
                         "workspace": approved_workspace_content(rows["community"], rows["voice"]),
                         "source_synced_at": datetime.fromtimestamp(

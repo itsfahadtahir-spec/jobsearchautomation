@@ -2,7 +2,7 @@
 
 const byId = (id) => document.getElementById(id);
 const companyIcons = {
-  AccorCorpo: "accor", Aggreko: "aggreko", "Al-Futtaim": "alfuttaim", "Al Tayer Group": "al-tayer",
+  AccorCorpo: "accor", Aggreko: "aggreko", edari: "edari", Bizrahmed: "bizrahmed", "White & Case LLP": "whitecase", "Axios International": "axios", "Alexander Lyons Solutions": "alexanderlyons", "Al-Futtaim": "alfuttaim", "Al Tayer Group": "al-tayer",
   "Alfa Laval": "alfa-laval", "Ali & Sons Holding LLC": "ali-sons", Amazon: "amazon", "Baker Hughes": "baker-hughes",
   CARMA: "carma", "Canadian University Dubai": "canadian-university-dubai", "Chalhoub Group": "chalhoub",
   Choithrams: "choithrams", Damen: "damen", "Dubai Holding": "dubai-holding", "Edenred UAE": "edenred",
@@ -152,6 +152,7 @@ let posts = [];
 let voiceReviews = new Map();
 let voiceForwarded = new Set();
 let voicePosted = new Map();
+let todoDone = new Map();
 const voiceForms = new Map();
 let outreachStatusesByProfile = new Map();
 let outreachHistoryByProfile = new Map();
@@ -229,6 +230,7 @@ function indexProgress(events) {
   voiceReviews = new Map();
   voiceForwarded = new Set();
   voicePosted = new Map();
+  todoDone = new Map();
   const explicitOutreach = new Map();
   const activePosts = new Map();
   for (const event of events) {
@@ -238,6 +240,7 @@ function indexProgress(events) {
     else if (event.step === "voice_review") voiceReviews.set(event.draft_id, event);
     else if (event.step === "voice_request_forwarded") voiceForwarded.add(event.request_id);
     else if (event.step === "voice_posted") voicePosted.set(event.draft_id, event);
+    else if (event.step === "todo_done") todoDone.set(event.todo_key, event.at);
     else {
       const outcomes = ["accepted", "declined", "no_response"];
       if (event.checked && outcomes.includes(event.step)) {
@@ -2484,6 +2487,160 @@ function celebration(entries, day) {
   return banner;
 }
 
+
+function linkedinMark() {
+  const mark = el("span", "in", "linkedin-mark");
+  mark.setAttribute("aria-label", "LinkedIn Easy Apply");
+  return mark;
+}
+function stageForRole(role) {
+  const response = responseForRole(role);
+  if (response?.status === "assessment_invited") return "Assessment";
+  if (response?.status === "interview_invited") return "Interview";
+  if (response?.status === "not_this_time") return "Closed";
+  if (isSubmitted(role)) return "Applied";
+  return "Open";
+}
+function companyRoles(roles) {
+  const groups = new Map();
+  for (const role of roles) {
+    const key = role.company || "Company not on file";
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(role);
+  }
+  return [...groups.entries()].sort(([a],[b]) => a.localeCompare(b));
+}
+function peopleForRole(role) {
+  return outreachContacts(role).map((draft) => payload.contacts.find((person) => person.url === draft.url) || draft);
+}
+function proofAction(role) {
+  return role.proof?.length ? action("Proof", role.proof[0], role.title) : null;
+}
+function todoButton(key,label) {
+  if (todoDone.has(key)) return el("span", "Done " + activityTime(todoDone.get(key)), "tag submitted");
+  const button = el("button", "Done", "button done-button");
+  button.type = "button";
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    if (await saveEvent({ step: "todo_done", todo_key: key, label })) render();
+    else button.disabled = false;
+  });
+  return button;
+}
+function companyCard(company, roles, mode) {
+  const card = el("article", "", "company-card company-heading");
+  const body = el("div", "", "company-card-body");
+  body.append(el("h3", company));
+  for (const role of roles) {
+    const row = el("section", "", "company-role-row");
+    const head = el("div", "", "role-line");
+    head.append(el("strong", role.title), el("span", stageForRole(role), "tag " + (stageForRole(role) === "Closed" ? "" : stageForRole(role) === "Applied" ? "submitted" : "check")));
+    if (role.route === "linkedin" || role.apply_channel === "linkedin_easy_apply") head.append(linkedinMark());
+    row.append(head);
+    row.append(el("p", [role.posted && "Posted " + shortDate(role.posted), role.submitted_at && "Applied " + activityTime(role.submitted_at), responseForRole(role)?.deadline_at && "Due " + responseForRole(role).deadline_at].filter(Boolean).join(" · ") || "Date not on file", "detail"));
+    const links = el("div", "", "inline-links");
+    const job = role.employer_url || role.listing_url;
+    if (job) links.append(action("Job page", job, role.title));
+    const proof = proofAction(role);
+    if (proof) links.append(proof);
+    row.append(links);
+    const people = peopleForRole(role);
+    if (people.length) {
+      const list = el("ul", "", "company-people");
+      for (const person of people.slice(0, 3)) {
+        const journey = person.url ? contactJourney(person) : { state: "Not started", tone: "check", todo: "" };
+        const item = el("li");
+        item.append(personAvatar(person), el("span", person.name + " · " + (person.title || "Contact"), "person-line"), el("span", journey.state, "tag " + journey.tone));
+        if (person.url) {
+          const link = action("LinkedIn", person.url, person.name);
+          link.addEventListener("click", () => saveEvent({ step: "profile_opened", profile: person.url }));
+          item.append(link);
+          if (!person.inactive) {
+            const sent = el("button", journey.request ? "Sent ✓" : "Sent", "button sent-button");
+            sent.type = "button";
+            sent.disabled = Boolean(journey.request) || historyEvents === null;
+            sent.addEventListener("click", async () => {
+              sent.disabled = true;
+              if (await saveEvent({ step: "outreach_status", profile: person.url, status: "sent", method: "connection_request" })) document.dispatchEvent(new Event("progress-saved"));
+              else sent.disabled = false;
+            });
+            item.append(sent);
+          }
+        }
+        list.append(item);
+      }
+      row.append(list);
+    }
+    body.append(row);
+  }
+  card.append(companyMark(company), body);
+  return card;
+}
+function homeSection(title, description) {
+  const section = el("section", "", "home-section");
+  const head = el("header");
+  head.append(el("h3", title), el("p", description, "detail"));
+  section.append(head);
+  return section;
+}
+function doneSection() {
+  const submitted = payload.roles.filter(isSubmitted).sort((a,b) => (b.submitted_at || "").localeCompare(a.submitted_at || ""));
+  const section = homeSection("Done", "Every application sent, newest first.");
+  if (!submitted.length) section.append(el("p", "No applications are logged yet.", "detail"));
+  for (const [company, roles] of companyRoles(submitted)) section.append(companyCard(company, roles, "done"));
+  return section;
+}
+function agendaSection(day) {
+  const open = payload.roles.filter((role) => !isSubmitted(role) && !role.ineligible_reason);
+  const section = homeSection("Today’s agenda", "Roles to move today plus your follow-ups.");
+  const easy = el("div", "", "agenda-filter-row");
+  const filter = el("button", "Easy Apply", "button filter-chip");
+  filter.type = "button";
+  filter.setAttribute("aria-pressed", String(viewState.home.filter === "easy"));
+  filter.addEventListener("click", () => {
+    viewState.home.filter = viewState.home.filter === "easy" ? "all" : "easy";
+    rememberView(); renderHome();
+  });
+  easy.append(filter, el("span", "LinkedIn Easy Apply roles carry the blue in mark.", "detail"));
+  section.append(easy);
+  const visible = viewState.home.filter === "easy" ? open.filter((role) => role.route === "linkedin" || role.apply_channel === "linkedin_easy_apply") : open;
+  for (const [company, roles] of companyRoles(visible)) section.append(companyCard(company, roles, "agenda"));
+  const todos = [];
+  for (const role of open.filter((role) => role.owner_action)) todos.push({ key: "role:" + role.id, label: role.company + " · " + role.owner_action.next_step, owner: "Application" });
+  for (const person of payload.contacts.filter((person) => !person.inactive)) {
+    const journey = contactJourney(person);
+    if (journey.todo) todos.push({ key: "person:" + person.url + ":" + journey.state, label: person.name + " · " + journey.todo, owner: journey.state });
+  }
+  const list = el("div", "", "todo-list");
+  const active = todos.filter((todo) => !todoDone.has(todo.key));
+  if (!active.length) list.append(el("p", "No open to-dos for you.", "detail"));
+  for (const todo of active) {
+    const row = el("div", "", "todo-row");
+    row.append(el("span", todo.label), el("span", todo.owner, "tag attention"), todoButton(todo.key, todo.label));
+    list.append(row);
+  }
+  section.append(list);
+  return section;
+}
+function progressSection() {
+  const roles = payload.roles.filter((role) => isSubmitted(role) || responseForRole(role));
+  const section = homeSection("Full progress", "Every application by stage.");
+  const board = el("div", "", "progress-board");
+  for (const stage of ["Applied", "Assessment", "Interview", "Offer", "Closed"]) {
+    const column = el("div", "", "progress-column");
+    column.append(el("h4", stage));
+    const matching = roles.filter((role) => stageForRole(role) === stage || (stage === "Offer" && false));
+    for (const role of matching) {
+      const item = el("article", "", "progress-item");
+      const copy = el("div"); copy.append(el("strong", role.company), el("span", role.title, "detail")); item.append(companyMark(role.company), copy);
+      column.append(item);
+    }
+    if (!matching.length) column.append(el("p", "None yet", "detail"));
+    board.append(column);
+  }
+  section.append(board);
+  return section;
+}
 function renderHome() {
   const root = byId("records");
   byId("result-count").textContent = "";
@@ -2551,6 +2708,7 @@ function renderHome() {
   content.append(homeContactSearch());
   const due = assessmentPanel();
   if (due) content.append(due);
+  content.append(doneSection(), agendaSection(day), progressSection());
   if (payload.stale || workspaceLoadError || historyEvents === null) {
     content.append(el("p", "Some data is unavailable. Counts show the records we could load.", "notice home-notice"));
   }
@@ -2596,6 +2754,7 @@ function homeContactSearch() {
     status.textContent = "";
     const filter = viewState.home.filter;
     const responseById = new Map((payload.application_responses?.roles || []).map((item) => [item.id, item]));
+    if (!query && filter === "all") { status.textContent = "Type to search. Results stay grouped by company."; return; }
     let roles = payload.roles.filter((role) => !query || matches([role.company, role.title, role.location], query));
     if (filter === "needs") roles = roles.filter((role) => role.owner_action || ["assessment_invited", "interview_invited", "action_needed"].includes(responseById.get(role.id)?.status));
     if (filter === "waiting") roles = roles.filter((role) => isSubmitted(role) && !["not_this_time"].includes(responseById.get(role.id)?.status));
