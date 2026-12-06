@@ -103,6 +103,14 @@ def validate_event(data, tracker, history, post_url, clean_text):
         if not any(e["step"] == "post_logged" and e["post_id"] == post_id for e in history.read()):
             raise ValueError
         return {"step": step, "post_id": post_id}
+    if step == "voice_posted":
+        draft_id = data.get("draft_id")
+        proposal = next((p for p in tracker["workspace"]["voice"] if p["id"] == draft_id), None)
+        day = data.get("day", "")
+        if not proposal or not isinstance(day, str) or not re.fullmatch(r"\d{4}-\d\d-\d\d", day):
+            raise ValueError
+        date.fromisoformat(day)
+        return {"step": step, "draft_id": draft_id, "title": proposal["title"], "day": day}
     if step == "voice_review":
         draft_id, decision = data.get("draft_id"), data.get("decision")
         proposal = next((p for p in tracker["workspace"]["voice"] if p["id"] == draft_id), None)
@@ -113,16 +121,43 @@ def validate_event(data, tracker, history, post_url, clean_text):
             return event
         note = data.get("note", "")
         change, how = data.get("change", []), data.get("how", [])
+        voice_note = data.get("voice_note")
+        valid_note = isinstance(voice_note, dict) and isinstance(voice_note.get("data"), str) and len(voice_note["data"]) < 1_500_000 and re.fullmatch(r"audio/(webm|mp4|mpeg|ogg|wav)", voice_note.get("mime", ""))
+        if valid_note:
+            event["voice_note"] = {"mime": voice_note["mime"], "data": voice_note["data"], "name": clean_text(str(voice_note.get("name", "voice note")))[:120]}
         if (decision != "changes_requested" or not isinstance(note, str) or len(note) > 600
                 or not isinstance(change, list) or len(change) > len(VOICE_CHANGES)
                 or not isinstance(how, list) or len(how) > len(VOICE_DIRECTIONS)
                 or any(value not in VOICE_CHANGES for value in change)
                 or any(value not in VOICE_DIRECTIONS for value in how)
-                or not (note.strip() or change or how)):
+                or not (note.strip() or change or how or valid_note)):
             raise ValueError
         return {**event, "request_id": uuid4().hex, "title": proposal["title"], "note": clean_text(note.strip()),
                 "change": [value for value in VOICE_CHANGES if value in change],
                 "how": [value for value in VOICE_DIRECTIONS if value in how]}
+    if step == "application_note":
+        role = next((role for role in tracker["roles"] if role["id"] == data.get("role_id")), None)
+        note, stage, next_step, next_date = (data.get(key, "") for key in ("note", "stage", "next_step", "next_date"))
+        if (not role or not isinstance(note, str) or not note.strip() or len(note) > 1200
+                or stage not in {"applied", "assessment", "interview", "offer", "closed"}
+                or not isinstance(next_step, str) or len(next_step) > 240 or not isinstance(next_date, str)):
+            raise ValueError
+        if next_date and not re.fullmatch(r"\d{4}-\d\d-\d\d", next_date):
+            raise ValueError
+        return {"step": step, "role_id": role["id"], "company": role["company"], "title": role["title"],
+                "stage": stage, "note": clean_text(note.strip()), "next_step": clean_text(next_step.strip()),
+                "next_date": next_date}
+    if step in {"profile_opened", "role_opened"}:
+        target = data.get("profile" if step == "profile_opened" else "role_id")
+        if step == "profile_opened":
+            person = next((p for p in tracker["contacts"] if p["url"] == target), None)
+            if not person:
+                raise ValueError
+            return {"step": step, "profile": target, "person": person["name"]}
+        role = next((role for role in tracker["roles"] if role["id"] == target), None)
+        if not role:
+            raise ValueError
+        return {"step": step, "role_id": target, "title": role["title"], "company": role["company"]}
     if step == "outreach_status":
         status, profile = data.get("status"), data.get("profile")
         if not isinstance(status, str) or status not in OUTREACH_STATUSES:

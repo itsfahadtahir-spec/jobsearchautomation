@@ -36,11 +36,13 @@ FILES = {
     "eligibility": ("uae-job-hunt/eligibility.csv", {"role_url", "reason"}),
     "handoffs": ("uae-job-hunt/application-handoffs.csv", {"role_url", "reason", "next_step"}),
     "submitted_answers": ("uae-job-hunt/submitted-answers.csv", {"role_url", "question", "answer_entered", "recovered_from"}),
+    "linkedin_acceptances": ("uae-job-hunt/linkedin-acceptances.csv", {"person", "linkedin_url", "accepted_at", "email_link"}),
+    "responses": ("uae-job-hunt/responses.csv", {"role_url", "response_status", "checked_at"}),
     "community": ("workspace/community.csv", {"title", "stage", "city", "review_status"}),
     "voice": ("workspace/linkedin-voice.csv", {"title", "format", "review_status"}),
 }
 OPTIONAL_FILES = {"applications", "linkedin_prep", "audit", "proof", "eligibility", "handoffs", "submitted_answers",
-                  "community", "voice"}
+                  "linkedin_acceptances", "responses", "community", "voice"}
 ASSETS = {"/": "index.html", **{
     f"/{name}": name for name in (
         "app.css", "app.js", "community.js", "icon.svg", "icon-192.png", "icon-512.png", "manifest.webmanifest",
@@ -699,6 +701,27 @@ def application_audit(roles, rows, directory):
     return sorted(by_event.values(), key=audit_time, reverse=True)
 
 
+def linkedin_acceptance_rows(rows):
+    accepted = {}
+    minimum = datetime.min.replace(tzinfo=timezone.utc)
+    for row in rows:
+        profile = profile_url(row.get("linkedin_url"))
+        at = audit_time({"at": row.get("accepted_at", "")})
+        link = gmail_message_url(row.get("email_link", "")) or safe_url(row.get("email_link"))
+        if not profile or at == minimum:
+            continue
+        current = {
+            "person": audit_text(row.get("person", ""))[:160],
+            "linkedin_url": profile,
+            "accepted_at": at.isoformat(),
+            "email_link": link,
+        }
+        key = profile.casefold()
+        if key not in accepted or accepted[key]["accepted_at"] < current["accepted_at"]:
+            accepted[key] = current
+    return sorted(accepted.values(), key=lambda row: row["accepted_at"], reverse=True)
+
+
 def sensitive_proof_name(name):
     return bool({"password", "passcode", "otp", "credential", "credentials"} & set(token(unquote(name)).split("_")))
 
@@ -774,6 +797,8 @@ class Store:
                     self.payload = {
                         "roles": roles, "contacts": contacts, "missing_profiles": missing,
                         "audit_log": application_audit(roles, rows["audit"], directory),
+                        "linkedin_acceptances": linkedin_acceptance_rows(rows["linkedin_acceptances"]),
+                        "application_responses": application_responses(roles, rows["responses"], []),
                         "workspace": approved_workspace_content(rows["community"], rows["voice"]),
                         "source_synced_at": datetime.fromtimestamp(
                             max(stat.st_mtime for stat in stats.values()), timezone.utc
