@@ -21,6 +21,7 @@
     <section id="workspace" aria-labelledby="view-title" class="workspace">
       <div class="compact-bar">
         <nav class="workspace-links" aria-label="Workspace navigation">
+          <a class="view" href="#home" data-view="home" data-section="home">Your day</a>
           <a class="view" href="#sprint" data-view="sprint" data-section="careers">Careers</a>
           <a class="view" href="#people" data-view="people" data-section="outreach">Outreach</a>
           <a class="view" href="#community" data-view="community" data-section="community">Community</a>
@@ -43,7 +44,7 @@
       </div>
       <div class="panel">
         <div class="panel-head">
-          <div><h2 id="view-title" tabindex="-1">Welcome, Fahad</h2><p id="view-description" class="panel-copy">Your 30-day sprint at a glance.</p></div>
+          <div><h2 id="view-title" tabindex="-1">Your day</h2><p id="view-description" class="panel-copy">See who’s doing what, what’s done, and what needs you.</p></div>
           <span class="result-count" id="result-count" aria-live="polite"></span>
         </div>
         <div class="filters" id="filters">
@@ -81,7 +82,10 @@
   </main>
   <footer class="shell footer">
     <span>Logging your progress never applies, connects, sends, or publishes anything.</span>
-    <a href="https://app.devin.ai/sessions/1e65d7de9c6c4a8eabeb85e2176122f0">Request changes</a>
+    <div class="inline-links">
+      <a href="#design-log" data-view="design-log">Design change log</a>
+      <a href="https://app.devin.ai/sessions/1e65d7de9c6c4a8eabeb85e2176122f0">Request changes</a>
+    </div>
   </footer>
 </body>
 </html>

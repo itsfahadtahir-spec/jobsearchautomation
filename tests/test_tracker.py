@@ -1,6 +1,7 @@
 import csv
 import json
 import unittest
+from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -289,6 +290,62 @@ class TrackerTest(unittest.TestCase):
             self.assertNotIn(data["email"].encode(), self.request("/api/progress")[2])
         with patch.dict(tracker.os.environ, {"WORKSPACE_PRIVATE_EMAIL_OUTREACH": ""}):
             self.assertNotIn(data["email"].encode(), self.request(path)[2])
+
+    def test_email_draft_handoff_claims_once_and_returns_draft_only_to_private_card(self):
+        profile = "https://www.linkedin.com/in/example"
+        self.write("outreach", [{
+            "person": "J. Example", "company": "Acme", "linkedin_url": profile, "related_role": "Analyst",
+            "email": "unverified@example.test", "email_verified": "unverified (source note)",
+        }])
+        path = "/api/email-outreach"
+        data = {"email": "confirmed@example.test", "linkedin_url": profile, "company": "Acme",
+                "role_id": self.roles()["Analyst"]["id"]}
+        db = tracker.EmailOutreach(self.root / "state" / "email-outreach.sqlite3")
+        with patch.dict(tracker.os.environ, {"WORKSPACE_PRIVATE_EMAIL_OUTREACH": "1",
+                                            "WORKSPACE_EMAIL_DRAFT_RELAY_CONFIG": "fixture"}), patch.object(
+                tracker, "wake_private_relay") as notify:
+            snapshot = json.loads(self.request(path)[2])
+            self.assertEqual(snapshot["unverified_addresses"][0]["email"], "unverified@example.test")
+            saved = json.loads(self.request(path, "POST", data)[2])
+            self.assertTrue(saved["queued"])
+            self.assertEqual(self.request(path, "POST", data)[0], "200 OK")
+            notify.assert_called_with("WORKSPACE_EMAIL_DRAFT_RELAY_CONFIG", "email_draft_pending")
+            self.assertEqual([item["id"] for item in db.claim_drafts()], [saved["id"]])
+            self.assertEqual(db.claim_drafts(), [])
+            self.assertEqual(json.loads(self.request(path)[2])["requests"][0]["relay_state"], "claimed")
+            db.advance_draft(saved["id"], "handed_off")
+            db.advance_draft(saved["id"], "draft_ready", "Draft subject", "Draft body")
+            db.advance_draft(saved["id"], "draft_ready", "Draft subject", "Draft body")
+            with self.assertRaises(ValueError):
+                db.advance_draft(saved["id"], "sent")
+            self.assertEqual(self.request(path, "POST", data)[0], "200 OK")
+            self.assertEqual(db.claim_drafts(), [])
+            request = json.loads(self.request(path)[2])["requests"][0]
+            self.assertEqual((request["history"][-1]["kind"], request["history"][-1]["body"]), ("draft_ready", "Draft body"))
+            for private in (b"Draft body", b"unverified@example.test", b"confirmed@example.test"):
+                self.assertNotIn(private, self.request("/api/tracker")[2])
+
+    def test_design_log_preserves_revisions_and_serves_verified_images_only(self):
+        status, _, body = self.request("/api/design-log")
+        self.assertEqual(status, "200 OK")
+        data = json.loads(body)
+        identities = {(entry["id"], entry["revision"]) for entry in data["entries"]}
+        self.assertEqual(len(identities), 16)
+        self.assertEqual(len(identities), len(data["entries"]))
+        manifest = json.loads((tracker.DESIGN_LOG / "SHA256SUMS.json").read_bytes())
+        for path, expected in manifest.items():
+            if path.endswith(".png"):
+                status, headers, image = self.request("/design-evidence/" + path)
+                self.assertEqual((status, headers["Content-Type"], sha256(image).hexdigest()),
+                                 ("200 OK", "image/png", expected))
+        for path in ("/design-evidence/SHA256SUMS.json", "/design-evidence/../tracker.py", "/design-evidence/change-log.json"):
+            self.assertEqual(self.request(path)[0], "404 Not Found")
+        fixture = self.root / "design"
+        fixture.mkdir()
+        (fixture / "change-log.json").write_text("{}")
+        (fixture / "SHA256SUMS.json").write_text('{"change-log.json":"invalid"}')
+        with patch.object(tracker, "DESIGN_LOG", fixture):
+            self.assertEqual(self.request("/api/design-log")[0], "503 Service Unavailable")
 
     def test_email_outreach_imports_confirmed_history_without_leaking_evidence_refs(self):
         path = self.root / tracker.EMAIL_OUTREACH_FILE

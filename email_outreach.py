@@ -211,6 +211,13 @@ class EmailOutreach:
                 PRIMARY KEY (linkedin_url, company)
             )
         """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS email_draft_relay (
+                request_id TEXT PRIMARY KEY, state TEXT NOT NULL, updated_at TEXT NOT NULL,
+                handed_off_at TEXT NOT NULL DEFAULT '',
+                subject TEXT NOT NULL DEFAULT '', body TEXT NOT NULL DEFAULT ''
+            )
+        """)
         return conn
 
     def set_preference(self, contact, use_email):
@@ -227,14 +234,52 @@ class EmailOutreach:
         with closing(self.connect()) as conn:
             return {tuple(row) for row in conn.execute("SELECT linkedin_url, company FROM email_preferences")}
 
-    def save(self, contact, role, email):
+    def save(self, contact, role, email, queue=False):
         keys = (contact["url"].casefold(), contact["company"].casefold(), role["id"], email.casefold())
         request_id = "portal-" + sha256(json.dumps(keys).encode()).hexdigest()[:32]
         values = (request_id, datetime.now(timezone.utc).isoformat(), email, contact["name"],
                   contact["company"], contact["url"], role["title"], role["listing_url"])
         with closing(self.connect()) as conn, conn:
             conn.execute("INSERT OR IGNORE INTO email_requests VALUES (?, ?, ?, ?, ?, ?, ?, ?)", values)
+            if queue:
+                conn.execute("INSERT OR IGNORE INTO email_draft_relay (request_id, state, updated_at) VALUES (?, 'queued', ?)",
+                             (request_id, values[1]))
         return request_id
+
+    def claim_drafts(self):
+        with closing(self.connect()) as conn, conn:
+            rows = conn.execute("""
+                UPDATE email_draft_relay SET state = 'claimed', updated_at = ?
+                WHERE state = 'queued' RETURNING request_id
+            """, (datetime.now(timezone.utc).isoformat(),)).fetchall()
+            return [dict(conn.execute("SELECT * FROM email_requests WHERE id = ?", (row[0],)).fetchone())
+                    for row in rows]
+
+    def advance_draft(self, request_id, state, subject="", body=""):
+        previous = {"handed_off": ("claimed",), "draft_ready": ("claimed", "handed_off")}.get(state)
+        if not previous or (state == "draft_ready" and not (subject.strip() and body.strip())):
+            raise ValueError("Invalid draft transition or missing draft.")
+        with closing(self.connect()) as conn, conn:
+            now = datetime.now(timezone.utc).isoformat()
+            placeholders = ", ".join("?" for _ in previous)
+            cursor = conn.execute(f"""
+                UPDATE email_draft_relay SET state = ?, updated_at = ?, subject = ?, body = ?,
+                handed_off_at = CASE WHEN handed_off_at = '' THEN ? ELSE handed_off_at END
+                WHERE request_id = ? AND state IN ({placeholders})
+            """, (state, now, subject.strip()[:300], body.strip()[:6000], now, request_id, *previous))
+            if not cursor.rowcount:
+                existing = conn.execute("SELECT state, subject, body FROM email_draft_relay WHERE request_id = ?",
+                                        (request_id,)).fetchone()
+                if not existing or tuple(existing) != (state, subject.strip()[:300], body.strip()[:6000]):
+                    raise ValueError("Request not found or transition not allowed.")
+
+    def draft_relay(self, request_id=None):
+        if not self.database.exists():
+            return {}
+        with closing(self.connect()) as conn:
+            rows = conn.execute("SELECT * FROM email_draft_relay WHERE request_id = ?", (request_id,)) if request_id else (
+                conn.execute("SELECT * FROM email_draft_relay"))
+            return {row["request_id"]: dict(row) for row in rows}
 
     def read(self, request_id=None):
         if not self.database.exists():
@@ -250,6 +295,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Read private email outreach requests; no mail is sent.")
     parser.add_argument("--db", type=Path)
     parser.add_argument("--id")
+    relay = parser.add_mutually_exclusive_group()
+    relay.add_argument("--claim-drafts", action="store_true")
+    relay.add_argument("--handed-off")
+    relay.add_argument("--accept-draft")
     parser.add_argument("--import-tracker", type=Path)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
@@ -269,6 +318,16 @@ if __name__ == "__main__":
             temporary.unlink(missing_ok=True)
         print(f"Imported {len(data)} outreach contacts.")
     elif args.db and not (args.import_tracker or args.output):
-        print(json.dumps(EmailOutreach(args.db).read(args.id), ensure_ascii=False))
+        outreach = EmailOutreach(args.db)
+        if args.claim_drafts:
+            print(json.dumps(outreach.claim_drafts(), ensure_ascii=False))
+        elif args.handed_off:
+            outreach.advance_draft(args.handed_off, "handed_off")
+        elif args.accept_draft:
+            import sys
+            draft = json.load(sys.stdin)
+            outreach.advance_draft(args.accept_draft, "draft_ready", draft["subject"], draft["body"])
+        else:
+            print(json.dumps(outreach.read(args.id), ensure_ascii=False))
     else:
         parser.error("Use --db for requests or --import-tracker and --output for contacts.")

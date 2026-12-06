@@ -22,6 +22,9 @@ from progress import Progress, validate_event
 
 
 ROOT = Path(__file__).resolve().parent
+DESIGN_LOG = ROOT / "design-log"
+DESIGN_PREFIX = "/design-evidence/"
+DESIGN_FILE = re.compile(r"assets/(?:[a-z0-9_-]+/)*[a-z0-9_.-]+\.png", re.I)
 FILES = {
     "roles": ("uae-job-hunt/roles-seen.csv", {"title", "company", "url"}),
     "people": ("uae-job-hunt/people.csv", {"person", "linkedin_url"}),
@@ -674,6 +677,7 @@ def application_audit(roles, rows, directory):
         role = by_id.get(key)
         event = {
             "at": row["at"], "step": row["step"], "company": row["company"],
+            "role_id": role["id"] if role else "",
             "text": audit_text(row["site_said"]), "title": role["title"] if role else "",
             "proof": image_ref(row, directory),
             "form_answer": reviewable_answer(row, role),
@@ -879,8 +883,8 @@ class NoWebhookRedirect(HTTPRedirectHandler):
         return None
 
 
-def wake_voice_relay():
-    config = os.environ.get("WORKSPACE_VOICE_RELAY_CONFIG")
+def wake_private_relay(setting, event):
+    config = os.environ.get(setting)
     if not config:
         return
     try:
@@ -895,13 +899,34 @@ def wake_voice_relay():
         if (target.scheme != "https" or not target.hostname or not target.hostname.endswith(".devin.ai")
                 or target.port not in (None, 443) or target.username or target.password or target.query or target.fragment):
             raise ValueError
-        request = Request(url, data=b'{"event":"voice_request_pending"}', headers={
+        request = Request(url, data=json.dumps({"event": event}).encode(), headers={
             "Content-Type": "application/json", "X-Webhook-Secret": secret,
         })
         with build_opener(NoWebhookRedirect()).open(request, timeout=3):
             pass
     except (KeyError, OSError, TypeError, ValueError):
-        logging.getLogger(__name__).warning("Voice feedback saved; the private relay could not be notified.")
+        logging.getLogger(__name__).warning("Request saved; private relay wake failed (%s).", event)
+
+
+def wake_voice_relay():
+    wake_private_relay("WORKSPACE_VOICE_RELAY_CONFIG", "voice_request_pending")
+
+
+def unverified_outreach_addresses(rows, contacts):
+    active = {(row["url"], row["company"].casefold()) for row in contacts if not row["inactive"]}
+    entries = set()
+    for row in rows:
+        profile, company = profile_url(row["linkedin_url"]), row.get("company", "")
+        verdict = token(row.get("email_verified", ""))
+        if (profile, company.casefold()) not in active or not (
+                verdict in {"no", "false", "unverified", "not_verified"} or verdict.startswith("unverified_")):
+            continue
+        try:
+            entries.add((profile, company, work_email(row.get("email"))))
+        except ValueError:
+            continue
+    return [{"linkedin_url": profile, "company": company, "email": address}
+            for profile, company, address in sorted(entries)]
 
 
 def write_progress(environ):
@@ -971,7 +996,11 @@ def email_outreach_response(environ, method):
                                  and any(draft["url"] == profile for draft in row["outreach_drafts"])), None)
                     if not role:
                         raise ValueError
-                result = {"id": email_outreach.save(contact, role, work_email(data["email"]))}
+                queue = bool(os.environ.get("WORKSPACE_EMAIL_DRAFT_RELAY_CONFIG"))
+                request_id = email_outreach.save(contact, role, work_email(data["email"]), queue=queue)
+                result = {"id": request_id, "queued": queue}
+                if queue and email_outreach.draft_relay(request_id)[request_id]["state"] == "queued":
+                    wake_private_relay("WORKSPACE_EMAIL_DRAFT_RELAY_CONFIG", "email_draft_pending")
         except ValueError:
             return "400 Bad Request", b'{"error":"Enter one valid email address for the selected contact and role."}'
         except (OSError, sqlite3.Error, csv.Error):
@@ -1010,6 +1039,20 @@ def email_outreach_response(environ, method):
                             "role_title": role["title"], "subject": draft["email_subject"], "body": draft["email_body"],
                         })
             result["preferences"] = list(preferences.values())
+            result["draft_relay_enabled"] = bool(os.environ.get("WORKSPACE_EMAIL_DRAFT_RELAY_CONFIG"))
+            result["unverified_addresses"] = unverified_outreach_addresses(
+                read_rows(store.root / FILES["outreach"][0], FILES["outreach"][1]), snapshot["contacts"])
+            relay = email_outreach.draft_relay()
+            for request in result["requests"]:
+                if request["source"] == "portal" and (entry := relay.get(request["id"])):
+                    request["relay_state"] = entry["state"]
+                    events = []
+                    if entry["handed_off_at"]:
+                        events.append({"id": request["id"] + "-handoff", "kind": "handed_off", "at": entry["handed_off_at"]})
+                    if entry["state"] == "draft_ready":
+                        events.append({"id": request["id"] + "-draft", "kind": "draft_ready", "at": entry["updated_at"],
+                                       "subject": entry["subject"], "body": entry["body"]})
+                    request["history"] = sorted([*request["history"], *events], key=lambda item: item["at"])
         except (OSError, ValueError, sqlite3.Error, csv.Error):
             return "503 Service Unavailable", b'{"error":"Email history is temporarily unavailable."}'
     return "200 OK", json.dumps(result, ensure_ascii=False).encode()
@@ -1118,6 +1161,18 @@ def application(environ, start_response):
                         status, body = "416 Range Not Satisfiable", b""
         except (OSError, ValueError, csv.Error):
             pass
+    elif (path == "/api/design-log" or path.startswith(DESIGN_PREFIX)) and method in {"GET", "HEAD"}:
+        item = "change-log.json" if path == "/api/design-log" else path.removeprefix(DESIGN_PREFIX)
+        try:
+            manifest = json.loads((DESIGN_LOG / "SHA256SUMS.json").read_bytes())
+            if item in manifest and (path == "/api/design-log" or DESIGN_FILE.fullmatch(item)):
+                artifact = (DESIGN_LOG / item).read_bytes()
+                if sha256(artifact).hexdigest() != manifest[item]:
+                    raise ValueError
+                kind = "application/json; charset=utf-8" if item == "change-log.json" else "image/png"
+                status, body = "200 OK", artifact
+        except (OSError, ValueError):
+            status, body = "503 Service Unavailable", b"Design evidence is temporarily unavailable"
     elif path in ASSETS:
         asset = ROOT / "public" / ASSETS[path]
         kind = mimetypes.guess_type(asset.name)[0] or "application/octet-stream"
