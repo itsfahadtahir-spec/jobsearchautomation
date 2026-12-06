@@ -2085,7 +2085,12 @@ function careersCompanyCard(company, roles, mode) {
   body.append(el("h3", company));
   const collapse = el("details", "", "career-company-collapse");
   const appliedCount = roles.filter(isSubmitted).length;
-  collapse.append(el("summary", roles.length + (roles.length === 1 ? " role" : " roles") + (appliedCount ? " · " + appliedCount + " applied" : " · open")));
+  const summary = el("summary", "", "career-summary-line");
+  summary.append(el("span", roles.length + (roles.length === 1 ? " role" : " roles") + (appliedCount ? " · " + appliedCount + " applied" : " · open"), "career-summary-count"));
+  const context = el("span", "", "career-summary-context");
+  context.textContent = roles.map((role) => [role.title, stageForRole(role), postingAge(role.posted)].join(" · ")).join("  •  ");
+  summary.append(context);
+  collapse.append(summary);
   for (const role of roles) {
     const row = el("section", "", "company-role-row career-role-row");
     const head = el("div", "", "role-line");
@@ -2162,8 +2167,23 @@ function careersHeader(ready, employerOpen, submitted, replies) {
   const section = el("section", "", "home-section careers-hero");
   const submittedCount = submitted.length;
   const proofCount = submitted.filter((role) => role.proof.length).length;
-  section.append(el("p", "Careers", "eyebrow"), el("h3", "Apply, track and follow up"),
+  const heading = el("div", "", "careers-heading-row");
+  const copy = el("div");
+  copy.append(el("p", "Careers", "eyebrow"), el("h3", "Apply, track and follow up"),
     el("p", "Company first: each card leads with the employer, then its roles and people.", "detail"));
+  const bot = el("div", "JH", "careers-bot-avatar");
+  bot.setAttribute("aria-label", "Job Hunter bot");
+  const celebrate = el("span", submittedCount + " applications sent · momentum is building", "careers-celebration");
+  heading.append(copy, el("div", "", "careers-hero-side"));
+  heading.lastElementChild.append(bot, celebrate);
+  section.append(heading);
+  const ribbon = el("div", "", "career-stage-ribbon");
+  for (const stage of ["Applied", "Assessment", "Interview", "Offer", "Closed"]) {
+    const count = submitted.filter((role) => stageForRole(role) === stage).length;
+    const chip = el("span", stage + " " + count, "career-stage-chip stage-" + stage.toLowerCase());
+    ribbon.append(chip);
+  }
+  section.append(ribbon);
   const metrics = el("div", "", "career-metrics");
   for (const [value, label] of [
     [ready.length, "LinkedIn roles ready"], [employerOpen.length, "employer applications open"],
