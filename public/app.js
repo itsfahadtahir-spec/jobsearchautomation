@@ -2084,6 +2084,18 @@ function homeTaskCard(entry) {
   return card;
 }
 
+function homeTrackerLink(label, target) {
+  const link = el("a", label, "home-tracker-link");
+  link.href = "#" + target;
+  link.dataset.navAnchor = "home-tracker-" + target + "-" + label;
+  link.addEventListener("click", (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    goTo(target, { ...defaultViewState[target] }, "", link);
+  });
+  return link;
+}
+
 function renderHome() {
   const root = byId("records");
   byId("result-count").textContent = "";
@@ -2135,6 +2147,7 @@ function renderHome() {
   calendar.value = day;
   calendar.addEventListener("change", () => {
     if (calendar.value && calendar.validity.valid) setDay(calendar.value, calendar.id);
+    else calendar.value = day;
   });
   field.append(calendar);
   controls.append(field);
@@ -2167,7 +2180,7 @@ function renderHome() {
         column.append(more);
       }
     }
-    column.append(sprintShortcut("Open " + pageInfo[route][0], "Go to the detailed tracker", route));
+    column.append(homeTrackerLink("Open " + pageInfo[route][0], route));
     lanes.append(column);
   }
   const queues = el("div", "", "home-queues");
@@ -2176,14 +2189,13 @@ function renderHome() {
   const owner = payload.roles.filter((role) => !isSubmitted(role) && !role.ineligible_reason && role.owner_action);
   if (owner.length) decisions.append(applicationHandoffs(owner, true));
   else decisions.append(el("p", "No application decisions are logged.", "detail"));
-  decisions.append(sprintShortcut("Review Voice drafts", "See the current review queue", "voice-proposals"));
+  decisions.append(homeTrackerLink("Review Voice drafts", "voice-proposals"));
   const next = el("section", "", "sprint-box");
   next.append(el("h3", "Up next for the bots"), el("p", "Current queue · work listed here hasn’t been completed", "detail"));
   const pending = payload.roles.filter((role) => !isSubmitted(role) && !role.ineligible_reason && role.bot_follow_up);
   if (pending.length) next.append(applicationHandoffs(pending, false));
   else next.append(el("p", "No Job Hunter follow-ups are logged.", "detail"));
-  next.append(sprintShortcut("Review outreach", "Open contacts and follow-ups", "people"),
-    sprintShortcut("Review event plans", "Open Community", "community"));
+  next.append(homeTrackerLink("Review outreach", "people"), homeTrackerLink("Review event plans", "community"));
   queues.append(decisions, next);
   content.append(lanes, queues);
   root.replaceChildren(content);
@@ -2952,7 +2964,8 @@ function render() {
   }
   const selection = viewState[view];
   document.querySelectorAll("[data-view]").forEach((link) => {
-    const current = link.dataset.section ? link.dataset.section === section : link.dataset.view === view;
+    const current = link.dataset.section
+      ? link.dataset.section === (section === "design" ? "home" : section) : link.dataset.view === view;
     if (current) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
