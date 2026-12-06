@@ -2201,7 +2201,7 @@ function renderSprint() {
   page.append(careersCompanySection("Apply on LinkedIn", "Newest first. Each role has prepared answers, the job link and a Done button.", ready, "apply"));
   page.append(careersCompanySection("Employer applications", "Open company-site applications and recruiter-led routes.", employerOpen, "external", 6));
   page.append(progressSection());
-  page.append(careersCompanySection("Replies and follow-ups", "Employer replies, what they said, and the next step or follow-up date when Gmail has one.", [...new Set([...replies, ...followUps])], "progress", 5));
+  page.append(careersCompanySection("Applications, replies and follow-ups", "Every sent application with proof, replies, people, referral asks and the next step or follow-up date when Gmail has one.", submitted, "progress", 5));
   byId("result-count").textContent = ready.length + " ready · " + submitted.length + " applied";
   byId("records").replaceChildren(page);
 }
