@@ -63,7 +63,7 @@ RESPONSES_FILE = "uae-job-hunt/responses.csv"
 EMAIL_OUTREACH_FILE = "outreach/email-outreach-events.csv"
 EMAIL_CONTACTS_FILE = "outreach/email-outreach-contacts.csv"
 RESPONSE_FIELDS = {"role_url", "response_status", "checked_at"}
-RESPONSE_STATES = {"application_received", "assessment_invited", "interview_invited", "action_needed",
+RESPONSE_STATES = {"application_received", "assessment_invited", "assessment_completed", "interview_invited", "action_needed",
                    "in_progress", "not_this_time", "no_response", "unclear"}
 RESPONSE_WITHOUT_EMAIL = {"no_response", "unclear"}
 RESPONSE_ACTION_STATES = {"assessment_invited", "interview_invited", "action_needed"}

@@ -850,3 +850,40 @@ body {
   width:54px; height:54px; border-radius:14px; background:white; border:1px solid var(--navy-200);
 }
 .company-card .company-mark img, .company-result .company-mark img { width:100%; height:100%; object-fit:contain; padding:6px; }
+/* Sprint trend and grouped company search. */
+.trend-wrap { display:grid; gap:12px; max-width:760px; }
+.trend-header { display:flex; justify-content:space-between; gap:16px; align-items:center; flex-wrap:wrap; }
+.trend-legend { display:flex; gap:14px; align-items:center; font-size:12px; color:var(--navy-300); }
+.trend-key { display:inline-flex; align-items:center; gap:6px; }
+.trend-key i { width:8px; height:8px; border-radius:2px; display:block; }
+.trend-key.applications i, .trend-bar.applications { background:var(--champ-400); }
+.trend-key.replies i, .trend-bar.replies { background:#7DAF91; }
+.trend-key.interviews i, .trend-bar.interviews { background:#E8E0C9; }
+.sprint-trend {
+  height:112px; display:grid; grid-auto-flow:column; grid-auto-columns:minmax(18px,1fr); gap:7px;
+  align-items:end; padding:12px 10px 20px; border-radius:14px; background:rgba(255,255,255,.06);
+}
+.trend-day { height:100%; display:grid; grid-template-columns:repeat(3,4px); gap:3px; align-items:end; justify-content:center; position:relative; }
+.trend-bar { display:block; width:4px; min-height:2px; border-radius:3px 3px 0 0; align-self:end; }
+.trend-day small { position:absolute; bottom:-18px; left:50%; transform:translateX(-50%); font-size:10px; color:var(--navy-300); }
+.company-search-group {
+  display:flex; gap:16px; align-items:flex-start; padding:18px; border-radius:18px;
+  background:rgba(255,255,255,.9); border:1px solid var(--navy-200);
+}
+.company-search-body { display:grid; gap:12px; width:100%; }
+.company-search-body h4 { margin:0; font-size:21px; }
+.search-role-row, .search-person-row {
+  padding:12px; border-radius:14px; background:var(--navy-50); display:grid; gap:8px;
+}
+.search-person-row { grid-template-columns:auto minmax(0,1fr) auto; align-items:center; }
+.search-person-copy { display:grid; gap:2px; min-width:0; }
+.search-people-list { display:grid; gap:8px; }
+.grouped-results { gap:14px; }
+.see-all-done { border-radius:18px; background:var(--navy-50); padding:14px; }
+.see-all-done summary { cursor:pointer; font-weight:650; }
+.see-all-done[open] summary { margin-bottom:14px; }
+.progress-column { padding:10px; }
+.progress-column h4 { font-size:15px; }
+.progress-item { padding:7px; }
+.agenda-companies { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; align-items:start; }
+.agenda-companies .company-card { height:100%; }
