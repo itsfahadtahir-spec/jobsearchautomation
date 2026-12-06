@@ -2876,6 +2876,34 @@ function renderWorkspaceSection() {
       ["community-logistics", "Compare venues, funding options and partner plans."],
       ["community-research", "See what works in other cities and find ideas for Dubai."],
     ]));
+    const nextEvent = content?.community?.find((entry) => entry.stage === "upcoming") || communitySnapshot?.next_event || null;
+    const night = el("section", "", "sprint-box finance-night-card");
+    night.append(el("h3", "Next Finance Night"));
+    if (nextEvent) {
+      night.append(el("p", [nextEvent.date, nextEvent.venue, nextEvent.status].filter(Boolean).join(" · "), "lede small-lede"));
+      if (nextEvent.summary) night.append(el("p", nextEvent.summary, "detail"));
+    } else {
+      night.append(el("p", "Date, venue and status are not on file yet.", "detail"));
+    }
+    const people = el("div", "", "community-followups");
+    people.append(el("h4", "People and follow-ups"));
+    const followups = (communitySnapshot?.people || communitySnapshot?.members || []).filter((person) => person.follow_up || person.referral_potential).slice(0, 4);
+    if (followups.length) {
+      const list = el("ul");
+      for (const person of followups) list.append(el("li", [person.name, person.topic || person.follow_up, person.referral_potential ? "Could refer" : ""].filter(Boolean).join(" · ")));
+      people.append(list);
+    } else people.append(el("p", "Who he met, what they discussed, follow-ups and possible referrers are not on file yet.", "detail"));
+    night.append(people);
+    const chosen = el("details", "", "event-choice");
+    chosen.append(el("summary", "How this event was chosen"));
+    chosen.append(el("p", "Options, city research, comparisons and the reason this format won are not on file yet.", "detail"));
+    night.append(chosen);
+    if (payload.workspace?.community_chat_url) {
+      const plan = action("Plan with Community Host", payload.workspace.community_chat_url, "Plan Finance Night");
+      plan.classList.add("button");
+      night.append(plan);
+    } else night.append(el("p", "Community Host chat link not on file.", "detail"));
+    section.append(night);
     if (!communitySnapshot && checkedCommunity) section.append(el("p", communityError, "detail"));
     if (content?.community?.length) {
       for (const [stage, title] of [["upcoming", "Other upcoming events"], ["idea", "Other city ideas"]]) {
