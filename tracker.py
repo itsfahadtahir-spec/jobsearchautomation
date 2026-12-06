@@ -45,7 +45,7 @@ OPTIONAL_FILES = {"applications", "linkedin_prep", "audit", "proof", "eligibilit
                   "linkedin_acceptances", "responses", "community", "voice"}
 ASSETS = {"/": "index.html", **{
     f"/{name}": name for name in (
-        "app.css", "app.js", "community.js", "icon.svg", "icon-192.png", "icon-512.png", "manifest.webmanifest",
+        "app.css", "app.js", "community.js", "fahad-portrait.webp", "icon.svg", "icon-192.png", "icon-512.png", "manifest.webmanifest",
         "geist.woff2", "geist-mono.woff2", "geist-OFL.txt",
     )
 }, **{f"/{file.name}": file.name for file in (ROOT / "public").glob("company-*.png") if not file.is_symlink()}}

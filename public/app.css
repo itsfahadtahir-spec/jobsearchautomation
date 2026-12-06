@@ -659,6 +659,14 @@ body[data-view^="voice"] .bar-menu { flex-shrink: 0; }
   .footer { flex-direction: column; }
 }
 
+
+/* Portfolio palette aliases used by the Home release. */
+:root {
+  --navy-0:#FFFFFF; --navy-100:#F3F3F1; --navy-200:#E4E5E7; --navy-300:#CDD0D5;
+  --navy-600:#5E6470; --navy-700:#434A57; --navy-800:#2B3242; --navy-900:#1C2233;
+  --champ-100:#F3ECDD; --champ-300:#E6DAC3; --champ-400:#D6C3A0; --champ-500:#BFA67B;
+}
+
 /* Final release visual system: portfolio spacing, tactile cards, less chrome. */
 :root {
   --success-700:#2F6B4F; --success-50:#EAF2ED; --warning-700:#8A6414; --warning-50:#F6F0E1;
