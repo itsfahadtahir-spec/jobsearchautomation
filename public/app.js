@@ -3132,9 +3132,10 @@ function doneSection() {
       at: event.at,
       label: ((payload.workspace?.voice || []).find((post) => post.id === event.draft_id)?.title || "LinkedIn Voice post") + " · " + statusName(event.decision),
     }));
-  const doneTodos = [...todoDone.values(), ...voiceDone]
-    .filter((todo) => !(todo.key || "").startsWith("person:"))
-    .sort((a, b) => (b.at || "").localeCompare(a.at || ""));
+  const doneTodos = [
+    ...[...todoDone.entries()].filter(([key]) => !key.startsWith("person:")).map(([, todo]) => todo),
+    ...voiceDone,
+  ].sort((a, b) => (b.at || "").localeCompare(a.at || ""));
   if (doneTodos.length) {
     const list = el("div", "", "done-todo-list");
     for (const todo of doneTodos.slice(0, 5)) {
