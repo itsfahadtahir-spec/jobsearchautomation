@@ -987,3 +987,6 @@ body {
 .outreach-actions .button, .outreach-actions .action { min-height:44px; }
 .outreach-company-card { transition:transform .18s ease,box-shadow .18s ease; }
 @media (hover:hover) { .outreach-company-card:hover { transform:translateY(-1px); box-shadow:0 14px 34px rgba(28,34,51,.075); } }
+
+.outreach-sprint-chart .trend-day { grid-template-columns:repeat(3,9px); gap:5px; }
+.outreach-sprint-chart .trend-bar { width:9px; min-height:4px; }

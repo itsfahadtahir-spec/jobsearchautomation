@@ -1413,7 +1413,13 @@ function outreachChart() {
   const start = payload.workspace?.sprint_start || "2026-11-30";
   const dayNumber = Math.max(1, Math.min(30, Math.floor((Date.parse(uaeDay(new Date())) - Date.parse(start)) / 86400000) + 1));
   const submissions = payload.roles.filter(isSubmitted);
-  return sprintTrendChart(start, dayNumber, submissions, payload.application_responses?.roles || []);
+  const chart = sprintTrendChart(start, dayNumber, submissions, payload.application_responses?.roles || []);
+  chart.classList.add("outreach-sprint-chart");
+  for (const bar of chart.querySelectorAll(".trend-bar")) {
+    const height = Number.parseFloat(bar.style.height);
+    bar.style.height = height <= 2 ? "4px" : Math.max(28, height) + "%";
+  }
+  return chart;
 }
 
 function outreachHero(rows) {
