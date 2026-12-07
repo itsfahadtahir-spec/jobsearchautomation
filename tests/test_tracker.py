@@ -330,7 +330,7 @@ class TrackerTest(unittest.TestCase):
         self.assertEqual(status, "200 OK")
         data = json.loads(body)
         identities = {(entry["id"], entry["revision"]) for entry in data["entries"]}
-        self.assertEqual(len(identities), 16)
+        self.assertGreaterEqual(len(identities), 16)
         self.assertEqual(len(identities), len(data["entries"]))
         manifest = json.loads((tracker.DESIGN_LOG / "SHA256SUMS.json").read_bytes())
         for path, expected in manifest.items():

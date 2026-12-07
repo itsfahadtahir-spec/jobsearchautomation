@@ -7057,6 +7057,86 @@
           }
         ]
       }
+    },
+    {
+      "id": "v30-community-01",
+      "revision": "v30 shared-pages pass",
+      "title": "Community becomes the Finance Nights thinking room",
+      "area": "Community",
+      "status": "implemented; awaiting Fahad approval",
+      "recorded_at": "2026-12-07",
+      "sourceRevision": {
+        "v30": "working tree before release commit"
+      },
+      "problem": "Community had rich private planning data behind subpages, but its landing page was a thin directory and did not help Fahad reason about what would attract people in Dubai.",
+      "research": [
+        {
+          "title": "Visibility of system status",
+          "url": "https://www.nngroup.com/articles/ten-usability-heuristics/"
+        },
+        {
+          "title": "Recognition rather than recall",
+          "url": "https://www.nngroup.com/articles/ten-usability-heuristics/"
+        }
+      ],
+      "research_rationale": "Operate-mode portal guidance: make the next decision visible, keep research and actions beside the object they affect, and avoid forcing Fahad to remember cross-page state.",
+      "proposed_change": "Build a personal overview with real series metrics, four planning paths, the next night, readiness, how the event was picked, people/follow-ups, the Community Host chat link, and a direct Community × Voice handoff.",
+      "trade_off": "The overview uses the approved card-based portal system and Geist even though a mechanical detector flags those shared patterns; they are deliberate design-system choices, while spacing, hierarchy and labels were tightened.",
+      "acceptance": "At 1440px the landing page shows real planning counts, the next night and its rationale, the Plan with Community Host action, and links into season, lineup, logistics and research without exposing private data publicly.",
+      "evidence": {
+        "gap": "Final approval screenshots are held in session evidence rather than imported into the design-evidence manifest for this working pass."
+      },
+      "comparison_assets": [],
+      "supplemental_evidence": [],
+      "provenance": {
+        "confidence": "medium",
+        "source_session": "devin-400240f1edcf4082b7d50fd7e5aab7e9",
+        "production_implementation_verified": true
+      },
+      "source_record": {
+        "kind": "implementation note",
+        "session": "devin-400240f1edcf4082b7d50fd7e5aab7e9"
+      }
+    },
+    {
+      "id": "v30-voice-01",
+      "revision": "v30 shared-pages pass",
+      "title": "LinkedIn Voice opens as an editorial review desk",
+      "area": "LinkedIn Voice",
+      "status": "implemented; awaiting Fahad approval",
+      "recorded_at": "2026-12-07",
+      "sourceRevision": {
+        "v30": "working tree before release commit"
+      },
+      "problem": "LinkedIn Voice opened on a sparse directory even though reviewed drafts and media existed, hiding the human editorial pass Fahad asked for.",
+      "research": [
+        {
+          "title": "Visibility of system status",
+          "url": "https://www.nngroup.com/articles/ten-usability-heuristics/"
+        },
+        {
+          "title": "Recognition rather than recall",
+          "url": "https://www.nngroup.com/articles/ten-usability-heuristics/"
+        }
+      ],
+      "research_rationale": "Operate-mode portal guidance: make the next decision visible, keep research and actions beside the object they affect, and avoid forcing Fahad to remember cross-page state.",
+      "proposed_change": "Build a personal review desk with queue counts, direct review/published/chat actions, visual previews of real draft media, and a note that captions, carousels, reels, Request changes, voice notes and Posted dates stay in the queue.",
+      "trade_off": "The overview uses the approved card-based portal system and Geist even though a mechanical detector flags those shared patterns; they are deliberate design-system choices, while spacing, hierarchy and labels were tightened.",
+      "acceptance": "At 1440px the landing page shows real draft thumbnails and review counts; opening a post keeps Approve, Request changes, voice-note input and Posted date, with no publishing action in the portal.",
+      "evidence": {
+        "gap": "Final approval screenshots are held in session evidence rather than imported into the design-evidence manifest for this working pass."
+      },
+      "comparison_assets": [],
+      "supplemental_evidence": [],
+      "provenance": {
+        "confidence": "medium",
+        "source_session": "devin-400240f1edcf4082b7d50fd7e5aab7e9",
+        "production_implementation_verified": true
+      },
+      "source_record": {
+        "kind": "implementation note",
+        "session": "devin-400240f1edcf4082b7d50fd7e5aab7e9"
+      }
     }
   ],
   "verification_evidence": [

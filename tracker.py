@@ -1180,6 +1180,7 @@ def application(environ, start_response):
             workspace = {**snapshot["workspace"],
                          "voice_relay_enabled": bool(os.environ.get("WORKSPACE_VOICE_RELAY_CONFIG"))}
             for setting, key in [("WORKSPACE_VOICE_CHAT_URL", "voice_chat_url"),
+                                 ("WORKSPACE_COMMUNITY_CHAT_URL", "community_chat_url"),
                                  ("WORKSPACE_OUTREACH_CHAT_URL", "outreach_chat_url")]:
                 chat_url = os.environ.get(setting, "")
                 if re.fullmatch(r"https://app\.devin\.ai/sessions/[0-9a-f]{32}", chat_url):

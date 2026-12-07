@@ -1873,7 +1873,7 @@ function renderApplied(roles) {
       const figure = el("figure", "", "receipt");
       const image = el("img");
       image.alt = "Confirmation screenshot for " + role.title;
-      image.loading = "lazy";
+      image.loading = "eager";
       image.addEventListener("load", () => {
         figure.classList.toggle("receipt-tall", image.naturalHeight > image.naturalWidth);
       }, { once: true });
@@ -3521,7 +3521,7 @@ function renderDesignLog() {
       const image = el("img");
       image.src = link.href;
       image.alt = caption;
-      image.loading = "lazy";
+      image.loading = "eager";
       image.addEventListener("error", () => link.replaceWith(el("p", "Image unavailable or checksum did not match.", "detail")), { once: true });
       link.append(image);
       figure.append(link, summary, el("code", "SHA-256: " + images.sha256));
@@ -3554,14 +3554,182 @@ async function loadDesignLog() {
   if (view === "design-log") renderDesignLog();
 }
 
+
+function portalMetricGrid(items, className = "") {
+  const metrics = el("div", "", "career-metrics " + className);
+  for (const [value, label] of items) {
+    const item = el("div", "", "career-metric");
+    item.append(el("strong", String(value)), el("span", label));
+    metrics.append(item);
+  }
+  return metrics;
+}
+
+function portalHero(kicker, title, detail, initials, botLabel, celebration) {
+  const hero = el("section", "", "home-section careers-hero portal-page-hero");
+  const heading = el("div", "", "careers-heading-row");
+  const copy = el("div");
+  copy.append(el("h3", title), el("p", detail, "detail"));
+  const side = el("div", "", "careers-hero-side");
+  const bot = el("div", initials, "careers-bot-avatar");
+  bot.setAttribute("aria-label", botLabel);
+  side.append(bot);
+  if (celebration) side.append(el("span", celebration, "careers-celebration"));
+  heading.append(copy, side);
+  hero.append(heading);
+  return hero;
+}
+
+function overviewLinkCard(title, detail, target, index) {
+  const link = el("a", "", "community-path-card");
+  link.href = "#" + target;
+  const number = el("span", String(index).padStart(2, "0"), "path-number");
+  const copy = el("span", "", "path-copy");
+  copy.append(el("strong", title), el("span", detail));
+  link.append(number, copy, el("span", "→", "path-arrow"));
+  return link;
+}
+
+function voiceLanding(content) {
+  const section = el("div", "", "voice-landing");
+  const proposals = (content?.voice || []).filter((entry) => entry.format !== "slot" && voiceReviews.get(entry.id)?.decision !== "skipped");
+  const slots = (content?.voice || []).filter((entry) => entry.format === "slot");
+  const waiting = proposals.filter((entry) => !voiceReviews.get(entry.id)?.decision).length;
+  const approved = proposals.filter((entry) => voiceReviews.get(entry.id)?.decision === "approved").length;
+  const posted = [...voicePosted.keys()].filter((id) => proposals.some((entry) => entry.id === id)).length;
+  const hero = portalHero("LinkedIn Voice", "Posts with a human pulse",
+    "Fahad, review the words and visuals like an editor: keep what sounds like you, cut what sounds generated, then post it yourself.",
+    "LV", "LinkedIn Voice bot", waiting ? waiting + " waiting for your review" : "Queue reviewed");
+  hero.append(portalMetricGrid([
+    [waiting, "waiting on you"], [approved, "approved"], [posted, "posted"], [slots.length, "event slots"],
+  ], "voice-metrics"));
+  const actions = el("div", "", "inline-links voice-landing-actions");
+  const review = el("button", "Open review queue", "button primary-action");
+  review.type = "button";
+  review.addEventListener("click", () => goTo("voice-proposals", {}, "", review));
+  actions.append(review);
+  const published = el("button", "Published log", "button");
+  published.type = "button";
+  published.addEventListener("click", () => goTo("voice-published", {}, "", published));
+  actions.append(published);
+  if (content?.voice_chat_url) actions.append(action("Open Voice chat", content.voice_chat_url, "LinkedIn Voice chat"));
+  hero.append(actions);
+  section.append(hero);
+  const grid = el("div", "", "voice-preview-grid");
+  for (const proposal of proposals.filter((entry) => entry.format !== "reel").slice(0, 4)) {
+    const card = el("article", "", "workspace-item voice-preview-card");
+    if (proposal.media_url) {
+      const image = el("img");
+      image.src = proposal.media_url;
+      image.alt = proposal.media_alt || proposal.title;
+      image.loading = "eager";
+      card.append(image);
+    }
+    const body = el("div", "", "voice-preview-copy");
+    const state = voiceReviewState(proposal, voiceReviews.get(proposal.id));
+    body.append(el("p", (proposal.format === "reel" ? "Reel" : proposal.images?.length ? proposal.images.length + "-image post" : "Image post") + " · " + state, "voice-state"),
+      el("h4", proposal.title.replace(/ · slide.*$/, "")),
+      el("p", (proposal.caption || "Caption not on file").split("\n")[0], "detail"));
+    const open = el("button", "Review this post", "button");
+    open.type = "button";
+    open.addEventListener("click", () => goTo("voice-proposals", {}, proposal.id, open));
+    body.append(open);
+    card.append(body);
+    grid.append(card);
+  }
+  if (grid.childElementCount) section.append(grid);
+  else section.append(el("p", content ? "No proposals ready for review yet." : "Loading proposals…", "empty"));
+  const craft = el("section", "", "workspace-block voice-craft-note");
+  craft.append(el("h3", "Your edit pass"),
+    el("p", "The queue keeps the full caption, image carousel, reel preview, Request changes, voice-note button and Posted date. Nothing publishes from this portal.", "detail"));
+  section.append(craft);
+  return section;
+}
+
+function communityLanding(content) {
+  const section = el("div", "", "community-landing");
+  const snapshot = communitySnapshot;
+  const plan = snapshot?.plan;
+  const choices = snapshot?.choices;
+  const ideas = plan?.ideas || [];
+  const benchmarks = plan?.other_city_benchmarks || [];
+  const dubaiEvents = plan?.dubai_mapped_events || [];
+  const nights = plan?.recommended_lineup || [];
+  const hero = portalHero("Community", "Finance Nights, built like a host",
+    "Fahad, use this as your thinking room: compare what draws a crowd elsewhere, choose what fits Dubai, then turn the winning night into posts people actually want to read.",
+    "CH", "Community Host bot", nights.length ? "Series one · Dubai 2027" : "Planning room");
+  hero.append(portalMetricGrid([
+    [nights.length, "nights mapped"], [ideas.length, "event ideas"], [benchmarks.length, "other-city examples"], [dubaiEvents.length, "Dubai events mapped"],
+  ], "community-metrics"));
+  section.append(hero);
+  const paths = el("div", "", "community-path-grid");
+  [
+    ["Season pass", "Three nights, readiness, Luma drafts and the lineup.", "community-season"],
+    ["Lineup & ideas", "Vote keep, maybe or skip; compare effort, room size and rationale.", "community-lineup"],
+    ["Venues & partners", "Compare budgets, venues, sponsors and co-hosts before you contact anyone.", "community-logistics"],
+    ["City & Dubai research", "What works in London, Riyadh, Singapore and what gap exists in Dubai.", "community-research"],
+  ].forEach(([title, detail, target], index) => paths.append(overviewLinkCard(title, detail, target, index + 1)));
+  section.append(paths);
+  const main = el("div", "", "community-overview-grid");
+  const nightCard = el("section", "", "workspace-block community-next-card");
+  nightCard.append(el("h3", "Next Finance Night"));
+  if (plan && nights.length) {
+    const night = nights[0];
+    const recommended = ideas.find((idea) => idea.id === night.recommended_idea_id);
+    const runnerUp = ideas.find((idea) => idea.id === night.runner_up_idea_id);
+    const venue = Object.values(plan.venues || {}).flat().find((item) => item.id === choices.venues[night.night]);
+    nightCard.append(el("p", dayLabel.format(new Date(night.date)) + " · " + night.time + " · " + night.subtitle, "detail"),
+      el("h4", recommended?.title || "Idea not assigned"), el("p", recommended?.summary || "Summary not on file.", "draft-text"));
+    nightCard.append(nightReadiness(plan, choices, night, recommended, venue));
+    const chosen = el("details", "", "community-detail event-choice");
+    rememberDisclosure(chosen, "overview-choice");
+    chosen.append(el("summary", "How this event was picked"),
+      el("p", recommended?.rationale || "Research rationale not on file.", "draft-text"));
+    if (recommended?.inspired_by?.length) chosen.append(el("p", "Inspired by: " + recommended.inspired_by.join(" · "), "detail"));
+    if (runnerUp) chosen.append(el("p", "Runner-up: " + runnerUp.title + " — " + runnerUp.verdict, "detail"));
+    chosen.append(el("p", benchmarks.length + " other-city events and " + dubaiEvents.length + " Dubai events were compared before choosing this direction.", "detail"));
+    nightCard.append(chosen);
+    if (content?.community_chat_url) {
+      const chat = action("Plan with Community Host", content.community_chat_url, "Plan Finance Night");
+      chat.classList.add("button");
+      nightCard.append(chat);
+    }
+  } else {
+    nightCard.append(el("p", checkedCommunity ? (communityError || "Finance Nights planning is not enabled here.") : "Loading planning…", "detail"));
+  }
+  main.append(nightCard);
+  const voiceBridge = el("section", "", "workspace-block community-voice-bridge");
+  const slots = (content?.voice || []).filter((entry) => entry.format === "slot");
+  voiceBridge.append(el("h3", "Community × Voice"),
+    el("p", slots.length + " event-content slots are already reserved. Once a night has a chosen idea, its pre-event, day-after and lesson-learned posts move into LinkedIn Voice for your review.", "detail"));
+  const bridgeActions = el("div", "", "inline-links");
+  const openVoice = el("button", "Open LinkedIn Voice", "button");
+  openVoice.type = "button";
+  openVoice.addEventListener("click", () => goTo("voice", {}, "", openVoice));
+  bridgeActions.append(openVoice);
+  const openHandoff = el("button", "See event slots", "button");
+  openHandoff.type = "button";
+  openHandoff.addEventListener("click", () => goTo("voice-proposals", {}, "", openHandoff));
+  bridgeActions.append(openHandoff);
+  voiceBridge.append(bridgeActions);
+  const people = el("section", "", "workspace-block community-people-panel");
+  people.append(el("h3", "People and follow-ups"));
+  const followups = (snapshot?.people || snapshot?.members || []).filter((person) => person.follow_up || person.referral_potential).slice(0, 4);
+  if (followups.length) {
+    const list = el("ul");
+    for (const person of followups) list.append(el("li", [person.name, person.topic || person.follow_up, person.referral_potential ? "Could refer" : ""].filter(Boolean).join(" · ")));
+    people.append(list);
+  } else people.append(el("p", "Who he met, what they discussed, follow-ups and possible referrers are not on file yet.", "detail"));
+  main.append(voiceBridge, people);
+  section.append(main);
+  return section;
+}
+
 function renderWorkspaceSection() {
   const section = el("div", "", "workspace-section");
   const content = payload?.workspace;
   if (view === "voice") {
-    section.append(sectionShortcuts("LinkedIn Voice destinations", [
-      ["voice-proposals", "Review drafts, suggest edits or set posts aside."],
-      ["voice-published", "Log what you posted and how it performed."],
-    ]));
+    section.append(voiceLanding(content));
   } else if (view === "voice-published") {
     section.append(postLog(uaeDay(new Date())));
   } else if (view === "voice-proposals") {
@@ -3603,55 +3771,7 @@ function renderWorkspaceSection() {
     const handoff = voiceHandoff();
     if (handoff) section.append(handoff);
   } else if (view === "community") {
-    const hero = el("header", "", "season-hero");
-    hero.append(el("h3", "Your event workspace"),
-      el("p", "Plan the season, shape each night and turn research into event ideas."));
-    section.append(hero, sectionShortcuts("Community destinations", [
-      ["community-season", "See the calendar and check what each night still needs."],
-      ["community-lineup", "Compare formats, vote on ideas and build the lineup."],
-      ["community-logistics", "Compare venues, funding options and partner plans."],
-      ["community-research", "See what works in other cities and find ideas for Dubai."],
-    ]));
-    const nextEvent = content?.community?.find((entry) => entry.stage === "upcoming") || communitySnapshot?.next_event || null;
-    const night = el("section", "", "sprint-box finance-night-card");
-    night.append(el("h3", "Next Finance Night"));
-    if (nextEvent) {
-      night.append(el("p", [nextEvent.date, nextEvent.venue, nextEvent.status].filter(Boolean).join(" · "), "lede small-lede"));
-      if (nextEvent.summary) night.append(el("p", nextEvent.summary, "detail"));
-    } else {
-      night.append(el("p", "Date, venue and status are not on file yet.", "detail"));
-    }
-    const people = el("div", "", "community-followups");
-    people.append(el("h4", "People and follow-ups"));
-    const followups = (communitySnapshot?.people || communitySnapshot?.members || []).filter((person) => person.follow_up || person.referral_potential).slice(0, 4);
-    if (followups.length) {
-      const list = el("ul");
-      for (const person of followups) list.append(el("li", [person.name, person.topic || person.follow_up, person.referral_potential ? "Could refer" : ""].filter(Boolean).join(" · ")));
-      people.append(list);
-    } else people.append(el("p", "Who he met, what they discussed, follow-ups and possible referrers are not on file yet.", "detail"));
-    night.append(people);
-    const chosen = el("details", "", "event-choice");
-    chosen.append(el("summary", "How this event was chosen"));
-    chosen.append(el("p", "Options, city research, comparisons and the reason this format won are not on file yet.", "detail"));
-    night.append(chosen);
-    if (payload.workspace?.community_chat_url) {
-      const plan = action("Plan with Community Host", payload.workspace.community_chat_url, "Plan Finance Night");
-      plan.classList.add("button");
-      night.append(plan);
-    } else night.append(el("p", "Community Host chat link not on file.", "detail"));
-    section.append(night);
-    if (!communitySnapshot && checkedCommunity) section.append(el("p", communityError, "detail"));
-    if (content?.community?.length) {
-      for (const [stage, title] of [["upcoming", "Other upcoming events"], ["idea", "Other city ideas"]]) {
-        const entries = content.community.filter((entry) => entry.stage === stage);
-        if (entries.length) section.append(workspaceBlock(title, entries, "", (entry) => {
-          const item = el("article", "", "workspace-item");
-          item.append(el("p", [entry.city, entry.date].filter(Boolean).join(" · "), "detail"), el("h4", entry.title));
-          if (entry.summary) item.append(el("p", entry.summary, "draft-text"));
-          return item;
-        }));
-      }
-    }
+    section.append(communityLanding(content));
   } else if (communitySnapshot) {
     section.append(financeNights());
   } else {
