@@ -7401,6 +7401,42 @@
         "kind": "implementation note",
         "session": "devin-400240f1edcf4082b7d50fd7e5aab7e9"
       }
+    },
+    {
+      "id": "v36-outreach-pipeline-tile-filter-01",
+      "revision": "v36 outreach pipeline tile filters",
+      "title": "People pipeline tiles filter the visible group",
+      "area": "Outreach",
+      "status": "implemented; awaiting deployment",
+      "recorded_at": "2026-12-07",
+      "sourceRevision": {
+        "v36": "working tree after people pipeline rebuild"
+      },
+      "problem": "The pipeline summary tiles were inert, so Fahad could not click pending or another status to inspect exactly those people.",
+      "research": [
+        {
+          "title": "NN/g visibility of system status",
+          "url": "https://www.nngroup.com/articles/visibility-system-status/"
+        }
+      ],
+      "research_rationale": "A summary number should be a direct control when it represents a filtered set of work.",
+      "proposed_change": "Turn all six pipeline summary tiles into buttons with a clear active state. People tracked shows every group; each status tile filters the pipeline to exactly that group and scrolls it into view.",
+      "trade_off": "Filtered views hide the other pipeline groups until People tracked or another tile is chosen.",
+      "acceptance": "At 1440px every tile is clickable, the active tile is visually distinct, clicking pending or another status immediately shows only that exact group, and People tracked restores all groups.",
+      "evidence": {
+        "gap": "Live post-deployment click evidence is held in session results rather than imported into this manifest."
+      },
+      "comparison_assets": [],
+      "supplemental_evidence": [],
+      "provenance": {
+        "confidence": "medium",
+        "source_session": "devin-400240f1edcf4082b7d50fd7e5aab7e9",
+        "production_implementation_verified": false
+      },
+      "source_record": {
+        "kind": "implementation note",
+        "session": "devin-400240f1edcf4082b7d50fd7e5aab7e9"
+      }
     }
   ],
   "verification_evidence": [
@@ -11724,7 +11760,7 @@
     }
   ],
   "snapshot_hashes": {
-    "current_app_js": "93f870b4aeec0d2f4df371286d0a1f2561de8612e63342b0eaef7b9022b0d12f",
+    "current_app_js": "c2e7859879f7a499bfee1f3c4ea2fc5c842c5eaa5d9b613a6682a0fc530ed396",
     "archived_v1_html": "61548853e3f8371487d8a062daaed46fb7413464c78ce5d825459c3a896ba2de"
   },
   "limitations": [

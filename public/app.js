@@ -152,6 +152,7 @@ let emailOutreachSnapshot;
 let emailOutreachLoading = null;
 const emailSaveFeedback = new Map();
 let emailContactLimit = 12;
+let outreachPipelineFilter = "all";
 let historyEvents = null;
 let checkoffs = new Map();
 let posts = [];
@@ -1444,16 +1445,29 @@ function outreachHero(rows) {
   for (const journey of journeys) counts[outreachBucketFor(journey)]++;
   const metrics = el("div", "", "career-metrics outreach-metrics outreach-pipeline-metrics");
   const values = [
-    [rows.length, "people tracked"],
-    [counts.request, "to request"],
-    [counts.pending, "pending"],
-    [counts.accepted, "accepted"],
-    [counts.message, "message sent"],
-    [counts.email, "email needed"],
+    ["all", rows.length, "people tracked"],
+    ["request", counts.request, "to request"],
+    ["pending", counts.pending, "pending"],
+    ["accepted", counts.accepted, "accepted"],
+    ["message", counts.message, "message sent"],
+    ["email", counts.email, "email needed"],
   ];
-  for (const [value, label] of values) {
-    const item = el("div", "", "career-metric");
+  for (const [key, value, label] of values) {
+    const item = el("button", "", "career-metric pipeline-tile");
+    item.type = "button";
+    item.dataset.pipelineFilter = key;
+    item.setAttribute("aria-pressed", String(outreachPipelineFilter === key));
+    item.setAttribute("aria-label", "Show " + (key === "all" ? "all people" : label));
+    if (outreachPipelineFilter === key) item.classList.add("active");
     item.append(el("strong", String(value)), el("span", label));
+    item.addEventListener("click", () => {
+      outreachPipelineFilter = key;
+      render();
+      requestAnimationFrame(() => {
+        const target = key === "all" ? document.querySelector(".outreach-pipeline") : document.querySelector(".pipeline-section-" + key);
+        target?.scrollIntoView({ block: "start", behavior: "smooth" });
+      });
+    });
     metrics.append(item);
   }
   section.append(metrics);
@@ -1654,7 +1668,8 @@ function renderOutreachOverview(rows, sections, grouped) {
     buckets[outreachBucketFor(contactJourney(person))].push(person);
   }
   const pipeline = el("div", "", "outreach-pipeline");
-  for (const [key, label, detail] of outreachPipeline) {
+  const visiblePipeline = outreachPipelineFilter === "all" ? outreachPipeline : outreachPipeline.filter(([key]) => key === outreachPipelineFilter);
+  for (const [key, label, detail] of visiblePipeline) {
     const people = buckets[key].sort((a, b) => (a.company || "").localeCompare(b.company || "") || a.name.localeCompare(b.name));
     const section = el("section", "", "sprint-box outreach-pipeline-section pipeline-section-" + key);
     const heading = el("div", "", "pipeline-section-heading");

@@ -1270,3 +1270,8 @@ body {
   .outreach-pipeline-metrics { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .outreach-pipeline-grid { grid-template-columns:1fr; }
 }
+.pipeline-tile { appearance:none; border:0; cursor:pointer; color:inherit; font:inherit; text-align:left; width:100%; transition:box-shadow .18s ease,transform .18s ease,background .18s ease; }
+.pipeline-tile:hover { transform:translateY(-1px); box-shadow:0 10px 22px -20px rgba(28,34,51,.35); }
+.pipeline-tile:focus-visible { outline:3px solid rgba(111,86,14,.28); outline-offset:2px; }
+.pipeline-tile.active { box-shadow:inset 0 0 0 2px var(--champ-600),0 12px 28px -22px rgba(111,86,14,.38); background:#fff8dd !important; }
+.pipeline-tile.active span { color:var(--navy-900); font-weight:750; }
