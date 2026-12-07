@@ -7257,6 +7257,42 @@
         "kind": "implementation note",
         "session": "devin-400240f1edcf4082b7d50fd7e5aab7e9"
       }
+    },
+    {
+      "id": "v32-margin-home-outreach-fix-01",
+      "revision": "v32 deployment replies view",
+      "title": "Home keeps outreach people in Outreach and page spacing uses one rhythm",
+      "area": "Home and all pages",
+      "status": "implemented; awaiting deployment",
+      "recorded_at": "2026-12-07",
+      "sourceRevision": {
+        "v32": "working tree before deployment commit"
+      },
+      "problem": "Section margins stacked with grid gaps, creating large empty bands. Home also duplicated unnamed outreach follow-ups even though Outreach owns people, messages and next actions.",
+      "research": [
+        {
+          "title": "NN/g proximity and grouping",
+          "url": "https://www.nngroup.com/articles/proximity-uniform-connectedness/"
+        }
+      ],
+      "research_rationale": "Spacing should express grouping once, not through stacked margins and gaps. Home should summarize systems while the owning workspace handles detailed action.",
+      "proposed_change": "Use one 24px page rhythm on Home, Careers and Outreach and one 22px rhythm on Community and Voice. Remove person-specific outreach rows from Home and show aggregate outreach funnel numbers instead.",
+      "trade_off": "Home no longer offers direct person actions; Fahad opens Outreach for names, drafts and Sent controls.",
+      "acceptance": "Rendered 1440px pages have consistent 22-24px section gaps, no person names or Send-request actions on Home, and Outreach remains the detailed action surface.",
+      "evidence": {
+        "gap": "Live verification evidence is held in session results rather than imported into this manifest."
+      },
+      "comparison_assets": [],
+      "supplemental_evidence": [],
+      "provenance": {
+        "confidence": "medium",
+        "source_session": "devin-400240f1edcf4082b7d50fd7e5aab7e9",
+        "production_implementation_verified": false
+      },
+      "source_record": {
+        "kind": "implementation note",
+        "session": "devin-400240f1edcf4082b7d50fd7e5aab7e9"
+      }
     }
   ],
   "verification_evidence": [

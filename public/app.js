@@ -2969,7 +2969,7 @@ function laneInsight(lane, day) {
     outreach: [
       ["Plan", needs.people.length + " contact follow-ups need Fahad"],
       ["Finished yesterday", (payload.linkedin_acceptances || []).length + " accepted requests on file"],
-      ["Waiting on", needs.people.length ? needs.people[0].person.name + " · " + needs.people[0].journey.state : "No contact follow-ups on file"],
+      ["Waiting on", needs.people.length ? needs.people.length + " follow-ups, detailed in Outreach" : "No contact follow-ups on file"],
     ],
     community: [
       ["Plan", (payload.workspace?.community || [])[0]?.title || "No event plan on file"],
@@ -3000,7 +3000,7 @@ function laneCard(lane, [name, description, route], current, day) {
   const facts = el("dl", "", "lane-insights");
   for (const [label, value] of insight.lines) facts.append(el("dt", label), el("dd", value));
   column.append(heading, run, facts);
-  const needs = lane === "jobs" ? ownerNeeds().roles : lane === "outreach" ? ownerNeeds().people.map(({ person }) => person) : [];
+  const needs = lane === "jobs" ? ownerNeeds().roles : [];
   if (needs.length) {
     const todo = el("div", "", "lane-needs");
     todo.append(el("span", "Needs you", "tag attention"));
@@ -3011,15 +3011,19 @@ function laneCard(lane, [name, description, route], current, day) {
     todo.append(list);
     column.append(todo);
   }
-  const tasks = current.filter((entry) => entry.lane === lane);
-  if (!tasks.length) column.append(el("p", "No activity logged for this day.", "detail"));
-  else {
-    column.append(...tasks.slice(0, 4).map(enrichedHomeCard));
-    if (tasks.length > 4) {
-      const more = el("details", "", "sprint-disclosure");
-      rememberDisclosure(more, "home-lane-" + day + "-" + lane);
-      more.append(el("summary", "Show " + (tasks.length - 4) + " more"), ...tasks.slice(4).map(enrichedHomeCard));
-      column.append(more);
+  if (lane === "outreach") {
+    column.append(el("p", "Names, messages and next actions stay in Outreach.", "detail"));
+  } else {
+    const tasks = current.filter((entry) => entry.lane === lane);
+    if (!tasks.length) column.append(el("p", "No activity logged for this day.", "detail"));
+    else {
+      column.append(...tasks.slice(0, 4).map(enrichedHomeCard));
+      if (tasks.length > 4) {
+        const more = el("details", "", "sprint-disclosure");
+        rememberDisclosure(more, "home-lane-" + day + "-" + lane);
+        more.append(el("summary", "Show " + (tasks.length - 4) + " more"), ...tasks.slice(4).map(enrichedHomeCard));
+        column.append(more);
+      }
     }
   }
   column.append(homeTrackerLink("Open " + pageInfo[route][0], route));
@@ -3121,33 +3125,6 @@ function companyCard(company, roles, mode) {
     const proof = proofAction(role);
     if (proof) links.append(proof);
     row.append(links);
-    const people = peopleForRole(role);
-    if (people.length) {
-      const list = el("ul", "", "company-people");
-      for (const person of people.slice(0, 3)) {
-        const journey = person.url ? contactJourney(person) : { state: "Not started", tone: "check", todo: "" };
-        const item = el("li");
-        item.append(personAvatar(person), el("span", person.name + " · " + ((person.title || "Contact").split(";")[0]), "person-line"), el("span", journey.state, "tag " + journey.tone));
-        if (person.url) {
-          const link = action("LinkedIn", person.url, person.name);
-          link.addEventListener("click", () => saveEvent({ step: "profile_opened", profile: person.url }));
-          item.append(link);
-          if (!person.inactive) {
-            const sent = el("button", journey.request ? "Sent ✓" : "Sent", "button sent-button");
-            sent.type = "button";
-            sent.disabled = Boolean(journey.request) || historyEvents === null;
-            sent.addEventListener("click", async () => {
-              sent.disabled = true;
-              if (await saveEvent({ step: "outreach_status", profile: person.url, status: "sent", method: "connection_request" })) document.dispatchEvent(new Event("progress-saved"));
-              else sent.disabled = false;
-            });
-            item.append(sent);
-          }
-        }
-        list.append(item);
-      }
-      row.append(list);
-    }
     collapse.append(row);
   }
   body.append(collapse);
@@ -3205,6 +3182,29 @@ function voiceReviewTodoItems() {
     }));
 }
 
+function homeOutreachStats() {
+  const people = payload.contacts.filter((person) => !person.inactive);
+  const journeys = people.map((person) => contactJourney(person));
+  const sent = journeys.filter((journey) => journey.request).length;
+  const accepted = journeys.filter((journey) => journey.accepted).length;
+  const replies = journeys.filter((journey) => journey.reply || journey.emailReply).length;
+  const waiting = journeys.filter((journey) => journey.todo).length;
+  const wrap = el("div", "", "home-outreach-stats");
+  const copy = el("div", "", "home-outreach-copy");
+  copy.append(el("strong", "Outreach snapshot"), el("span", "Numbers only here; names and next actions live in Outreach.", "detail"));
+  const openOutreach = el("button", "Open Outreach", "button");
+  openOutreach.type = "button";
+  openOutreach.addEventListener("click", () => goTo("people", defaultViewState.people, "", openOutreach));
+  copy.append(openOutreach);
+  wrap.append(copy, chartBars([
+    ["Requests", sent],
+    ["Accepted", accepted],
+    ["Replies", replies],
+    ["Need action", waiting],
+  ], "Outreach funnel"));
+  return wrap;
+}
+
 function agendaSection(day) {
   const open = payload.roles.filter((role) => !isSubmitted(role) && !role.ineligible_reason);
   const section = homeSection("Today’s agenda", "Roles to move today plus your follow-ups.");
@@ -3234,10 +3234,6 @@ function agendaSection(day) {
   }
   const todos = [];
   for (const role of open.filter((role) => role.owner_action)) todos.push({ key: "role:" + role.id, label: role.company + " · " + role.owner_action.next_step, owner: "Application" });
-  for (const person of payload.contacts.filter((person) => !person.inactive)) {
-    const journey = contactJourney(person);
-    if (journey.todo) todos.push({ key: "person:" + person.url + ":" + journey.state, label: person.name + " · " + journey.todo, owner: journey.state });
-  }
   todos.push(...voiceReviewTodoItems());
   const list = el("div", "", "todo-list");
   const active = todos.filter((todo) => !todoDone.has(todo.key));
@@ -3349,7 +3345,7 @@ function renderHome() {
   controls.append(field);
   heroCopy.append(el("p", dayLabel.format(new Date(day + "T00:00:00Z")) + " · UAE time", "detail"), controls);
   hero.append(portrait, heroCopy);
-  content.append(hero, sprintProgress(start, day, dayNumber));
+  content.append(hero, sprintProgress(start, day, dayNumber), homeOutreachStats());
   const win = celebration(entries, day);
   if (win) content.append(win);
   content.append(homeContactSearch());

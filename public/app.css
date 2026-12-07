@@ -1217,3 +1217,18 @@ body {
 .careers-reply-summary { margin:0; font-size:.94rem; line-height:1.45; color:#293144; }
 .careers-replies-more { margin-top:2px; }
 .careers-replies-more > .careers-reply-row { margin-top:10px; }
+
+/* Margin correction pass: one rhythm owner per page, no stacked section margins. */
+.home-section, .portal-page-hero, .sprint-progress-card, .careers-replies { margin-block:0; }
+.home-content { gap:24px; }
+.careers-page { gap:24px; }
+.community-landing, .voice-landing { display:grid; gap:22px; }
+.community-path-grid, .voice-preview-grid { margin-block:0; }
+.home-outreach-stats {
+  display:grid; grid-template-columns:minmax(180px,.7fr) minmax(280px,1.3fr); gap:18px; align-items:center;
+  padding:16px; border:1px solid rgba(23,27,38,.07); border-radius:18px; background:rgba(255,255,255,.72);
+}
+.home-outreach-copy { display:grid; gap:7px; justify-items:start; align-content:center; }
+.home-outreach-copy strong { font-size:1.05rem; }
+.home-outreach-stats .metric-bars { max-width:none; }
+.voice-craft-note { margin-top:0; }
