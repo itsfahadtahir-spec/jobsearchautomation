@@ -1191,3 +1191,12 @@ body {
 .career-metrics { margin-block:18px; }
 .careers-hero .detail { font-size:15px; }
 .outreach-hero .sprint-trend { height:132px !important; }
+/* Keep Fahad's Needs-you count and Data menu, but fold them into the single nav row. */
+.compact-bar { position:relative; }
+.workspace-tools {
+  position:absolute; z-index:2; top:5px; right:8px; margin:0; padding:0;
+  border:0; background:transparent; box-shadow:none; width:auto;
+}
+.workspace-links { padding-right:250px; }
+.workspace-tools .needs-count { margin-inline-start:0; }
+.workspace-tools .bar-menu > summary, .workspace-tools .back-link { background:rgba(255,255,255,.88); border-radius:999px; }
