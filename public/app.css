@@ -1170,3 +1170,24 @@ body {
 .home-lane h3, .workspace-block > h3 { font-size:19px; letter-spacing:-.02em; }
 .lane-card h4, .workspace-item h4 { font-size:16.5px; }
 .outreach-hero .sprint-trend { margin-bottom:0; }
+
+/* Corrections after the holistic pass: compact approved directories and denser modern hierarchy. */
+.agenda-see-all, .outreach-see-all { margin-top:14px; }
+.community-side-stack { display:grid; gap:16px; align-content:start; }
+.community-next-card { grid-row:auto; }
+.career-summary-count { font-size:1.03rem; }
+.career-summary-context { font-size:.98rem; line-height:1.55; font-weight:650; color:#293144; }
+.careers-company-card h3, .outreach-company-card h3 { font-size:1.28rem; letter-spacing:-.02em; }
+.career-role-row .role-line strong { font-size:1.05rem; letter-spacing:-.012em; }
+.career-role-row .detail { font-size:.94rem; color:#4d5564; }
+.career-next { font-size:.98rem; font-weight:600; color:#33415c; }
+.trend-day { grid-template-columns:repeat(3,10px); gap:5px; }
+.trend-bar { width:10px; min-height:5px; }
+.outreach-page .trend-day, .outreach-sprint-chart .trend-day { grid-template-columns:repeat(3,10px); gap:5px; }
+.outreach-page .trend-bar, .outreach-sprint-chart .trend-bar { width:10px; min-height:5px; }
+.careers-hero { padding:26px 28px 24px; }
+.careers-hero h3, .portal-page-hero h3 { font-size:clamp(2.1rem,3.4vw,3.15rem); letter-spacing:-.052em; }
+.career-metric { padding:14px 16px 12px; }
+.career-metrics { margin-block:18px; }
+.careers-hero .detail { font-size:15px; }
+.outreach-hero .sprint-trend { height:132px !important; }

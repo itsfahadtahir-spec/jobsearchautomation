@@ -1603,8 +1603,17 @@ function renderOutreachOverview(rows, sections, grouped) {
     return waiting(b[1]) - waiting(a[1]) || a[0].localeCompare(b[0]);
   });
   const companyGrid = el("div", "", "outreach-company-grid");
-  for (const [company, people] of sorted) companyGrid.append(outreachCompanyCard(company, people, grouped));
+  for (const [company, people] of sorted.slice(0, 6)) companyGrid.append(outreachCompanyCard(company, people, grouped));
   directory.append(companyGrid);
+  if (sorted.length > 6) {
+    const rest = el("details", "", "see-all-done outreach-see-all");
+    rememberDisclosure(rest, "outreach-companies");
+    rest.append(el("summary", "See all " + sorted.length + " companies"));
+    const restGrid = el("div", "", "outreach-company-grid");
+    for (const [company, people] of sorted.slice(6)) restGrid.append(outreachCompanyCard(company, people, grouped));
+    rest.append(restGrid);
+    directory.append(rest);
+  }
   if (!rows.length) directory.append(el("p", "No people match this filter.", "empty"));
   page.append(directory);
   byId("records").replaceChildren(page);
@@ -2764,7 +2773,7 @@ function sprintTrendChart(start, dayNumber, submissions, responses) {
     group.title = day.label + ": " + day.applications + " applications, " + day.replies + " replies, " + day.interviews + " interviews";
     for (const [key, className] of [["applications", "applications"], ["replies", "replies"], ["interviews", "interviews"]]) {
       const bar = el("span", "", "trend-bar " + className);
-      bar.style.height = Math.max(day[key] ? 12 : 2, day[key] / max * 88) + "%";
+      bar.style.height = Math.max(day[key] ? 18 : 2, day[key] / max * 88) + "%";
       bar.setAttribute("aria-hidden", "true");
       group.append(bar);
     }
@@ -3014,6 +3023,15 @@ function companyCard(company, roles, mode) {
   const card = el("article", "", "company-card company-heading");
   const body = el("div", "", "company-card-body");
   body.append(el("h3", company));
+  const collapse = el("details", "", "career-company-collapse home-company-collapse");
+  rememberDisclosure(collapse, "home-company-" + mode + "-" + company);
+  const summary = el("summary", "", "career-summary-line");
+  const appliedCount = roles.filter(isSubmitted).length;
+  summary.append(el("span", roles.length + (roles.length === 1 ? " role" : " roles") + (appliedCount ? " · " + appliedCount + " applied" : " · open"), "career-summary-count"));
+  const context = el("span", "", "career-summary-context");
+  context.textContent = roles.map((role) => [role.title, stageForRole(role), postingAge(role.posted)].join(" · ")).join("  •  ");
+  summary.append(context);
+  collapse.append(summary);
   for (const role of roles) {
     const row = el("section", "", "company-role-row");
     const head = el("div", "", "role-line");
@@ -3054,8 +3072,9 @@ function companyCard(company, roles, mode) {
       }
       row.append(list);
     }
-    body.append(row);
+    collapse.append(row);
   }
+  body.append(collapse);
   card.append(companyMark(company), body);
   return card;
 }
@@ -3124,9 +3143,19 @@ function agendaSection(day) {
   easy.append(filter, el("span", "LinkedIn Easy Apply roles carry the blue in mark.", "detail"));
   section.append(easy);
   const visible = (viewState.home.agendaFilter || "all") === "easy" ? open.filter((role) => role.route === "linkedin" || role.apply_channel === "linkedin_easy_apply") : open;
+  const groups = companyRoles(visible);
   const agendaGrid = el("div", "", "agenda-companies");
-  for (const [company, roles] of companyRoles(visible)) agendaGrid.append(companyCard(company, roles, "agenda"));
+  for (const [company, roles] of groups.slice(0, 6)) agendaGrid.append(companyCard(company, roles, "agenda"));
   section.append(agendaGrid);
+  if (groups.length > 6) {
+    const rest = el("details", "", "see-all-done agenda-see-all");
+    rememberDisclosure(rest, "home-agenda-companies");
+    rest.append(el("summary", "See all " + groups.length + " companies"));
+    const restGrid = el("div", "", "agenda-companies");
+    for (const [company, roles] of groups.slice(6)) restGrid.append(companyCard(company, roles, "agenda"));
+    rest.append(restGrid);
+    section.append(rest);
+  }
   const todos = [];
   for (const role of open.filter((role) => role.owner_action)) todos.push({ key: "role:" + role.id, label: role.company + " · " + role.owner_action.next_step, owner: "Application" });
   for (const person of payload.contacts.filter((person) => !person.inactive)) {
@@ -3137,7 +3166,7 @@ function agendaSection(day) {
   const list = el("div", "", "todo-list");
   const active = todos.filter((todo) => !todoDone.has(todo.key));
   if (!active.length) list.append(el("p", "No open to-dos for you.", "detail"));
-  for (const todo of active) {
+  const appendTodo = (todo) => {
     const row = el("div", "", "todo-row");
     row.append(el("span", todo.label), el("span", todo.owner, "tag attention"));
     if (todo.post) {
@@ -3148,7 +3177,15 @@ function agendaSection(day) {
     } else {
       row.append(todoButton(todo.key, todo.label));
     }
-    list.append(row);
+    return row;
+  };
+  for (const todo of active.slice(0, 8)) list.append(appendTodo(todo));
+  if (active.length > 8) {
+    const rest = el("details", "", "see-all-done todo-see-all");
+    rememberDisclosure(rest, "home-agenda-todos");
+    rest.append(el("summary", "See all " + active.length + " to-dos"));
+    for (const todo of active.slice(8)) rest.append(appendTodo(todo));
+    list.append(rest);
   }
   section.append(list);
   return section;
@@ -3720,7 +3757,9 @@ function communityLanding(content) {
     for (const person of followups) list.append(el("li", [person.name, person.topic || person.follow_up, person.referral_potential ? "Could refer" : ""].filter(Boolean).join(" · ")));
     people.append(list);
   } else people.append(el("p", "Who he met, what they discussed, follow-ups and possible referrers are not on file yet.", "detail"));
-  main.append(voiceBridge, people);
+  const side = el("div", "", "community-side-stack");
+  side.append(voiceBridge, people);
+  main.append(side);
   section.append(main);
   return section;
 }
