@@ -1203,3 +1203,17 @@ body {
 /* Fahad removed the secondary workspace tools entirely. */
 .workspace-tools { display:none; }
 .workspace-links { padding-right:0; }
+
+/* Careers replies view. */
+.careers-replies { margin-block:18px; }
+.careers-reply-list { display:grid; gap:10px; margin-top:14px; }
+.careers-reply-row {
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:12px; align-items:center;
+  padding:12px 14px; border:1px solid rgba(23,27,38,.07); border-radius:16px; background:rgba(255,255,255,.78);
+}
+.careers-reply-copy { min-width:0; display:grid; gap:4px; }
+.careers-reply-head { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+.careers-reply-head strong { font-size:1rem; letter-spacing:-.01em; }
+.careers-reply-summary { margin:0; font-size:.94rem; line-height:1.45; color:#293144; }
+.careers-replies-more { margin-top:2px; }
+.careers-replies-more > .careers-reply-row { margin-top:10px; }

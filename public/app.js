@@ -2496,6 +2496,81 @@ function careersHeader(ready, employerOpen, submitted, replies) {
   return section;
 }
 
+function careersRepliesSection() {
+  const items = [];
+  for (const response of payload.application_responses?.roles || []) {
+    if (!response.status || response.status === "not_checked") continue;
+    items.push({
+      company: response.company,
+      title: response.title,
+      at: response.at || "",
+      status: statusName(response.status),
+      summary: response.summary || response.subject || "Reply details not on file.",
+      channel: "Company email",
+      url: response.gmail_url || "",
+    });
+  }
+  for (const row of payload.contact_emails || []) {
+    if (!row.replied_at) continue;
+    const person = payload.contacts.find((contact) => contact.name.toLowerCase() === row.person.toLowerCase());
+    items.push({
+      company: person?.company || "Company not on file",
+      title: row.person,
+      at: row.replied_at,
+      status: "Replied",
+      summary: "Reply received by email; details not copied into the portal.",
+      channel: "Direct email",
+      url: row.email_link || "",
+    });
+  }
+  for (const person of payload.contacts || []) {
+    const reply = latestPersonEvent(person.url, (event) => ["reply_received", "replied"].includes(event.step) || event.status === "replied");
+    if (!reply) continue;
+    items.push({
+      company: person.company,
+      title: person.name,
+      at: reply.at,
+      status: "Replied",
+      summary: reply.note || reply.observed || reply.text || "Reply logged in outreach history.",
+      channel: "LinkedIn",
+      url: person.url || "",
+    });
+  }
+  items.sort((a, b) => Date.parse(b.at || 0) - Date.parse(a.at || 0));
+  const section = el("section", "", "sprint-box careers-replies");
+  section.append(el("h3", "Replies"), el("p", "Every company or contact reply on file, newest first.", "detail"));
+  if (!items.length) {
+    section.append(el("p", "No replies on file yet.", "empty"));
+    return section;
+  }
+  const list = el("div", "", "careers-reply-list");
+  const appendItem = (container, item) => {
+    const row = el("article", "", "careers-reply-row");
+    row.append(companyMark(item.company));
+    const copy = el("div", "", "careers-reply-copy");
+    const head = el("div", "", "careers-reply-head");
+    head.append(el("strong", item.company), el("span", item.status, "tag " + (item.status === "not this time" ? "closed" : "submitted")));
+    copy.append(head, el("p", item.title + " · " + item.channel + (item.at ? " · " + activityTime(item.at) : ""), "detail"),
+      el("p", item.summary, "careers-reply-summary"));
+    row.append(copy);
+    if (item.url) {
+      const link = action(item.channel === "LinkedIn" ? "LinkedIn" : "Open email", item.url, item.company + " reply");
+      row.append(link);
+    }
+    container.append(row);
+  };
+  for (const item of items.slice(0, 6)) appendItem(list, item);
+  if (items.length > 6) {
+    const rest = el("details", "", "see-all-done careers-replies-more");
+    rememberDisclosure(rest, "careers-replies");
+    rest.append(el("summary", "See all " + items.length + " replies"));
+    for (const item of items.slice(6)) appendItem(rest, item);
+    list.append(rest);
+  }
+  section.append(list);
+  return section;
+}
+
 function renderSprint() {
   const allRoles = payload.roles.filter(careerSystemMatch);
   const submitted = careerSortRoles(allRoles.filter(isSubmitted));
@@ -2510,6 +2585,7 @@ function renderSprint() {
   const page = el("div", "", "careers-page");
   page.append(careersHeader(ready, employerOpen, submitted, replies));
   page.append(careersControlBar(payload.roles));
+  page.append(careersRepliesSection());
   if (needs.length) page.append(careersCompanySection("Needs you", "Forms or decisions waiting on Fahad.", needs, "needs"));
   page.append(careersCompanySection("Apply on LinkedIn", "Newest first. Each role has prepared answers, the job link and a Done button.", ready, "apply"));
   page.append(careersCompanySection("Employer applications", "Open company-site applications and recruiter-led routes.", employerOpen, "external", 6));

@@ -7185,6 +7185,42 @@
         "kind": "implementation note",
         "session": "devin-400240f1edcf4082b7d50fd7e5aab7e9"
       }
+    },
+    {
+      "id": "v32-careers-replies-01",
+      "revision": "v32 deployment replies view",
+      "title": "Careers collects every reply in one small view",
+      "area": "Careers",
+      "status": "implemented; deployed pending verification",
+      "recorded_at": "2026-12-07",
+      "sourceRevision": {
+        "v32": "working tree before deployment commit"
+      },
+      "problem": "Replies existed only inside individual application cards, so Fahad could not scan which company replied, when, or what they said.",
+      "research": [
+        {
+          "title": "Visibility of system status",
+          "url": "https://www.nngroup.com/articles/ten-usability-heuristics/"
+        }
+      ],
+      "research_rationale": "A single chronological reply list keeps the system state visible without changing the approved Careers structure.",
+      "proposed_change": "Add a compact Replies section to Careers using existing company rows and status chips. Include employer email replies with dates and summaries, direct email replies when present, and logged LinkedIn replies when present.",
+      "trade_off": "The first six rows are visible and the rest stay inside See all so the section does not push the application workflow down the page.",
+      "acceptance": "Damen appears in the full list with its date and summary; every response row in Gmail responses.csv is represented, and direct-contact replies appear when source data records them.",
+      "evidence": {
+        "gap": "Live verification evidence is held in session screenshots rather than imported into this manifest."
+      },
+      "comparison_assets": [],
+      "supplemental_evidence": [],
+      "provenance": {
+        "confidence": "medium",
+        "source_session": "devin-400240f1edcf4082b7d50fd7e5aab7e9",
+        "production_implementation_verified": false
+      },
+      "source_record": {
+        "kind": "implementation note",
+        "session": "devin-400240f1edcf4082b7d50fd7e5aab7e9"
+      }
     }
   ],
   "verification_evidence": [
