@@ -2871,9 +2871,9 @@ function sprintTrendChart(start, dayNumber, submissions, responses) {
 }
 
 function sprintProgress(start, day, dayNumber) {
-  const submissions = payload.roles.filter((role) => sourceSubmitted(role) && activityDay(role.submitted_at) >= start && activityDay(role.submitted_at) <= day);
+  const submissions = payload.roles.filter((role) => sourceSubmitted(role) && activityDay(role.submitted_at) <= day);
   const receipts = submissions.filter((role) => role.proof.length);
-  const target = 60;
+  const target = 150;
   const section = el("section", "", "sprint-progress-card");
   const ring = el("div", "", "progress-ring");
   const percent = Math.min(100, Math.round(submissions.length / target * 100));
@@ -3031,7 +3031,7 @@ function assessmentPanel() {
     const due = item.deadline_at || item.deadline || "";
     const label = "Due or interview time";
     const detail = due || "not on file";
-    card.append(el("strong", item.company + " · " + item.title), el("span", statusName(item.status), "tag attention"), el("p", label + ": " + detail, "detail"));
+    card.append(el("strong", item.company + " · " + item.title), el("span", statusName(item.status), "tag " + (item.status === "assessment_completed" ? "submitted" : "attention")), el("p", label + ": " + detail, "detail"));
     if (item.status === "assessment_completed" && item.summary) card.append(el("p", item.summary, "detail"));
     list.append(card);
   }
@@ -3891,6 +3891,7 @@ const responseStates = {
   interview_invited: ["Interview invitation", "submitted"],
   action_needed: ["Action requested", "check"],
   assessment_invited: ["Assessment invitation", "check"],
+  assessment_completed: ["Assessment completed", "submitted"],
   in_progress: ["In review", "linkedin"],
   application_received: ["Application received", ""],
   not_this_time: ["Not this time", ""],

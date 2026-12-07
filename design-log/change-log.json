@@ -7329,6 +7329,42 @@
         "kind": "implementation note",
         "session": "devin-400240f1edcf4082b7d50fd7e5aab7e9"
       }
+    },
+    {
+      "id": "v34-sprint-target-assessment-fix-01",
+      "revision": "v34 sprint reset and completed-state correction",
+      "title": "Sprint target reflects 150 applications and completed assessments read complete",
+      "area": "Home and Careers",
+      "status": "implemented; awaiting deployment",
+      "recorded_at": "2026-12-07",
+      "sourceRevision": {
+        "v34": "working tree after outreach snapshot correction"
+      },
+      "problem": "Assessment completed appeared as a red attention state even though it is finished. The sprint target still read 60 although Fahad reset the goal to 150, and the sprint clock needed a three-day shift after lost days.",
+      "research": [
+        {
+          "title": "NN/g visibility of system status",
+          "url": "https://www.nngroup.com/articles/visibility-system-status/"
+        }
+      ],
+      "research_rationale": "Status colour should match the underlying state: green for finished work, attention only when Fahad still needs to act. Sprint totals should preserve applications already submitted while the reset clock reflects the remaining sprint.",
+      "proposed_change": "Render Assessment completed with the submitted/green tone, raise the target to 150, shift the sprint start date in deployment configuration by three days, and count all submitted applications toward the target rather than discarding pre-reset submissions.",
+      "trade_off": "The compressed sprint chart starts at the reset date, while cumulative application count retains submissions from the lost days.",
+      "acceptance": "Home shows Sprint day 5 of 30 on 7 Dec, a 150-application target, 20 submitted applications counted, and Assessment completed uses the green completed tone. Careers uses the same target/count semantics where shown.",
+      "evidence": {
+        "gap": "Live post-deployment screenshots and DOM verification are held in session results rather than imported into this manifest."
+      },
+      "comparison_assets": [],
+      "supplemental_evidence": [],
+      "provenance": {
+        "confidence": "medium",
+        "source_session": "devin-400240f1edcf4082b7d50fd7e5aab7e9",
+        "production_implementation_verified": false
+      },
+      "source_record": {
+        "kind": "implementation note",
+        "session": "devin-400240f1edcf4082b7d50fd7e5aab7e9"
+      }
     }
   ],
   "verification_evidence": [
