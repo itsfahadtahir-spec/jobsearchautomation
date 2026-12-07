@@ -2917,25 +2917,6 @@ function enrichedHomeCard(entry) {
   const job = role?.employer_url || role?.listing_url;
   if (job) links.append(action("Job page", job, role.title));
   else if (entry.lane !== "community" && entry.lane !== "voice") links.append(el("span", "Job page not on file", "detail"));
-  const contacts = entry.person ? [entry.person] : role ? outreachContacts(role) : [];
-  for (const person of contacts) {
-    const profile = action(person.name + " on LinkedIn", person.url, person.name);
-    profile.addEventListener("click", () => saveEvent({ step: "profile_opened", profile: person.url }));
-    links.append(profile);
-    if (payload.contacts.some((contact) => contact.url === person.url && !contact.inactive)) {
-      const sent = el("button", contactJourney(person).request ? "Sent ✓" : "Sent", "button sent-button");
-      sent.type = "button";
-      sent.disabled = Boolean(contactJourney(person).request) || historyEvents === null;
-      sent.setAttribute("aria-label", "Record LinkedIn request sent to " + person.name);
-      sent.addEventListener("click", async () => {
-        sent.disabled = true;
-        if (await saveEvent({ step: "outreach_status", profile: person.url, status: "sent", method: "connection_request" })) {
-          document.dispatchEvent(new Event("progress-saved"));
-        } else sent.disabled = false;
-      });
-      links.append(sent);
-    }
-  }
   const proof = proofLinkFor(entry);
   if (proof) links.append(proof);
   if (role) {
@@ -3151,7 +3132,9 @@ function doneSection() {
       at: event.at,
       label: ((payload.workspace?.voice || []).find((post) => post.id === event.draft_id)?.title || "LinkedIn Voice post") + " · " + statusName(event.decision),
     }));
-  const doneTodos = [...todoDone.values(), ...voiceDone].sort((a, b) => (b.at || "").localeCompare(a.at || ""));
+  const doneTodos = [...todoDone.values(), ...voiceDone]
+    .filter((todo) => !(todo.key || "").startsWith("person:"))
+    .sort((a, b) => (b.at || "").localeCompare(a.at || ""));
   if (doneTodos.length) {
     const list = el("div", "", "done-todo-list");
     for (const todo of doneTodos.slice(0, 5)) {
