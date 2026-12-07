@@ -1200,3 +1200,6 @@ body {
 .workspace-links { padding-right:250px; }
 .workspace-tools .needs-count { margin-inline-start:0; }
 .workspace-tools .bar-menu > summary, .workspace-tools .back-link { background:rgba(255,255,255,.88); border-radius:999px; }
+/* Fahad removed the secondary workspace tools entirely. */
+.workspace-tools { display:none; }
+.workspace-links { padding-right:0; }
