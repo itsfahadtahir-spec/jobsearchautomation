@@ -7221,6 +7221,42 @@
         "kind": "implementation note",
         "session": "devin-400240f1edcf4082b7d50fd7e5aab7e9"
       }
+    },
+    {
+      "id": "v32-live-button-fixes-01",
+      "revision": "v32 deployment replies view",
+      "title": "Live verification fixes button state feedback",
+      "area": "Home and LinkedIn Voice",
+      "status": "implemented; deployed pending verification",
+      "recorded_at": "2026-12-07",
+      "sourceRevision": {
+        "v32": "working tree before deployment commit"
+      },
+      "problem": "Live button verification found two state-feedback defects: Home search filters filtered results but did not update their pressed state, and Voice enabled Posted only after a reload following approval.",
+      "research": [
+        {
+          "title": "Visibility of system status",
+          "url": "https://www.nngroup.com/articles/ten-usability-heuristics/"
+        }
+      ],
+      "research_rationale": "A control must show the state it just changed immediately, especially when the next action depends on it.",
+      "proposed_change": "Update Home filter chip pressed state in place and enable Voice Posted immediately after a successful approval.",
+      "trade_off": "This keeps the existing append-only state model and does not change the approved layout.",
+      "acceptance": "Needs me shows pressed immediately after click; Approve enables Posted without a reload, and Posted saves the publication date.",
+      "evidence": {
+        "gap": "Live verification evidence is held in session results rather than imported into this manifest."
+      },
+      "comparison_assets": [],
+      "supplemental_evidence": [],
+      "provenance": {
+        "confidence": "medium",
+        "source_session": "devin-400240f1edcf4082b7d50fd7e5aab7e9",
+        "production_implementation_verified": false
+      },
+      "source_record": {
+        "kind": "implementation note",
+        "session": "devin-400240f1edcf4082b7d50fd7e5aab7e9"
+      }
     }
   ],
   "verification_evidence": [

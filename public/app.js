@@ -3382,10 +3382,14 @@ function homeContactSearch() {
   for (const [value, labelText] of [["all", "All"], ["needs", "Needs me"], ["waiting", "Waiting"], ["closed", "Closed"]]) {
     const button = el("button", labelText, "button filter-chip");
     button.type = "button";
+    button.dataset.filter = value;
     button.setAttribute("aria-pressed", String((viewState.home.contactFilter || "all") === value));
     button.addEventListener("click", () => {
       viewState.home.contactFilter = value;
       rememberView();
+      for (const chip of filters.querySelectorAll("button")) {
+        chip.setAttribute("aria-pressed", String(chip.dataset.filter === value));
+      }
       update();
     });
     filters.append(button);
@@ -4334,6 +4338,7 @@ function voiceReviewControls(proposal, review) {
     showRequest(voiceReviews.get(proposal.id));
     approve.disabled = !proposal.approval_ready || values.decision === "approved";
     approve.textContent = values.decision === "approved" ? "Approved" : "Approve";
+    postButton.disabled = historyEvents === null || values.decision !== "approved" || Boolean(voicePosted.get(proposal.id));
     skip.disabled = saveRequest.disabled = false;
     held.change = [];
     held.how = [];
