@@ -878,14 +878,14 @@ class TrackerTest(unittest.TestCase):
 
     def test_outreach_saves_one_explicit_status_per_profile_without_erasing_history(self):
         profile = "https://www.linkedin.com/in/example"
-        for status in ("sent", "no_reply", "replied", "not_started"):
+        for status in ("sent", "message_sent", "no_reply", "replied", "not_started"):
             response, _, _ = self.request("/api/progress", "POST", {
                 "step": "outreach_status", "profile": profile, "status": status,
             })
             self.assertEqual(response, "200 OK")
         _, _, body = self.request("/api/progress")
         events = json.loads(body)
-        self.assertEqual([event["status"] for event in events], ["sent", "no_reply", "replied", "not_started"])
+        self.assertEqual([event["status"] for event in events], ["sent", "message_sent", "no_reply", "replied", "not_started"])
         for profile, value in ((profile, "accepted"), ("https://www.linkedin.com/in/unknown", "sent"), (profile, [])):
             response, _, _ = self.request("/api/progress", "POST", {
                 "step": "outreach_status", "profile": profile, "status": value,

@@ -10,7 +10,7 @@ from uuid import uuid4
 
 ROLE_STEPS = {"easy_apply", "message_sent", "reply_received", "follow_up_due", "referral_received"}
 CONTACT_STEPS = {"request_sent", "accepted", "declined", "no_response"}
-OUTREACH_STATUSES = {"not_started", "sent", "no_reply", "replied"}
+OUTREACH_STATUSES = {"not_started", "sent", "message_sent", "no_reply", "replied"}
 VOICE_CHANGES = ("Words", "Picture", "Reel", "Hook", "Length")
 VOICE_DIRECTIONS = ("Warmer", "More direct", "Shorter", "Fewer numbers", "Less text on the picture", "More visual", "Different opening")
 

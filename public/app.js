@@ -54,7 +54,7 @@ const steps = {
   reply_received: "Reply received", follow_up_due: "Follow-up due",
   referral_received: "Referral received",
 };
-const outreachStatuses = { not_started: "Not started", sent: "Sent", no_reply: "No reply", replied: "Replied" };
+const outreachStatuses = { not_started: "Not started", sent: "Sent", message_sent: "Message sent", no_reply: "No reply", replied: "Replied" };
 const legacyOutreachStatus = { request_sent: "sent", message_sent: "sent", no_response: "no_reply", reply_received: "replied" };
 
 const viewState = {
@@ -1423,12 +1423,12 @@ function outreachChart() {
 }
 
 function outreachHero(rows) {
-  const section = el("section", "", "home-section careers-hero outreach-hero");
+  const section = el("section", "", "home-section careers-hero outreach-hero outreach-pipeline-hero");
   const journeys = rows.map((person) => contactJourney(person));
   const heading = el("div", "", "careers-heading-row");
   const copy = el("div");
-  copy.append(el("p", "Outreach", "eyebrow"), el("h3", "People, replies and follow-ups"),
-    el("p", "Company first, with each person nested under the employer they can help with.", "detail"));
+  copy.append(el("p", "Outreach", "eyebrow"), el("h3", "People pipeline"),
+    el("p", "Every person, grouped by the exact next move: request, pending, accepted, message or email.", "detail"));
   const side = el("div", "", "careers-hero-side outreach-hero-side");
   const portrait = el("img");
   portrait.src = "/fahad-portrait.webp";
@@ -1440,12 +1440,16 @@ function outreachHero(rows) {
   side.append(portrait, bot, el("span", waiting + " people need Fahad next", "careers-celebration outreach-celebration"));
   heading.append(copy, side);
   section.append(heading);
-  const metrics = el("div", "", "career-metrics outreach-metrics");
+  const counts = Object.fromEntries(outreachPipeline.map(([key]) => [key, 0]));
+  for (const journey of journeys) counts[outreachBucketFor(journey)]++;
+  const metrics = el("div", "", "career-metrics outreach-metrics outreach-pipeline-metrics");
   const values = [
     [rows.length, "people tracked"],
-    [outreachCountSummary(journeys).requests, "requests sent"],
-    [outreachCountSummary(journeys).accepted, "accepted"],
-    [outreachCountSummary(journeys).replies, "replied"],
+    [counts.request, "to request"],
+    [counts.pending, "pending"],
+    [counts.accepted, "accepted"],
+    [counts.message, "message sent"],
+    [counts.email, "email needed"],
   ];
   for (const [value, label] of values) {
     const item = el("div", "", "career-metric");
@@ -1453,22 +1457,9 @@ function outreachHero(rows) {
     metrics.append(item);
   }
   section.append(metrics);
-  const chips = el("div", "", "career-stage-ribbon outreach-state-ribbon");
-  const states = ["Request sent", "Accepted", "Message due", "Follow-up due", "Switch to email", "Emailed", "Replied"];
-  for (const state of states) {
-    const count = journeys.filter((journey) => journey.state === state).length;
-    if (count) chips.append(el("span", state + " " + count, "career-stage-chip outreach-state-chip"));
-  }
-  const reached = rows.filter((person) => contactJourney(person).request || contactJourney(person).accepted || contactJourney(person).emailed).length;
-  const firstOpen = rows.find((person) => { const journey = contactJourney(person); return !(journey.request || journey.accepted); })?.company || "the first company";
-  const personal = el("p", "Good day, Fahad — " + reached + " of " + rows.length + " people reached. Start with " + firstOpen + ".", "outreach-personal-line");
-  const progress = el("div", "", "outreach-progress");
-  progress.setAttribute("role", "img");
-  progress.setAttribute("aria-label", reached + " of " + rows.length + " people reached");
-  const fill = el("span");
-  fill.style.width = Math.max(2, rows.length ? reached / rows.length * 100 : 0) + "%";
-  progress.append(fill);
-  section.append(personal, progress, chips, outreachChart());
+  const firstOpen = rows.find((person) => outreachBucketFor(contactJourney(person)) === "request");
+  const personal = el("p", "Good day, Fahad — start with " + (firstOpen ? firstOpen.name + " at " + firstOpen.company : "the first waiting person") + ". The full pipeline is below; nobody is hidden behind company lookup.", "outreach-personal-line");
+  section.append(personal);
   return section;
 }
 
@@ -1479,22 +1470,61 @@ function outreachCopyButton(label, text, container) {
   return button;
 }
 
+function focusOutreachPersonAfterSave(profile) {
+  render();
+  const card = document.querySelector(`[data-person-card="${CSS.escape(profile)}"]`);
+  if (card) {
+    card.focus({ preventScroll: true });
+    card.scrollIntoView({ block: "center" });
+  }
+}
+
 function sharedPersonActions(person, journey, row, options = {}) {
   const links = el("div", "", "inline-links outreach-actions shared-person-actions");
   if (person.url) {
     const linkedin = action("LinkedIn", person.url, person.name);
     linkedin.addEventListener("click", () => saveEvent({ step: "profile_opened", profile: person.url }));
     links.append(linkedin);
-    const sent = el("button", journey.request ? "Sent ✓" : "Sent", "button sent-button");
+    const requestDone = Boolean(journey.request || journey.accepted);
+    const sent = el("button", requestDone ? "Request sent ✓" : "Request sent", "button sent-button");
     sent.type = "button";
-    sent.disabled = Boolean(journey.request) || historyEvents === null;
+    sent.disabled = requestDone || historyEvents === null;
+    sent.setAttribute("aria-label", "Record LinkedIn connection request sent to " + person.name);
     sent.addEventListener("click", async () => {
       sent.disabled = true;
-      if (await saveEvent({ step: "outreach_status", profile: person.url, status: "sent", method: "connection_request" })) document.dispatchEvent(new Event("progress-saved"));
-      else sent.disabled = false;
+      sent.textContent = "Saving…";
+      if (await saveEvent({ step: "outreach_status", profile: person.url, status: "sent", method: "connection_request" })) {
+        focusOutreachPersonAfterSave(person.url);
+      } else {
+        sent.disabled = false;
+        sent.textContent = "Request sent";
+      }
     });
     links.append(sent);
-    if (options.email !== false) links.append(openContactLink(person, "Email options", "outreach-email-" + person.url, true));
+    if (journey.accepted && !journey.message) {
+      const messageSent = el("button", "Message sent", "button message-sent-button");
+      messageSent.type = "button";
+      messageSent.disabled = historyEvents === null;
+      messageSent.setAttribute("aria-label", "Record LinkedIn message sent to " + person.name);
+      messageSent.addEventListener("click", async () => {
+        messageSent.disabled = true;
+        messageSent.textContent = "Saving…";
+        if (await saveEvent({ step: "outreach_status", profile: person.url, status: "message_sent" })) {
+          focusOutreachPersonAfterSave(person.url);
+        } else {
+          messageSent.disabled = false;
+          messageSent.textContent = "Message sent";
+        }
+      });
+      links.append(messageSent);
+    }
+    if (journey.message) links.append(el("span", "Message sent ✓", "tag submitted"));
+    if (options.email !== false) {
+      const emailLabel = journey.state === "Switch to email" ? "Add work email" : "Email options";
+      const emailLink = openContactLink(person, emailLabel, "outreach-email-" + person.url, true);
+      if (journey.state === "Switch to email") emailLink.classList.add("email-needed-action");
+      links.append(emailLink);
+    }
   }
   if (options.copyNote) links.append(outreachCopyButton("Copy note", options.copyNote, row));
   if (options.copyMessage) links.append(outreachCopyButton("Copy message", options.copyMessage, row));
@@ -1559,63 +1589,91 @@ function outreachCompanyCard(company, people, grouped) {
   return card;
 }
 
+function outreachBucketFor(journey) {
+  if (journey.reply || journey.emailReply) return "replied";
+  if (journey.state === "Switch to email") return "email";
+  if (journey.message || journey.emailed) return "message";
+  if (journey.accepted) return "accepted";
+  if (journey.request) return "pending";
+  return "request";
+}
+
+const outreachPipeline = [
+  ["request", "To request", "Send the first LinkedIn connection request."],
+  ["pending", "Request sent / pending", "Waiting for LinkedIn acceptance."],
+  ["accepted", "Accepted", "Accepted; send the prepared LinkedIn message."],
+  ["message", "Message sent", "Message or email is out; watch for a reply or follow up."],
+  ["email", "Email needed", "LinkedIn has not moved; Fahad needs to confirm a work email himself."],
+  ["replied", "Replied", "People who responded and are now real connections."],
+];
+
+function outreachPersonCard(person, related) {
+  const journey = contactJourney(person);
+  const bucket = outreachBucketFor(journey);
+  const card = el("article", "", "pipeline-person-card pipeline-" + bucket);
+  card.tabIndex = -1;
+  card.dataset.personCard = person.url;
+  const head = el("div", "", "pipeline-person-head");
+  const identity = el("div", "", "pipeline-person-identity");
+  identity.append(personAvatar(person));
+  const copy = el("div", "", "pipeline-person-copy");
+  const name = el("button", person.name, "role-title-button");
+  name.type = "button";
+  name.addEventListener("click", () => goTo("people", {}, "", name, person.url));
+  copy.append(name, el("p", [(person.title || "Contact").split(";")[0], person.company].filter(Boolean).join(" · "), "detail"));
+  identity.append(copy);
+  const stateLabel = outreachPipeline.find(([key]) => key === bucket)?.[1] || journey.state;
+  head.append(identity, el("span", stateLabel, "tag " + (bucket === "email" || bucket === "request" ? "attention" : bucket === "pending" ? "check" : "submitted")));
+  card.append(head);
+  const roles = related.map(([role]) => role.title).filter(Boolean);
+  card.append(el("p", roles.length ? roles.join(" · ") : "Role not on file", "detail pipeline-role-line"));
+  const facts = el("div", "", "pipeline-facts");
+  if (journey.request) facts.append(el("span", "Request " + activityTime(journey.request.at)));
+  if (journey.accepted) facts.append(el("span", "Accepted " + activityTime(journey.accepted.accepted_at)));
+  if (journey.message) facts.append(el("span", "Message " + activityTime(journey.message.at)));
+  if (journey.emailed) facts.append(el("span", "Email sent"));
+  if (journey.emailReply || journey.reply) facts.append(el("span", "Reply received"));
+  if (!facts.childElementCount) facts.append(el("span", "Nothing sent yet"));
+  card.append(facts);
+  if (journey.todo) card.append(el("p", journey.todo, "next-step"));
+  else if (bucket === "pending") card.append(el("p", "Waiting for acceptance. If nothing moves, email becomes the next route.", "next-step"));
+  const shared = related.map(([, draft]) => draft).find((draft) => draft.connection_note || draft.linkedin_message);
+  card.append(sharedPersonActions(person, journey, card, {
+    copyNote: shared?.connection_note,
+    copyMessage: shared?.linkedin_message,
+  }));
+  return card;
+}
+
 function renderOutreachOverview(rows, sections, grouped) {
   const page = el("div", "", "careers-page outreach-page");
   page.append(outreachHero(rows));
   if (sections.length) page.append(...sections);
-  const needing = rows.filter((person) => contactJourney(person).todo).slice(0, 4);
-  if (needing.length) {
-    const section = homeSection("Needs you", "The next outreach actions waiting on Fahad.");
-    const grid = el("div", "", "outreach-needed-grid");
-    for (const person of needing) {
-      const related = grouped.get(JSON.stringify([person.url, person.company.toLowerCase()])) || [];
-      const card = el("article", "", "outreach-needed-card");
-      card.append(companyMark(person.company), outreachPersonRow(person, related));
-      grid.append(card);
-    }
-    section.append(grid);
-    page.append(section);
-  }
-  const good = rows.filter((person) => contactJourney(person).state === "Replied").slice(0, 4);
-  const goodSection = homeSection("Good connections", "People who responded and are worth featuring, thanking and nurturing.");
-  if (good.length) {
-    const grid = el("div", "", "outreach-needed-grid");
-    for (const person of good) {
-      const related = grouped.get(JSON.stringify([person.url, person.company.toLowerCase()])) || [];
-      const card = el("article", "", "outreach-needed-card good-connection-card");
-      card.append(companyMark(person.company), outreachPersonRow(person, related));
-      grid.append(card);
-    }
-    goodSection.append(grid);
-  } else {
-    goodSection.append(el("p", "No relationships have formed yet. When someone responds, they will be celebrated here with the next thank-you or follow-up note.", "detail"));
-  }
-  page.append(goodSection);
-  const directory = homeSection("Outreach by company", "Collapsed company rows keep the scan clean; expand one for drafts, links and next actions.");
-  const companies = new Map();
+  const buckets = Object.fromEntries(outreachPipeline.map(([key]) => [key, []]));
   for (const person of rows) {
-    const company = person.company || "Company not on file";
-    if (!companies.has(company)) companies.set(company, []);
-    companies.get(company).push(person);
+    buckets[outreachBucketFor(contactJourney(person))].push(person);
   }
-  const sorted = [...companies.entries()].sort((a, b) => {
-    const waiting = (people) => people.filter((person) => contactJourney(person).todo).length;
-    return waiting(b[1]) - waiting(a[1]) || a[0].localeCompare(b[0]);
-  });
-  const companyGrid = el("div", "", "outreach-company-grid");
-  for (const [company, people] of sorted.slice(0, 6)) companyGrid.append(outreachCompanyCard(company, people, grouped));
-  directory.append(companyGrid);
-  if (sorted.length > 6) {
-    const rest = el("details", "", "see-all-done outreach-see-all");
-    rememberDisclosure(rest, "outreach-companies");
-    rest.append(el("summary", "See all " + sorted.length + " companies"));
-    const restGrid = el("div", "", "outreach-company-grid");
-    for (const [company, people] of sorted.slice(6)) restGrid.append(outreachCompanyCard(company, people, grouped));
-    rest.append(restGrid);
-    directory.append(rest);
+  const pipeline = el("div", "", "outreach-pipeline");
+  for (const [key, label, detail] of outreachPipeline) {
+    const people = buckets[key].sort((a, b) => (a.company || "").localeCompare(b.company || "") || a.name.localeCompare(b.name));
+    const section = el("section", "", "sprint-box outreach-pipeline-section pipeline-section-" + key);
+    const heading = el("div", "", "pipeline-section-heading");
+    heading.append(el("h3", label), el("span", people.length + (people.length === 1 ? " person" : " people"), "pipeline-count"));
+    section.append(heading, el("p", detail, "detail"));
+    if (people.length) {
+      const grid = el("div", "", "outreach-pipeline-grid");
+      for (const person of people) {
+        const related = grouped.get(JSON.stringify([person.url, person.company.toLowerCase()])) || [];
+        grid.append(outreachPersonCard(person, related));
+      }
+      section.append(grid);
+    } else {
+      section.append(el("p", "Nobody is in this stage right now.", "empty pipeline-empty"));
+    }
+    pipeline.append(section);
   }
-  if (!rows.length) directory.append(el("p", "No people match this filter.", "empty"));
-  page.append(directory);
+  if (!rows.length) pipeline.append(el("p", "No people match this filter.", "empty"));
+  page.append(pipeline);
   byId("records").replaceChildren(page);
 }
 
@@ -2721,10 +2779,11 @@ function latestPersonEvent(profile, matcher) {
 function contactJourney(person) {
   const accepted = (payload.linkedin_acceptances || []).find((row) => row.linkedin_url === person.url) || null;
   const opened = latestPersonEvent(person.url, (event) => event.step === "profile_opened");
-  const request = outreachStatusesByProfile.get(person.url)?.method === "connection_request"
-    ? outreachStatusesByProfile.get(person.url)
+  const explicitStatus = outreachStatusesByProfile.get(person.url);
+  const request = explicitStatus?.status === "not_started" ? null
+    : explicitStatus?.method === "connection_request" ? explicitStatus
     : latestPersonEvent(person.url, (event) => event.step === "request_sent" || event.method === "connection_request");
-  const message = latestPersonEvent(person.url, (event) => ["message_sent", "sent"].includes(event.step) && event.checked !== false);
+  const message = latestPersonEvent(person.url, (event) => (["message_sent", "sent"].includes(event.step) || event.status === "message_sent") && event.checked !== false);
   const reply = latestPersonEvent(person.url, (event) => ["reply_received", "replied"].includes(event.step) || event.status === "replied");
   const ageDays = (at) => at ? Math.floor((Date.now() - Date.parse(at)) / 86400000) : 0;
   const emailEventsFor = emailOutreachSnapshot?.contacts?.find((contact) => contact.linkedin_url === person.url)?.events || [];

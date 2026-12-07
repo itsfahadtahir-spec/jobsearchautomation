@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "package_revision": "v3-selection-v29-followup-handoff",
-  "selected_concept": "B \u00b7 Bot lanes",
+  "selected_concept": "B · Bot lanes",
   "production_modified_by_this_lab": false,
   "implementer": "Job Hunter",
   "release_owner": "Chief of Staff",
@@ -14,14 +14,14 @@
       "area": "Careers / cross-bot",
       "status": "superseded_proposal",
       "recorded_on": "2026-12-01",
-      "problem": "The supplied newer Overview leads with Day 5 of 30 and 5 applied. Its 30-day activity log is collapsed. A first-screen view of dated bot intentions and yesterday\u2019s outcomes is not shown.",
+      "problem": "The supplied newer Overview leads with Day 5 of 30 and 5 applied. Its 30-day activity log is collapsed. A first-screen view of dated bot intentions and yesterday’s outcomes is not shown.",
       "research": [
         {
-          "title": "NN/g \u00b7 Visibility of system status",
+          "title": "NN/g · Visibility of system status",
           "url": "https://www.nngroup.com/articles/visibility-system-status/"
         },
         {
-          "title": "NN/g \u00b7 Status trackers and progress updates",
+          "title": "NN/g · Status trackers and progress updates",
           "url": "https://www.nngroup.com/articles/status-tracker-progress-update/"
         }
       ],
@@ -77,11 +77,11 @@
       "problem": "The supplied Outreach capture places a long email-contact disclosure list above the named LinkedIn contacts. Next action, last touch, and due date are not an aligned first-screen queue.",
       "research": [
         {
-          "title": "NN/g \u00b7 Data tables: four major user tasks",
+          "title": "NN/g · Data tables: four major user tasks",
           "url": "https://www.nngroup.com/articles/data-tables/"
         },
         {
-          "title": "NN/g \u00b7 Progressive disclosure",
+          "title": "NN/g · Progressive disclosure",
           "url": "https://www.nngroup.com/articles/progressive-disclosure/"
         }
       ],
@@ -130,18 +130,18 @@
     {
       "id": "gathering",
       "revision": "v1",
-      "title": "Show the next event\u2019s open decisions",
+      "title": "Show the next event’s open decisions",
       "area": "Community",
       "status": "superseded_proposal",
       "recorded_on": "2026-12-01",
       "problem": "The supplied Community landing page is a navigation hub: Season pass, Lineup & ideas, Venues & partners, City & Dubai research. No upcoming event or decision is visible on that landing screen.",
       "research": [
         {
-          "title": "NN/g \u00b7 Visibility of system status",
+          "title": "NN/g · Visibility of system status",
           "url": "https://www.nngroup.com/articles/visibility-system-status/"
         },
         {
-          "title": "NN/g \u00b7 Progressive disclosure",
+          "title": "NN/g · Progressive disclosure",
           "url": "https://www.nngroup.com/articles/progressive-disclosure/"
         }
       ],
@@ -197,17 +197,17 @@
       "problem": "The supplied Voice home offers Proposed content and Published log, but the current draft and requested decision require navigation. This is a discoverability opportunity, not proof that the draft detail is missing.",
       "research": [
         {
-          "title": "NN/g \u00b7 Progressive disclosure",
+          "title": "NN/g · Progressive disclosure",
           "url": "https://www.nngroup.com/articles/progressive-disclosure/"
         },
         {
-          "title": "NN/g \u00b7 Visibility of system status",
+          "title": "NN/g · Visibility of system status",
           "url": "https://www.nngroup.com/articles/visibility-system-status/"
         }
       ],
       "research_rationale": "Original research-backed proposal; preserve the linked principles alongside the problem, change and trade-off. This is not measured improvement.",
       "proposed_change": "Show one reviewable draft, an editable local version, a clear revision brief, and publication provenance. Keep proposed, approved, author-published, and measured separate.",
-      "trade_off": "Do not reduce authorship to an approval click. Preserve the author\u2019s edits and revision history; no automatic publishing.",
+      "trade_off": "Do not reduce authorship to an approval click. Preserve the author’s edits and revision history; no automatic publishing.",
       "acceptance": "Edit a draft, save locally with feedback, and find the prior text. A saved or approved proposal must never appear as a published post.",
       "evidence": {
         "before": [
@@ -254,14 +254,14 @@
       "area": "Careers / cross-bot",
       "status": "proposed_not_released",
       "recorded_on": "2026-12-01",
-      "problem": "The v27 Overview has separate human attention and Job Hunter follow-up queues, role-linked outreach, and receipt-aware detail. It still opens with sprint progress rather than a dated cross-bot plan; its 30-day activity log is collapsed. Yesterday\u2019s outcomes require deeper navigation.",
+      "problem": "The v27 Overview has separate human attention and Job Hunter follow-up queues, role-linked outreach, and receipt-aware detail. It still opens with sprint progress rather than a dated cross-bot plan; its 30-day activity log is collapsed. Yesterday’s outcomes require deeper navigation.",
       "research": [
         {
-          "title": "NN/g \u00b7 Visibility of system status",
+          "title": "NN/g · Visibility of system status",
           "url": "https://www.nngroup.com/articles/visibility-system-status/"
         },
         {
-          "title": "NN/g \u00b7 Status trackers and progress updates",
+          "title": "NN/g · Status trackers and progress updates",
           "url": "https://www.nngroup.com/articles/status-tracker-progress-update/"
         }
       ],
@@ -317,11 +317,11 @@
       "problem": "v27 already groups people by role or person and places draft access beside each contact. The landing view does not present a dated due-conversation queue with last touch, owner, and next decision aligned. This extends its useful role context rather than replacing it.",
       "research": [
         {
-          "title": "NN/g \u00b7 Data tables: four major user tasks",
+          "title": "NN/g · Data tables: four major user tasks",
           "url": "https://www.nngroup.com/articles/data-tables/"
         },
         {
-          "title": "NN/g \u00b7 Progressive disclosure",
+          "title": "NN/g · Progressive disclosure",
           "url": "https://www.nngroup.com/articles/progressive-disclosure/"
         }
       ],
@@ -370,18 +370,18 @@
     {
       "id": "gathering",
       "revision": "v2",
-      "title": "Show the next event\u2019s open decisions",
+      "title": "Show the next event’s open decisions",
       "area": "Community",
       "status": "proposed_not_released",
       "recorded_on": "2026-12-01",
-      "problem": "The v27 Community landing page exposes four specialist views and an upcoming-event summary. Its first screen does not name the event\u2019s next open decision or responsible person. Existing planning views remain valuable and are not assumed absent.",
+      "problem": "The v27 Community landing page exposes four specialist views and an upcoming-event summary. Its first screen does not name the event’s next open decision or responsible person. Existing planning views remain valuable and are not assumed absent.",
       "research": [
         {
-          "title": "NN/g \u00b7 Visibility of system status",
+          "title": "NN/g · Visibility of system status",
           "url": "https://www.nngroup.com/articles/visibility-system-status/"
         },
         {
-          "title": "NN/g \u00b7 Progressive disclosure",
+          "title": "NN/g · Progressive disclosure",
           "url": "https://www.nngroup.com/articles/progressive-disclosure/"
         }
       ],
@@ -437,17 +437,17 @@
       "problem": "The v27 Voice home offers Proposed content and Published log, but the current draft and requested decision require navigation. Deeper review tools already exist. A dated slot with No final copy still exposes Approve, and a saved private-handoff request starts from a Send label. Those labels should match actual eligibility and delivery.",
       "research": [
         {
-          "title": "NN/g \u00b7 Progressive disclosure",
+          "title": "NN/g · Progressive disclosure",
           "url": "https://www.nngroup.com/articles/progressive-disclosure/"
         },
         {
-          "title": "NN/g \u00b7 Visibility of system status",
+          "title": "NN/g · Visibility of system status",
           "url": "https://www.nngroup.com/articles/visibility-system-status/"
         }
       ],
       "research_rationale": "Original research-backed proposal; preserve the linked principles alongside the problem, change and trade-off. This is not measured improvement.",
       "proposed_change": "Show one reviewable draft, an editable local version, a clear revision brief, and publication provenance. Keep proposed, approved, author-published, and measured separate. Name local saves honestly; planning slots without final copy are not publishable drafts.",
-      "trade_off": "Do not reduce authorship to an approval click. Preserve the author\u2019s edits and revision history; no automatic publishing.",
+      "trade_off": "Do not reduce authorship to an approval click. Preserve the author’s edits and revision history; no automatic publishing.",
       "acceptance": "Edit a draft, save locally with feedback, and find the prior text. A saved or approved proposal must never appear as published. A planning slot cannot be approved as content; a local request reads Saved, not Sent, until delivery is confirmed.",
       "evidence": {
         "before": [
@@ -490,35 +490,35 @@
     {
       "id": "fahad-b-2026-12-01",
       "revision": "v3",
-      "title": "B \u00b7 Bot lanes selected by Fahad",
+      "title": "B · Bot lanes selected by Fahad",
       "area": "Cross-bot timeline",
       "status": "selected_direction_additions_queued",
       "recorded_at": "2026-12-01T13:21:00+04:00",
       "problem": "Three structures were available; the earlier design recommendation was A, not a user decision. The three-day shortcut also does not provide access to every sprint date, and cards need the requested company, job and person context.",
       "research": [
         {
-          "title": "NN/g \u00b7 Visibility of system status",
+          "title": "NN/g · Visibility of system status",
           "url": "https://www.nngroup.com/articles/visibility-system-status/"
         },
         {
-          "title": "NN/g \u00b7 Data tables: four major user tasks",
+          "title": "NN/g · Data tables: four major user tasks",
           "url": "https://www.nngroup.com/articles/data-tables/"
         },
         {
-          "title": "NN/g \u00b7 Progressive disclosure",
+          "title": "NN/g · Progressive disclosure",
           "url": "https://www.nngroup.com/articles/progressive-disclosure/"
         }
       ],
-      "research_rationale": "This records Fahad\u2019s choice, relayed by Chief of Staff through UX Lead. No additional personal rationale was supplied. Owner grouping supports workload scanning; the research explains the design trade-offs, not why Fahad chose it or a measured benefit.",
-      "proposed_change": "Use B \u00b7 Bot lanes as the selected direction. Job Hunter is to add a date picker for any sprint day, plus company logo, company name, job page link and the person\u2019s LinkedIn on every card in the 2 December build.",
+      "research_rationale": "This records Fahad’s choice, relayed by Chief of Staff through UX Lead. No additional personal rationale was supplied. Owner grouping supports workload scanning; the research explains the design trade-offs, not why Fahad chose it or a measured benefit.",
+      "proposed_change": "Use B · Bot lanes as the selected direction. Job Hunter is to add a date picker for any sprint day, plus company logo, company name, job page link and the person’s LinkedIn on every card in the 2 December build.",
       "trade_off": "Cross-bot chronology takes more comparison in lanes. Keep real timestamps and clear day context. Extra identity/link fields must remain readable on mobile; never invent missing logos, people or destinations.",
-      "acceptance": "Select past, present and future sprint dates and show that date\u2019s actual plan/outcomes, or an explicit empty state. Check every card for all four identity/link fields; missing data must be explicit, never fabricated. Keep plan, receipt-confirmed, self-reported and failed states distinct.",
+      "acceptance": "Select past, present and future sprint dates and show that date’s actual plan/outcomes, or an explicit empty state. Check every card for all four identity/link fields; missing data must be explicit, never fabricated. Keep plan, receipt-confirmed, self-reported and failed states distinct.",
       "requirements": [
         "A date picker for any sprint day, not only Yesterday / Today / Tomorrow.",
         "Company logo on every card.",
         "Company name on every card.",
         "Job page link on every card.",
-        "The person\u2019s LinkedIn on every card."
+        "The person’s LinkedIn on every card."
       ],
       "build_target": "2026-12-02",
       "evidence": {
@@ -550,13 +550,13 @@
         ]
       },
       "provenance": {
-        "relay": "Fahad \u2192 Chief of Staff \u2192 UX Lead",
+        "relay": "Fahad → Chief of Staff → UX Lead",
         "source_event": "event-01a230e9150079c4a06690dd94bd4c72",
         "time_meaning": "Relay received/recorded time, not the unknown instant Fahad made the choice",
         "actual_personal_rationale_supplied": false,
         "production_implementation_verified": false
       },
-      "implementation_boundary": "Only the lab\u2019s decision record and default concept are updated here. The sprint date picker, enriched cards and real portal page remain queued for Job Hunter; no production implementation or release is verified."
+      "implementation_boundary": "Only the lab’s decision record and default concept are updated here. The sprint date picker, enriched cards and real portal page remain queued for Job Hunter; no production implementation or release is verified."
     },
     {
       "id": "portal-hidden-design-log",
@@ -565,21 +565,21 @@
       "area": "Portal / Workspace details",
       "status": "requested_not_implemented",
       "recorded_at": "2026-12-01T13:22:00+04:00",
-      "problem": "A change trail only inside the separate lab does not meet Fahad\u2019s request for a hidden page inside his actual portal.",
+      "problem": "A change trail only inside the separate lab does not meet Fahad’s request for a hidden page inside his actual portal.",
       "research": [
         {
-          "title": "NN/g \u00b7 Progressive disclosure",
+          "title": "NN/g · Progressive disclosure",
           "url": "https://www.nngroup.com/articles/progressive-disclosure/"
         },
         {
-          "title": "NN/g \u00b7 Visibility of system status",
+          "title": "NN/g · Visibility of system status",
           "url": "https://www.nngroup.com/articles/visibility-system-status/"
         }
       ],
       "research_rationale": "Progressive disclosure keeps detailed history away from primary work while making the evidence, rationale and state inspectable in the same product. The portal location is an explicit owner correction, not an inferred research result.",
       "proposed_change": "The hidden Design change log must live inside the real portal, not only in this lab. Job Hunter implements it; Chief of Staff owns release. A tucked-away navigation location is not an authorization boundary. Import all revisions and original proof files from this package; retain superseded history.",
       "trade_off": "A tucked-away page must remain discoverable through Workspace details; hidden navigation must not bypass the existing portal authorization. Preserve provenance instead of showing every old finding as current.",
-      "acceptance": "From inside the real portal, open the hidden history page and inspect every entry\u2019s problem, research, change, trade-off, before/after proof, provenance and state. Preserve v1/v2/v3 revisions. Append a real implementation/release reference and authenticated after capture when built.",
+      "acceptance": "From inside the real portal, open the hidden history page and inspect every entry’s problem, research, change, trade-off, before/after proof, provenance and state. Preserve v1/v2/v3 revisions. Append a real implementation/release reference and authenticated after capture when built.",
       "evidence": {
         "before": [
           {
@@ -598,7 +598,7 @@
         "gap": "No real portal after screenshot exists: the page is queued for Job Hunter. Do not relabel a lab screenshot as a production after."
       },
       "provenance": {
-        "relay": "Fahad \u2192 Chief of Staff \u2192 UX Lead",
+        "relay": "Fahad → Chief of Staff → UX Lead",
         "source_event": "event-01a230e98dfd7726888e281c11df0397",
         "production_implementation_verified": false
       },
@@ -652,9 +652,9 @@
               "viewport": 1440,
               "small": [],
               "clipped": [
-                "Fahad\u2019s Workspace"
+                "Fahad’s Workspace"
               ],
-              "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
+              "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
               "pngWidth": 1440,
               "pngHeight": 1544,
               "sourceRevision": "bf71475226832ee56ff0960952d7ecba02b338c2",
@@ -684,9 +684,9 @@
               "viewport": 1440,
               "small": [],
               "clipped": [
-                "Fahad\u2019s Workspace"
+                "Fahad’s Workspace"
               ],
-              "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
+              "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
               "pngWidth": 1440,
               "pngHeight": 1544,
               "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -724,9 +724,9 @@
                   "viewport": 1440,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
-                  "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
+                  "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
                   "pngWidth": 1440,
                   "pngHeight": 1544,
                   "sourceRevision": "bf71475226832ee56ff0960952d7ecba02b338c2",
@@ -754,9 +754,9 @@
                   "viewport": 1440,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
-                  "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
+                  "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
                   "pngWidth": 1440,
                   "pngHeight": 1544,
                   "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -787,9 +787,9 @@
                   "viewport": 390,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
-                  "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
+                  "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
                   "pngWidth": 390,
                   "pngHeight": 2201,
                   "sourceRevision": "bf71475226832ee56ff0960952d7ecba02b338c2",
@@ -817,9 +817,9 @@
                   "viewport": 390,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
-                  "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
+                  "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
                   "pngWidth": 390,
                   "pngHeight": 2201,
                   "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -850,9 +850,9 @@
                   "viewport": 320,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
-                  "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
+                  "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
                   "pngWidth": 320,
                   "pngHeight": 2419,
                   "sourceRevision": "bf71475226832ee56ff0960952d7ecba02b338c2",
@@ -880,9 +880,9 @@
                   "viewport": 320,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
-                  "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
+                  "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
                   "pngWidth": 320,
                   "pngHeight": 2419,
                   "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -915,9 +915,9 @@
             "viewport": 1440,
             "small": [],
             "clipped": [
-              "Fahad\u2019s Workspace"
+              "Fahad’s Workspace"
             ],
-            "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
+            "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
             "pngWidth": 1440,
             "pngHeight": 1544,
             "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -945,9 +945,9 @@
             "viewport": 390,
             "small": [],
             "clipped": [
-              "Fahad\u2019s Workspace"
+              "Fahad’s Workspace"
             ],
-            "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
+            "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
             "pngWidth": 390,
             "pngHeight": 2201,
             "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -975,9 +975,9 @@
             "viewport": 320,
             "small": [],
             "clipped": [
-              "Fahad\u2019s Workspace"
+              "Fahad’s Workspace"
             ],
-            "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
+            "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
             "pngWidth": 320,
             "pngHeight": 2419,
             "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -1136,7 +1136,7 @@
               "viewport": 1440,
               "small": [],
               "clipped": [
-                "Fahad\u2019s Workspace"
+                "Fahad’s Workspace"
               ],
               "focus": "",
               "pngWidth": 1440,
@@ -1168,7 +1168,7 @@
               "viewport": 1440,
               "small": [],
               "clipped": [
-                "Fahad\u2019s Workspace"
+                "Fahad’s Workspace"
               ],
               "focus": "",
               "pngWidth": 1440,
@@ -1208,7 +1208,7 @@
                   "viewport": 1440,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "",
                   "pngWidth": 1440,
@@ -1238,7 +1238,7 @@
                   "viewport": 1440,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "",
                   "pngWidth": 1440,
@@ -1271,7 +1271,7 @@
                   "viewport": 390,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "",
                   "pngWidth": 390,
@@ -1301,7 +1301,7 @@
                   "viewport": 390,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "",
                   "pngWidth": 390,
@@ -1334,7 +1334,7 @@
                   "viewport": 320,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "",
                   "pngWidth": 320,
@@ -1364,7 +1364,7 @@
                   "viewport": 320,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "",
                   "pngWidth": 320,
@@ -1404,7 +1404,7 @@
                   "viewport": 1440,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace",
+                    "Fahad’s Workspace",
                     "Search the current view"
                   ],
                   "focus": "People & outreach",
@@ -1435,7 +1435,7 @@
                   "viewport": 1440,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace",
+                    "Fahad’s Workspace",
                     "Search the current view"
                   ],
                   "focus": "People & outreach",
@@ -1469,7 +1469,7 @@
                   "viewport": 390,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace",
+                    "Fahad’s Workspace",
                     "Search the current view"
                   ],
                   "focus": "People & outreach",
@@ -1500,7 +1500,7 @@
                   "viewport": 390,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace",
+                    "Fahad’s Workspace",
                     "Search the current view"
                   ],
                   "focus": "People & outreach",
@@ -1534,7 +1534,7 @@
                   "viewport": 320,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace",
+                    "Fahad’s Workspace",
                     "Search the current view"
                   ],
                   "focus": "People & outreach",
@@ -1565,7 +1565,7 @@
                   "viewport": 320,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace",
+                    "Fahad’s Workspace",
                     "Search the current view"
                   ],
                   "focus": "People & outreach",
@@ -1606,7 +1606,7 @@
                   "viewport": 1440,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "People & outreach",
                   "pngWidth": 1440,
@@ -1636,9 +1636,9 @@
                   "viewport": 1440,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
-                  "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+                  "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
                   "pngWidth": 1440,
                   "pngHeight": 900,
                   "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -1669,7 +1669,7 @@
                   "viewport": 390,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "People & outreach",
                   "pngWidth": 390,
@@ -1699,9 +1699,9 @@
                   "viewport": 390,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
-                  "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+                  "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
                   "pngWidth": 390,
                   "pngHeight": 1209,
                   "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -1732,7 +1732,7 @@
                   "viewport": 320,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "People & outreach",
                   "pngWidth": 320,
@@ -1762,9 +1762,9 @@
                   "viewport": 320,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
-                  "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+                  "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
                   "pngWidth": 320,
                   "pngHeight": 1304,
                   "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -1797,7 +1797,7 @@
             "viewport": 1440,
             "small": [],
             "clipped": [
-              "Fahad\u2019s Workspace"
+              "Fahad’s Workspace"
             ],
             "focus": "Reach by email",
             "pngWidth": 1440,
@@ -1827,7 +1827,7 @@
             "viewport": 390,
             "small": [],
             "clipped": [
-              "Fahad\u2019s Workspace"
+              "Fahad’s Workspace"
             ],
             "focus": "Reach by email",
             "pngWidth": 390,
@@ -1857,7 +1857,7 @@
             "viewport": 320,
             "small": [],
             "clipped": [
-              "Fahad\u2019s Workspace"
+              "Fahad’s Workspace"
             ],
             "focus": "Reach by email",
             "pngWidth": 320,
@@ -2073,7 +2073,7 @@
                 ]
               ],
               "clipped": [
-                "Fahad\u2019s Workspace"
+                "Fahad’s Workspace"
               ],
               "focus": "Applied roles",
               "pngWidth": 1440,
@@ -2111,9 +2111,9 @@
                 ]
               ],
               "clipped": [
-                "Fahad\u2019s Workspace"
+                "Fahad’s Workspace"
               ],
-              "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+              "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
               "pngWidth": 1440,
               "pngHeight": 900,
               "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -2157,7 +2157,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "Applied roles",
                   "pngWidth": 1440,
@@ -2193,9 +2193,9 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
-                  "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+                  "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
                   "pngWidth": 1440,
                   "pngHeight": 900,
                   "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -2232,7 +2232,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "Applied roles",
                   "pngWidth": 390,
@@ -2268,9 +2268,9 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
-                  "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+                  "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
                   "pngWidth": 390,
                   "pngHeight": 900,
                   "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -2307,7 +2307,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "Applied roles",
                   "pngWidth": 320,
@@ -2343,9 +2343,9 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
-                  "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+                  "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
                   "pngWidth": 320,
                   "pngHeight": 900,
                   "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -2389,7 +2389,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "Applied roles",
                   "pngWidth": 1440,
@@ -2425,9 +2425,9 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
-                  "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+                  "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
                   "pngWidth": 1440,
                   "pngHeight": 900,
                   "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -2464,7 +2464,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "Applied roles",
                   "pngWidth": 390,
@@ -2500,9 +2500,9 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
-                  "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+                  "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
                   "pngWidth": 390,
                   "pngHeight": 900,
                   "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -2539,7 +2539,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "Applied roles",
                   "pngWidth": 320,
@@ -2575,9 +2575,9 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
-                  "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+                  "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
                   "pngWidth": 320,
                   "pngHeight": 900,
                   "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -2621,7 +2621,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "1 outreach draft",
                   "pngWidth": 1440,
@@ -2657,7 +2657,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "1 outreach draft",
                   "pngWidth": 1440,
@@ -2696,7 +2696,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "1 outreach draft",
                   "pngWidth": 390,
@@ -2732,7 +2732,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "1 outreach draft",
                   "pngWidth": 390,
@@ -2771,7 +2771,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "1 outreach draft",
                   "pngWidth": 320,
@@ -2807,7 +2807,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "1 outreach draft",
                   "pngWidth": 320,
@@ -2853,7 +2853,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace",
+                    "Fahad’s Workspace",
                     "Search the current view"
                   ],
                   "focus": "Audit & outreach",
@@ -2890,7 +2890,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace",
+                    "Fahad’s Workspace",
                     "Search the current view"
                   ],
                   "focus": "Audit & outreach",
@@ -2930,7 +2930,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace",
+                    "Fahad’s Workspace",
                     "Search the current view",
                     "Role & company\nApplication route\nStatus\nPosted\nFit\nListing"
                   ],
@@ -2968,7 +2968,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace",
+                    "Fahad’s Workspace",
                     "Search the current view",
                     "Role & company\nApplication route\nStatus\nPosted\nFit\nListing"
                   ],
@@ -3009,7 +3009,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace",
+                    "Fahad’s Workspace",
                     "Search the current view",
                     "Role & company\nApplication route\nStatus\nPosted\nFit\nListing"
                   ],
@@ -3047,7 +3047,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace",
+                    "Fahad’s Workspace",
                     "Search the current view",
                     "Role & company\nApplication route\nStatus\nPosted\nFit\nListing"
                   ],
@@ -3095,7 +3095,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace",
+                    "Fahad’s Workspace",
                     "Search the current view"
                   ],
                   "focus": "Audit & outreach",
@@ -3132,7 +3132,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace",
+                    "Fahad’s Workspace",
                     "Search the current view"
                   ],
                   "focus": "Audit & outreach",
@@ -3172,7 +3172,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace",
+                    "Fahad’s Workspace",
                     "Search the current view",
                     "Role & company\nApplication route\nStatus\nPosted\nFit\nListing"
                   ],
@@ -3210,7 +3210,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace",
+                    "Fahad’s Workspace",
                     "Search the current view",
                     "Role & company\nApplication route\nStatus\nPosted\nFit\nListing"
                   ],
@@ -3251,7 +3251,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace",
+                    "Fahad’s Workspace",
                     "Search the current view",
                     "Role & company\nApplication route\nStatus\nPosted\nFit\nListing"
                   ],
@@ -3289,7 +3289,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace",
+                    "Fahad’s Workspace",
                     "Search the current view",
                     "Role & company\nApplication route\nStatus\nPosted\nFit\nListing"
                   ],
@@ -3337,7 +3337,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "Email draft",
                   "pngWidth": 1440,
@@ -3373,7 +3373,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "1 outreach draft",
                   "pngWidth": 1440,
@@ -3412,7 +3412,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "Email draft",
                   "pngWidth": 390,
@@ -3448,7 +3448,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "1 outreach draft",
                   "pngWidth": 390,
@@ -3487,7 +3487,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "Email draft",
                   "pngWidth": 320,
@@ -3523,7 +3523,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "1 outreach draft",
                   "pngWidth": 320,
@@ -3569,7 +3569,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "Email draft",
                   "pngWidth": 1440,
@@ -3605,7 +3605,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "Applied roles",
                   "pngWidth": 1440,
@@ -3644,7 +3644,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "Email draft",
                   "pngWidth": 390,
@@ -3680,7 +3680,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "Applied roles",
                   "pngWidth": 390,
@@ -3719,7 +3719,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "Email draft",
                   "pngWidth": 379,
@@ -3755,7 +3755,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "Applied roles",
                   "pngWidth": 320,
@@ -3801,7 +3801,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace",
+                    "Fahad’s Workspace",
                     "Search the current view"
                   ],
                   "focus": "Email draft",
@@ -3838,7 +3838,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace",
+                    "Fahad’s Workspace",
                     "Search the current view"
                   ],
                   "focus": "Audit & outreach",
@@ -3878,7 +3878,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace",
+                    "Fahad’s Workspace",
                     "Search the current view",
                     "Role & company\nApplication route\nStatus\nPosted\nFit\nListing"
                   ],
@@ -3916,7 +3916,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace",
+                    "Fahad’s Workspace",
                     "Search the current view",
                     "Role & company\nApplication route\nStatus\nPosted\nFit\nListing"
                   ],
@@ -3957,7 +3957,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace",
+                    "Fahad’s Workspace",
                     "Search the current view",
                     "Role & company\nApplication route\nStatus\nPosted\nFit\nListing"
                   ],
@@ -3995,7 +3995,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace",
+                    "Fahad’s Workspace",
                     "Search the current view",
                     "Role & company\nApplication route\nStatus\nPosted\nFit\nListing"
                   ],
@@ -4043,7 +4043,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace",
+                    "Fahad’s Workspace",
                     "Search the current view"
                   ],
                   "focus": "Email draft",
@@ -4080,7 +4080,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace",
+                    "Fahad’s Workspace",
                     "Search the current view"
                   ],
                   "focus": "Audit & outreach",
@@ -4120,7 +4120,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace",
+                    "Fahad’s Workspace",
                     "Search the current view",
                     "Role & company\nApplication route\nStatus\nPosted\nFit\nListing"
                   ],
@@ -4158,7 +4158,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace",
+                    "Fahad’s Workspace",
                     "Search the current view",
                     "Role & company\nApplication route\nStatus\nPosted\nFit\nListing"
                   ],
@@ -4199,7 +4199,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace",
+                    "Fahad’s Workspace",
                     "Search the current view",
                     "Role & company\nApplication route\nStatus\nPosted\nFit\nListing"
                   ],
@@ -4237,7 +4237,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace",
+                    "Fahad’s Workspace",
                     "Search the current view",
                     "Role & company\nApplication route\nStatus\nPosted\nFit\nListing"
                   ],
@@ -4556,7 +4556,7 @@
         }
       ],
       "research_rationale": "Auditor-linked rationale: Prevent errors and match real-world states; Communicate edge-state hierarchy. Read alongside the entry-specific problem, change and trade-off; no measured usability gain is claimed.",
-      "proposed_change": "Keep v29's planning-only and missing-caption labels and server checks. Invalid approval returned HTTP 400; a valid captioned draft still became Approved \u00b7 not published.",
+      "proposed_change": "Keep v29's planning-only and missing-caption labels and server checks. Invalid approval returned HTTP 400; a valid captioned draft still became Approved · not published.",
       "trade_off": "Incomplete items remain available to review or skip; those controls must not be confused with approval or publishing.",
       "acceptance": "A slot or whitespace-only caption has no Approve action and the backend refuses it. An eligible draft approves without publication, and the detail URL survives reload.",
       "evidence": {
@@ -4582,9 +4582,9 @@
               "viewport": 1440,
               "small": [],
               "clipped": [
-                "Fahad\u2019s Workspace"
+                "Fahad’s Workspace"
               ],
-              "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+              "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
               "pngWidth": 1440,
               "pngHeight": 900,
               "sourceRevision": "bf71475226832ee56ff0960952d7ecba02b338c2",
@@ -4614,9 +4614,9 @@
               "viewport": 1440,
               "small": [],
               "clipped": [
-                "Fahad\u2019s Workspace"
+                "Fahad’s Workspace"
               ],
-              "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+              "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
               "pngWidth": 1440,
               "pngHeight": 900,
               "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -4654,9 +4654,9 @@
                   "viewport": 1440,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
-                  "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+                  "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
                   "pngWidth": 1440,
                   "pngHeight": 900,
                   "sourceRevision": "bf71475226832ee56ff0960952d7ecba02b338c2",
@@ -4684,9 +4684,9 @@
                   "viewport": 1440,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
-                  "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+                  "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
                   "pngWidth": 1440,
                   "pngHeight": 900,
                   "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -4717,9 +4717,9 @@
                   "viewport": 390,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
-                  "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+                  "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
                   "pngWidth": 390,
                   "pngHeight": 900,
                   "sourceRevision": "bf71475226832ee56ff0960952d7ecba02b338c2",
@@ -4747,9 +4747,9 @@
                   "viewport": 390,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
-                  "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+                  "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
                   "pngWidth": 390,
                   "pngHeight": 900,
                   "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -4780,9 +4780,9 @@
                   "viewport": 320,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
-                  "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+                  "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
                   "pngWidth": 320,
                   "pngHeight": 900,
                   "sourceRevision": "bf71475226832ee56ff0960952d7ecba02b338c2",
@@ -4810,9 +4810,9 @@
                   "viewport": 320,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
-                  "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+                  "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
                   "pngWidth": 320,
                   "pngHeight": 900,
                   "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -4850,9 +4850,9 @@
                   "viewport": 1440,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
-                  "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+                  "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
                   "pngWidth": 1440,
                   "pngHeight": 900,
                   "sourceRevision": "bf71475226832ee56ff0960952d7ecba02b338c2",
@@ -4880,9 +4880,9 @@
                   "viewport": 1440,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
-                  "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+                  "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
                   "pngWidth": 1440,
                   "pngHeight": 900,
                   "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -4913,9 +4913,9 @@
                   "viewport": 390,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
-                  "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+                  "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
                   "pngWidth": 390,
                   "pngHeight": 900,
                   "sourceRevision": "bf71475226832ee56ff0960952d7ecba02b338c2",
@@ -4943,9 +4943,9 @@
                   "viewport": 390,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
-                  "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+                  "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
                   "pngWidth": 390,
                   "pngHeight": 900,
                   "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -4976,9 +4976,9 @@
                   "viewport": 320,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
-                  "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+                  "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
                   "pngWidth": 320,
                   "pngHeight": 900,
                   "sourceRevision": "bf71475226832ee56ff0960952d7ecba02b338c2",
@@ -5006,9 +5006,9 @@
                   "viewport": 320,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
-                  "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+                  "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
                   "pngWidth": 320,
                   "pngHeight": 900,
                   "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -5046,7 +5046,7 @@
                   "viewport": 1440,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "Change it",
                   "pngWidth": 1440,
@@ -5076,7 +5076,7 @@
                   "viewport": 1440,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "Change it",
                   "pngWidth": 1440,
@@ -5109,7 +5109,7 @@
                   "viewport": 390,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "Change it",
                   "pngWidth": 390,
@@ -5139,7 +5139,7 @@
                   "viewport": 390,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "Change it",
                   "pngWidth": 390,
@@ -5172,7 +5172,7 @@
                   "viewport": 320,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "Change it",
                   "pngWidth": 320,
@@ -5202,7 +5202,7 @@
                   "viewport": 320,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "Change it",
                   "pngWidth": 320,
@@ -5242,7 +5242,7 @@
                   "viewport": 1440,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "Proposed content",
                   "pngWidth": 1440,
@@ -5272,7 +5272,7 @@
                   "viewport": 1440,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "Proposed content",
                   "pngWidth": 1440,
@@ -5305,7 +5305,7 @@
                   "viewport": 390,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "Proposed content",
                   "pngWidth": 390,
@@ -5335,7 +5335,7 @@
                   "viewport": 390,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "Proposed content",
                   "pngWidth": 390,
@@ -5368,7 +5368,7 @@
                   "viewport": 320,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "Proposed content",
                   "pngWidth": 320,
@@ -5398,7 +5398,7 @@
                   "viewport": 320,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "Proposed content",
                   "pngWidth": 320,
@@ -5446,7 +5446,7 @@
           "v29": "ba5a2925429eeb617316d5b8e9f387bfc409e245"
         },
         "problem": "v27 offered approval on a planning slot and a blank-caption post, and the local API accepted both (HTTP 200). This did not publish either item.",
-        "change": "Keep v29's planning-only and missing-caption labels and server checks. Invalid approval returned HTTP 400; a valid captioned draft still became Approved \u00b7 not published.",
+        "change": "Keep v29's planning-only and missing-caption labels and server checks. Invalid approval returned HTTP 400; a valid captioned draft still became Approved · not published.",
         "tradeoff": "Incomplete items remain available to review or skip; those controls must not be confused with approval or publishing.",
         "acceptance": "A slot or whitespace-only caption has no Approve action and the backend refuses it. An eligible draft approves without publication, and the detail URL survives reload.",
         "research": [
@@ -5583,7 +5583,7 @@
         "v27": "bf71475226832ee56ff0960952d7ecba02b338c2",
         "v29": "ba5a2925429eeb617316d5b8e9f387bfc409e245"
       },
-      "problem": "v27 used Send and Saved \u00b7 Awaiting private handoff even when the relay was off. The label implied a step the local system could not take.",
+      "problem": "v27 used Send and Saved · Awaiting private handoff even when the relay was off. The label implied a step the local system could not take.",
       "research": [
         {
           "title": "Visibility of system status",
@@ -5595,7 +5595,7 @@
         }
       ],
       "research_rationale": "Auditor-linked rationale: Visibility of system status; Name the action and preserve state distinctions. Read alongside the entry-specific problem, change and trade-off; no measured usability gain is claimed.",
-      "proposed_change": "Keep Save change request and Saved \u00b7 Not forwarded with relay off; distinguish awaiting private handoff and forwarded to Job Hunter for relay.",
+      "proposed_change": "Keep Save change request and Saved · Not forwarded with relay off; distinguish awaiting private handoff and forwarded to Job Hunter for relay.",
       "trade_off": "Accurate messaging is longer than Send. Forwarded must never be reported as delivered to the final recipient or published.",
       "acceptance": "With relay off, a real local save says not forwarded. With the relay flag and no event, the UI shows waiting; only a matched forwarded event yields the forwarded label. Reload retains the request. No external relay is required for this proof.",
       "evidence": {
@@ -5621,7 +5621,7 @@
               "viewport": 1440,
               "small": [],
               "clipped": [
-                "Fahad\u2019s Workspace"
+                "Fahad’s Workspace"
               ],
               "focus": "Change it",
               "pngWidth": 1440,
@@ -5653,7 +5653,7 @@
               "viewport": 1440,
               "small": [],
               "clipped": [
-                "Fahad\u2019s Workspace"
+                "Fahad’s Workspace"
               ],
               "focus": "Change it",
               "pngWidth": 1440,
@@ -5693,7 +5693,7 @@
                   "viewport": 1440,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "Change it",
                   "pngWidth": 1440,
@@ -5723,7 +5723,7 @@
                   "viewport": 1440,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "Change it",
                   "pngWidth": 1440,
@@ -5756,7 +5756,7 @@
                   "viewport": 390,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "Change it",
                   "pngWidth": 390,
@@ -5786,7 +5786,7 @@
                   "viewport": 390,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "Change it",
                   "pngWidth": 390,
@@ -5819,7 +5819,7 @@
                   "viewport": 320,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "Change it",
                   "pngWidth": 320,
@@ -5849,7 +5849,7 @@
                   "viewport": 320,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "Change it",
                   "pngWidth": 320,
@@ -5889,9 +5889,9 @@
                   "viewport": 1440,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
-                  "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+                  "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
                   "pngWidth": 1440,
                   "pngHeight": 900,
                   "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -5919,9 +5919,9 @@
                   "viewport": 1440,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
-                  "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+                  "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
                   "pngWidth": 1440,
                   "pngHeight": 900,
                   "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -5952,9 +5952,9 @@
                   "viewport": 390,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
-                  "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+                  "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
                   "pngWidth": 390,
                   "pngHeight": 900,
                   "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -5982,9 +5982,9 @@
                   "viewport": 390,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
-                  "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+                  "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
                   "pngWidth": 390,
                   "pngHeight": 900,
                   "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -6015,9 +6015,9 @@
                   "viewport": 320,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
-                  "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+                  "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
                   "pngWidth": 320,
                   "pngHeight": 901,
                   "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -6045,9 +6045,9 @@
                   "viewport": 320,
                   "small": [],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
-                  "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+                  "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
                   "pngWidth": 320,
                   "pngHeight": 901,
                   "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -6092,8 +6092,8 @@
           "v27": "bf71475226832ee56ff0960952d7ecba02b338c2",
           "v29": "ba5a2925429eeb617316d5b8e9f387bfc409e245"
         },
-        "problem": "v27 used Send and Saved \u00b7 Awaiting private handoff even when the relay was off. The label implied a step the local system could not take.",
-        "change": "Keep Save change request and Saved \u00b7 Not forwarded with relay off; distinguish awaiting private handoff and forwarded to Job Hunter for relay.",
+        "problem": "v27 used Send and Saved · Awaiting private handoff even when the relay was off. The label implied a step the local system could not take.",
+        "change": "Keep Save change request and Saved · Not forwarded with relay off; distinguish awaiting private handoff and forwarded to Job Hunter for relay.",
         "tradeoff": "Accurate messaging is longer than Send. Forwarded must never be reported as delivered to the final recipient or published.",
         "acceptance": "With relay off, a real local save says not forwarded. With the relay flag and no event, the UI shows waiting; only a matched forwarded event yields the forwarded label. Reload retains the request. No external relay is required for this proof.",
         "research": [
@@ -6289,7 +6289,7 @@
                 ]
               ],
               "clipped": [
-                "Fahad\u2019s Workspace"
+                "Fahad’s Workspace"
               ],
               "focus": "",
               "pngWidth": 1440,
@@ -6382,7 +6382,7 @@
                 ]
               ],
               "clipped": [
-                "Fahad\u2019s Workspace"
+                "Fahad’s Workspace"
               ],
               "focus": "",
               "pngWidth": 1440,
@@ -6483,7 +6483,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "",
                   "pngWidth": 1440,
@@ -6574,7 +6574,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "",
                   "pngWidth": 1440,
@@ -6668,7 +6668,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "",
                   "pngWidth": 390,
@@ -6759,7 +6759,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "",
                   "pngWidth": 390,
@@ -6853,7 +6853,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "",
                   "pngWidth": 320,
@@ -6944,7 +6944,7 @@
                     ]
                   ],
                   "clipped": [
-                    "Fahad\u2019s Workspace"
+                    "Fahad’s Workspace"
                   ],
                   "focus": "",
                   "pngWidth": 320,
@@ -7080,7 +7080,7 @@
         }
       ],
       "research_rationale": "Operate-mode portal guidance: make the next decision visible, keep research and actions beside the object they affect, and avoid forcing Fahad to remember cross-page state.",
-      "proposed_change": "Build a personal overview with real series metrics, four planning paths, the next night, readiness, how the event was picked, people/follow-ups, the Community Host chat link, and a direct Community \u00d7 Voice handoff.",
+      "proposed_change": "Build a personal overview with real series metrics, four planning paths, the next night, readiness, how the event was picked, people/follow-ups, the Community Host chat link, and a direct Community × Voice handoff.",
       "trade_off": "The overview uses the approved card-based portal system and Geist even though a mechanical detector flags those shared patterns; they are deliberate design-system choices, while spacing, hierarchy and labels were tightened.",
       "acceptance": "At 1440px the landing page shows real planning counts, the next night and its rationale, the Plan with Community Host action, and links into season, lineup, logistics and research without exposing private data publicly.",
       "evidence": {
@@ -7365,6 +7365,42 @@
         "kind": "implementation note",
         "session": "devin-400240f1edcf4082b7d50fd7e5aab7e9"
       }
+    },
+    {
+      "id": "v35-outreach-people-pipeline-01",
+      "revision": "v35 outreach people pipeline",
+      "title": "Outreach shows every person in a dynamic status pipeline",
+      "area": "Outreach",
+      "status": "implemented; awaiting deployment",
+      "recorded_at": "2026-12-07",
+      "sourceRevision": {
+        "v35": "working tree after sprint reset correction"
+      },
+      "problem": "Outreach hid most people behind capped company rows, included an unwanted company lookup directory, and pressing Sent did not visibly move anyone. Fahad could not tell who needed a request, who was pending, who accepted, who needed email or who replied.",
+      "research": [
+        {
+          "title": "NN/g visibility of system status",
+          "url": "https://www.nngroup.com/articles/visibility-system-status/"
+        }
+      ],
+      "research_rationale": "A work queue must expose system state through the object itself: the person, the state, the next action and the immediate result of pressing the action.",
+      "proposed_change": "Replace the company-first overview with six explicit people-first groups: To request, Request sent / pending, Accepted, Message sent, Email needed and Replied. Show every matching person with role, latest facts, next step, LinkedIn, email and copy controls. Make Request sent and Message sent write persistent status events and rerender immediately.",
+      "trade_off": "The page is longer because all people are visible; that is intentional because hiding people was the core failure.",
+      "acceptance": "At 1440px, all active people render in exactly one pipeline group, company lookup is absent, section and card spacing follow the portal rhythm, clicking Request sent immediately moves the person and updates counts, and the state persists after reload. A not_started event returns the person to To request for controlled test cleanup.",
+      "evidence": {
+        "gap": "Live post-deployment click evidence is held in session results rather than imported into this manifest."
+      },
+      "comparison_assets": [],
+      "supplemental_evidence": [],
+      "provenance": {
+        "confidence": "medium",
+        "source_session": "devin-400240f1edcf4082b7d50fd7e5aab7e9",
+        "production_implementation_verified": false
+      },
+      "source_record": {
+        "kind": "implementation note",
+        "session": "devin-400240f1edcf4082b7d50fd7e5aab7e9"
+      }
     }
   ],
   "verification_evidence": [
@@ -7474,9 +7510,9 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
-        "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+        "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
         "pngWidth": 1440,
         "pngHeight": 900,
         "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -7504,7 +7540,7 @@
         "viewport": 1440,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "",
         "pngWidth": 1440,
@@ -7540,7 +7576,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace",
+          "Fahad’s Workspace",
           "Search the current view"
         ],
         "focus": "Audit & outreach",
@@ -7577,7 +7613,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "1 outreach draft",
         "pngWidth": 1440,
@@ -7613,7 +7649,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace",
+          "Fahad’s Workspace",
           "Search the current view"
         ],
         "focus": "Audit & outreach",
@@ -7705,7 +7741,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "",
         "pngWidth": 1440,
@@ -7741,9 +7777,9 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
-        "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+        "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
         "pngWidth": 320,
         "pngHeight": 900,
         "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -7771,7 +7807,7 @@
         "viewport": 320,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "",
         "pngWidth": 320,
@@ -7807,7 +7843,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace",
+          "Fahad’s Workspace",
           "Search the current view",
           "Role & company\nApplication route\nStatus\nPosted\nFit\nListing"
         ],
@@ -7845,7 +7881,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "1 outreach draft",
         "pngWidth": 320,
@@ -7881,7 +7917,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace",
+          "Fahad’s Workspace",
           "Search the current view",
           "Role & company\nApplication route\nStatus\nPosted\nFit\nListing"
         ],
@@ -7974,7 +8010,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "",
         "pngWidth": 320,
@@ -8010,9 +8046,9 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
-        "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+        "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
         "pngWidth": 390,
         "pngHeight": 900,
         "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -8040,7 +8076,7 @@
         "viewport": 390,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "",
         "pngWidth": 390,
@@ -8076,7 +8112,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace",
+          "Fahad’s Workspace",
           "Search the current view",
           "Role & company\nApplication route\nStatus\nPosted\nFit\nListing"
         ],
@@ -8114,7 +8150,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "1 outreach draft",
         "pngWidth": 390,
@@ -8150,7 +8186,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace",
+          "Fahad’s Workspace",
           "Search the current view",
           "Role & company\nApplication route\nStatus\nPosted\nFit\nListing"
         ],
@@ -8243,7 +8279,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "",
         "pngWidth": 390,
@@ -8279,9 +8315,9 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
-        "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+        "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
         "pngWidth": 1440,
         "pngHeight": 900,
         "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -8315,9 +8351,9 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
-        "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+        "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
         "pngWidth": 320,
         "pngHeight": 900,
         "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -8351,9 +8387,9 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
-        "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+        "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
         "pngWidth": 390,
         "pngHeight": 900,
         "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -8387,7 +8423,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "Email draft",
         "pngWidth": 1440,
@@ -8417,7 +8453,7 @@
         "viewport": 1440,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "People & outreach",
         "pngWidth": 1440,
@@ -8453,7 +8489,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace",
+          "Fahad’s Workspace",
           "Search the current view"
         ],
         "focus": "Email draft",
@@ -8490,7 +8526,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "Email draft",
         "pngWidth": 1440,
@@ -8520,7 +8556,7 @@
         "viewport": 1440,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace",
+          "Fahad’s Workspace",
           "Search the current view"
         ],
         "focus": "People & outreach",
@@ -8557,7 +8593,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace",
+          "Fahad’s Workspace",
           "Search the current view"
         ],
         "focus": "Email draft",
@@ -8588,9 +8624,9 @@
         "viewport": 1440,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
-        "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
+        "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
         "pngWidth": 1440,
         "pngHeight": 1544,
         "sourceRevision": "bf71475226832ee56ff0960952d7ecba02b338c2",
@@ -8618,7 +8654,7 @@
         "viewport": 1440,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "Change it",
         "pngWidth": 1440,
@@ -8648,9 +8684,9 @@
         "viewport": 1440,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
-        "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+        "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
         "pngWidth": 1440,
         "pngHeight": 900,
         "sourceRevision": "bf71475226832ee56ff0960952d7ecba02b338c2",
@@ -8678,7 +8714,7 @@
         "viewport": 1440,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "Proposed content",
         "pngWidth": 1440,
@@ -8769,7 +8805,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "",
         "pngWidth": 1440,
@@ -8799,7 +8835,7 @@
         "viewport": 1440,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "Change it",
         "pngWidth": 1440,
@@ -8829,9 +8865,9 @@
         "viewport": 1440,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
-        "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+        "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
         "pngWidth": 1440,
         "pngHeight": 900,
         "sourceRevision": "bf71475226832ee56ff0960952d7ecba02b338c2",
@@ -8865,7 +8901,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "Email draft",
         "pngWidth": 379,
@@ -8895,7 +8931,7 @@
         "viewport": 320,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "People & outreach",
         "pngWidth": 320,
@@ -8931,7 +8967,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace",
+          "Fahad’s Workspace",
           "Search the current view",
           "Role & company\nApplication route\nStatus\nPosted\nFit\nListing"
         ],
@@ -8969,7 +9005,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "Email draft",
         "pngWidth": 320,
@@ -8999,7 +9035,7 @@
         "viewport": 320,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace",
+          "Fahad’s Workspace",
           "Search the current view"
         ],
         "focus": "People & outreach",
@@ -9036,7 +9072,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace",
+          "Fahad’s Workspace",
           "Search the current view",
           "Role & company\nApplication route\nStatus\nPosted\nFit\nListing"
         ],
@@ -9068,9 +9104,9 @@
         "viewport": 320,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
-        "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
+        "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
         "pngWidth": 320,
         "pngHeight": 2419,
         "sourceRevision": "bf71475226832ee56ff0960952d7ecba02b338c2",
@@ -9098,7 +9134,7 @@
         "viewport": 320,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "Change it",
         "pngWidth": 320,
@@ -9128,9 +9164,9 @@
         "viewport": 320,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
-        "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+        "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
         "pngWidth": 320,
         "pngHeight": 900,
         "sourceRevision": "bf71475226832ee56ff0960952d7ecba02b338c2",
@@ -9158,7 +9194,7 @@
         "viewport": 320,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "Proposed content",
         "pngWidth": 320,
@@ -9249,7 +9285,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "",
         "pngWidth": 320,
@@ -9279,7 +9315,7 @@
         "viewport": 320,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "Change it",
         "pngWidth": 320,
@@ -9309,9 +9345,9 @@
         "viewport": 320,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
-        "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+        "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
         "pngWidth": 320,
         "pngHeight": 900,
         "sourceRevision": "bf71475226832ee56ff0960952d7ecba02b338c2",
@@ -9345,7 +9381,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "Email draft",
         "pngWidth": 390,
@@ -9375,7 +9411,7 @@
         "viewport": 390,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "People & outreach",
         "pngWidth": 390,
@@ -9411,7 +9447,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace",
+          "Fahad’s Workspace",
           "Search the current view",
           "Role & company\nApplication route\nStatus\nPosted\nFit\nListing"
         ],
@@ -9449,7 +9485,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "Email draft",
         "pngWidth": 390,
@@ -9479,7 +9515,7 @@
         "viewport": 390,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace",
+          "Fahad’s Workspace",
           "Search the current view"
         ],
         "focus": "People & outreach",
@@ -9516,7 +9552,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace",
+          "Fahad’s Workspace",
           "Search the current view",
           "Role & company\nApplication route\nStatus\nPosted\nFit\nListing"
         ],
@@ -9548,9 +9584,9 @@
         "viewport": 390,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
-        "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
+        "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
         "pngWidth": 390,
         "pngHeight": 2201,
         "sourceRevision": "bf71475226832ee56ff0960952d7ecba02b338c2",
@@ -9578,7 +9614,7 @@
         "viewport": 390,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "Change it",
         "pngWidth": 390,
@@ -9608,9 +9644,9 @@
         "viewport": 390,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
-        "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+        "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
         "pngWidth": 390,
         "pngHeight": 900,
         "sourceRevision": "bf71475226832ee56ff0960952d7ecba02b338c2",
@@ -9638,7 +9674,7 @@
         "viewport": 390,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "Proposed content",
         "pngWidth": 390,
@@ -9729,7 +9765,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "",
         "pngWidth": 390,
@@ -9759,7 +9795,7 @@
         "viewport": 390,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "Change it",
         "pngWidth": 390,
@@ -9789,9 +9825,9 @@
         "viewport": 390,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
-        "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+        "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
         "pngWidth": 390,
         "pngHeight": 900,
         "sourceRevision": "bf71475226832ee56ff0960952d7ecba02b338c2",
@@ -9825,7 +9861,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "Applied roles",
         "pngWidth": 1440,
@@ -9855,7 +9891,7 @@
         "viewport": 1440,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "",
         "pngWidth": 1440,
@@ -9885,7 +9921,7 @@
         "viewport": 1440,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "Reach by email",
         "pngWidth": 1440,
@@ -9915,9 +9951,9 @@
         "viewport": 1440,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
-        "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+        "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
         "pngWidth": 1440,
         "pngHeight": 900,
         "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -9951,7 +9987,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace",
+          "Fahad’s Workspace",
           "Search the current view"
         ],
         "focus": "Audit & outreach",
@@ -9988,7 +10024,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "1 outreach draft",
         "pngWidth": 1440,
@@ -10018,7 +10054,7 @@
         "viewport": 1440,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace",
+          "Fahad’s Workspace",
           "Search the current view"
         ],
         "focus": "People & outreach",
@@ -10055,7 +10091,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace",
+          "Fahad’s Workspace",
           "Search the current view"
         ],
         "focus": "Audit & outreach",
@@ -10086,9 +10122,9 @@
         "viewport": 1440,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
-        "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
+        "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
         "pngWidth": 1440,
         "pngHeight": 1544,
         "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -10116,9 +10152,9 @@
         "viewport": 1440,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
-        "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
+        "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
         "pngWidth": 1440,
         "pngHeight": 1544,
         "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -10146,7 +10182,7 @@
         "viewport": 1440,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "Change it",
         "pngWidth": 1440,
@@ -10176,9 +10212,9 @@
         "viewport": 1440,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
-        "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+        "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
         "pngWidth": 1440,
         "pngHeight": 900,
         "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -10206,7 +10242,7 @@
         "viewport": 1440,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "Proposed content",
         "pngWidth": 1440,
@@ -10297,7 +10333,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "",
         "pngWidth": 1440,
@@ -10327,9 +10363,9 @@
         "viewport": 1440,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
-        "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+        "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
         "pngWidth": 1440,
         "pngHeight": 900,
         "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -10357,9 +10393,9 @@
         "viewport": 1440,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
-        "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+        "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
         "pngWidth": 1440,
         "pngHeight": 900,
         "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -10387,7 +10423,7 @@
         "viewport": 1440,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "Change it",
         "pngWidth": 1440,
@@ -10417,9 +10453,9 @@
         "viewport": 1440,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
-        "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+        "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
         "pngWidth": 1440,
         "pngHeight": 900,
         "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -10453,7 +10489,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "Applied roles",
         "pngWidth": 320,
@@ -10483,7 +10519,7 @@
         "viewport": 320,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "",
         "pngWidth": 320,
@@ -10513,7 +10549,7 @@
         "viewport": 320,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "Reach by email",
         "pngWidth": 320,
@@ -10543,9 +10579,9 @@
         "viewport": 320,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
-        "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+        "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
         "pngWidth": 320,
         "pngHeight": 1304,
         "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -10579,7 +10615,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace",
+          "Fahad’s Workspace",
           "Search the current view",
           "Role & company\nApplication route\nStatus\nPosted\nFit\nListing"
         ],
@@ -10617,7 +10653,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "1 outreach draft",
         "pngWidth": 320,
@@ -10647,7 +10683,7 @@
         "viewport": 320,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace",
+          "Fahad’s Workspace",
           "Search the current view"
         ],
         "focus": "People & outreach",
@@ -10684,7 +10720,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace",
+          "Fahad’s Workspace",
           "Search the current view",
           "Role & company\nApplication route\nStatus\nPosted\nFit\nListing"
         ],
@@ -10716,9 +10752,9 @@
         "viewport": 320,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
-        "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
+        "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
         "pngWidth": 320,
         "pngHeight": 2419,
         "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -10746,9 +10782,9 @@
         "viewport": 320,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
-        "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
+        "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
         "pngWidth": 320,
         "pngHeight": 2419,
         "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -10776,7 +10812,7 @@
         "viewport": 320,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "Change it",
         "pngWidth": 320,
@@ -10806,9 +10842,9 @@
         "viewport": 320,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
-        "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+        "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
         "pngWidth": 320,
         "pngHeight": 900,
         "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -10836,7 +10872,7 @@
         "viewport": 320,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "Proposed content",
         "pngWidth": 320,
@@ -10927,7 +10963,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "",
         "pngWidth": 320,
@@ -10957,9 +10993,9 @@
         "viewport": 320,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
-        "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+        "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
         "pngWidth": 320,
         "pngHeight": 901,
         "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -10987,9 +11023,9 @@
         "viewport": 320,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
-        "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+        "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
         "pngWidth": 320,
         "pngHeight": 901,
         "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -11017,7 +11053,7 @@
         "viewport": 320,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "Change it",
         "pngWidth": 320,
@@ -11047,9 +11083,9 @@
         "viewport": 320,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
-        "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+        "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
         "pngWidth": 320,
         "pngHeight": 900,
         "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -11083,7 +11119,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "Applied roles",
         "pngWidth": 390,
@@ -11113,7 +11149,7 @@
         "viewport": 390,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "",
         "pngWidth": 390,
@@ -11143,7 +11179,7 @@
         "viewport": 390,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "Reach by email",
         "pngWidth": 390,
@@ -11173,9 +11209,9 @@
         "viewport": 390,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
-        "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+        "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
         "pngWidth": 390,
         "pngHeight": 1209,
         "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -11209,7 +11245,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace",
+          "Fahad’s Workspace",
           "Search the current view",
           "Role & company\nApplication route\nStatus\nPosted\nFit\nListing"
         ],
@@ -11247,7 +11283,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "1 outreach draft",
         "pngWidth": 390,
@@ -11277,7 +11313,7 @@
         "viewport": 390,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace",
+          "Fahad’s Workspace",
           "Search the current view"
         ],
         "focus": "People & outreach",
@@ -11314,7 +11350,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace",
+          "Fahad’s Workspace",
           "Search the current view",
           "Role & company\nApplication route\nStatus\nPosted\nFit\nListing"
         ],
@@ -11346,9 +11382,9 @@
         "viewport": 390,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
-        "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
+        "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
         "pngWidth": 390,
         "pngHeight": 2201,
         "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -11376,9 +11412,9 @@
         "viewport": 390,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
-        "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
+        "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\nCareer ",
         "pngWidth": 390,
         "pngHeight": 2201,
         "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -11406,7 +11442,7 @@
         "viewport": 390,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "Change it",
         "pngWidth": 390,
@@ -11436,9 +11472,9 @@
         "viewport": 390,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
-        "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+        "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
         "pngWidth": 390,
         "pngHeight": 900,
         "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -11466,7 +11502,7 @@
         "viewport": 390,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "Proposed content",
         "pngWidth": 390,
@@ -11557,7 +11593,7 @@
           ]
         ],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "",
         "pngWidth": 390,
@@ -11587,9 +11623,9 @@
         "viewport": 390,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
-        "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+        "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
         "pngWidth": 390,
         "pngHeight": 900,
         "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -11617,9 +11653,9 @@
         "viewport": 390,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
-        "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+        "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
         "pngWidth": 390,
         "pngHeight": 900,
         "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -11647,7 +11683,7 @@
         "viewport": 390,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
         "focus": "Change it",
         "pngWidth": 390,
@@ -11677,9 +11713,9 @@
         "viewport": 390,
         "small": [],
         "clipped": [
-          "Fahad\u2019s Workspace"
+          "Fahad’s Workspace"
         ],
-        "focus": "Skip to workspace\nFahad\u2019s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n\u2190 Back ",
+        "focus": "Skip to workspace\nFahad’s Workspace\nCareers\nOutreach\nCommunity\nLinkedIn Voice\n← Back ",
         "pngWidth": 390,
         "pngHeight": 900,
         "sourceRevision": "ba5a2925429eeb617316d5b8e9f387bfc409e245",
@@ -11688,7 +11724,7 @@
     }
   ],
   "snapshot_hashes": {
-    "current_app_js": "a186a9c927ed84cc45eb892d8825727dd5cdd0cc92420b3549611a2b3d2aaa8a",
+    "current_app_js": "93f870b4aeec0d2f4df371286d0a1f2561de8612e63342b0eaef7b9022b0d12f",
     "archived_v1_html": "61548853e3f8371487d8a062daaed46fb7413464c78ce5d825459c3a896ba2de"
   },
   "limitations": [
@@ -11696,7 +11732,7 @@
     "v1 screenshot-only findings are historical, not asserted to persist.",
     "Before/proposal datasets differ; comparisons are structural, not measured gains.",
     "Existing A comparison images remain A; B selection does not relabel them.",
-    "The sprint picker, identity/link fields and portal page await Job Hunter\u2019s build.",
+    "The sprint picker, identity/link fields and portal page await Job Hunter’s build.",
     "The append-only v29 auditor records keep their own status/revisions; historical v2 records are not relabeled.",
     "Resolved in v29 means observed in local release source, not authenticated production verification.",
     "Browser-only proposals and simulated relay display are not real draft preparation or delivery."

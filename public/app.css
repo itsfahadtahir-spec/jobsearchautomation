@@ -1235,3 +1235,38 @@ body {
 
 .home-outreach-stats .metric-bar { grid-template-columns:112px 1fr 40px; font-size:14px; }
 .home-outreach-stats .metric-bar span:nth-child(2) { height:16px; box-shadow:inset 0 0 0 1px rgba(111,86,14,.06); }
+
+/* Outreach pipeline correction: people-first groups with one spacing rhythm. */
+.outreach-page { gap:24px; }
+.outreach-pipeline-hero { margin-block:0; padding:22px 24px; overflow:hidden; }
+.outreach-pipeline-hero::before { display:none; }
+.outreach-pipeline-hero .careers-heading-row { align-items:center; }
+.outreach-pipeline-hero .outreach-portrait { width:58px; height:58px; }
+.outreach-pipeline-hero .outreach-bot { width:44px; height:44px; }
+.outreach-pipeline-metrics { grid-template-columns:repeat(6,minmax(0,1fr)); margin-top:16px; }
+.outreach-pipeline-metrics .career-metric { min-height:76px; padding:12px 13px; }
+.outreach-personal-line { margin:14px 0 0; }
+.outreach-pipeline { display:grid; gap:24px; }
+.outreach-pipeline-section { margin:0; padding:20px; }
+.pipeline-section-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; }
+.pipeline-section-heading h3 { margin:0; font-size:1.35rem; letter-spacing:-.02em; }
+.pipeline-count { flex:none; padding:6px 10px; border-radius:999px; background:var(--soft); color:var(--text-muted); font-size:12px; font-weight:750; }
+.pipeline-empty { margin:12px 0 0; }
+.outreach-pipeline-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; align-items:start; margin-top:14px; }
+.pipeline-person-card { display:grid; gap:9px; align-content:start; min-width:0; padding:15px; border:1px solid rgba(28,34,51,.08); border-radius:18px; background:rgba(255,255,255,.84); box-shadow:0 10px 24px -24px rgba(28,34,51,.18); }
+.pipeline-person-card:focus { outline:3px solid rgba(111,86,14,.24); outline-offset:2px; }
+.pipeline-person-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+.pipeline-person-identity { display:flex; align-items:center; gap:11px; min-width:0; }
+.pipeline-person-copy { min-width:0; display:grid; gap:2px; }
+.pipeline-person-copy .role-title-button { padding:0; text-align:left; font-size:1rem; line-height:1.3; }
+.pipeline-person-copy p, .pipeline-role-line { margin:0; }
+.pipeline-facts { display:flex; flex-wrap:wrap; gap:6px 10px; color:var(--text-muted); font-size:12px; }
+.pipeline-person-card .next-step { margin:0; }
+.pipeline-person-card .shared-person-actions { display:flex; flex-wrap:wrap; gap:7px; margin-top:2px; }
+.pipeline-person-card .shared-person-actions .button,
+.pipeline-person-card .shared-person-actions .action { min-height:38px; font-size:12px; }
+.pipeline-person-card .email-needed-action { border-color:rgba(176,82,42,.45); background:var(--urgent-soft); color:var(--urgent); }
+@media (max-width: 1100px) {
+  .outreach-pipeline-metrics { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .outreach-pipeline-grid { grid-template-columns:1fr; }
+}
