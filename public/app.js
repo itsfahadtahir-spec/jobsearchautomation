@@ -1443,9 +1443,9 @@ function outreachHero(rows) {
   const metrics = el("div", "", "career-metrics outreach-metrics");
   const values = [
     [rows.length, "people tracked"],
-    [journeys.filter((journey) => journey.request).length, "requests sent"],
-    [journeys.filter((journey) => journey.accepted).length, "accepted"],
-    [journeys.filter((journey) => journey.reply || journey.emailReply).length, "replied"],
+    [outreachCountSummary(journeys).requests, "requests sent"],
+    [outreachCountSummary(journeys).accepted, "accepted"],
+    [outreachCountSummary(journeys).replies, "replied"],
   ];
   for (const [value, label] of values) {
     const item = el("div", "", "career-metric");
@@ -1460,7 +1460,7 @@ function outreachHero(rows) {
     if (count) chips.append(el("span", state + " " + count, "career-stage-chip outreach-state-chip"));
   }
   const reached = rows.filter((person) => contactJourney(person).request || contactJourney(person).accepted || contactJourney(person).emailed).length;
-  const firstOpen = rows.find((person) => !contactJourney(person).request)?.company || "the first company";
+  const firstOpen = rows.find((person) => { const journey = contactJourney(person); return !(journey.request || journey.accepted); })?.company || "the first company";
   const personal = el("p", "Good day, Fahad — " + reached + " of " + rows.length + " people reached. Start with " + firstOpen + ".", "outreach-personal-line");
   const progress = el("div", "", "outreach-progress");
   progress.setAttribute("role", "img");
@@ -2793,6 +2793,15 @@ function ownerNeeds() {
   return { roles, people };
 }
 
+function outreachCountSummary(journeys) {
+  return {
+    requests: journeys.filter((journey) => journey.request || journey.accepted).length,
+    accepted: journeys.filter((journey) => journey.accepted).length,
+    replies: journeys.filter((journey) => journey.reply || journey.emailReply).length,
+    waiting: journeys.filter((journey) => journey.todo).length,
+  };
+}
+
 function chartBars(items, label) {
   const chart = el("div", "", "metric-bars");
   chart.setAttribute("role", "img");
@@ -2801,7 +2810,7 @@ function chartBars(items, label) {
   for (const [name, value] of items) {
     const row = el("div", "", "metric-bar");
     const fill = el("span");
-    fill.style.width = Math.max(6, value / max * 100) + "%";
+    fill.style.width = value ? Math.max(22, value / max * 100) + "%" : "0%";
     row.append(el("span", name), fill, el("strong", String(value)));
     chart.append(row);
   }
@@ -3169,10 +3178,7 @@ function voiceReviewTodoItems() {
 function homeOutreachStats() {
   const people = payload.contacts.filter((person) => !person.inactive);
   const journeys = people.map((person) => contactJourney(person));
-  const sent = journeys.filter((journey) => journey.request).length;
-  const accepted = journeys.filter((journey) => journey.accepted).length;
-  const replies = journeys.filter((journey) => journey.reply || journey.emailReply).length;
-  const waiting = journeys.filter((journey) => journey.todo).length;
+  const counts = outreachCountSummary(journeys);
   const wrap = el("div", "", "home-outreach-stats");
   const copy = el("div", "", "home-outreach-copy");
   copy.append(el("strong", "Outreach snapshot"), el("span", "Numbers only here; names and next actions live in Outreach.", "detail"));
@@ -3181,10 +3187,10 @@ function homeOutreachStats() {
   openOutreach.addEventListener("click", () => goTo("people", defaultViewState.people, "", openOutreach));
   copy.append(openOutreach);
   wrap.append(copy, chartBars([
-    ["Requests", sent],
-    ["Accepted", accepted],
-    ["Replies", replies],
-    ["Need action", waiting],
+    ["Requests sent", counts.requests],
+    ["Accepted", counts.accepted],
+    ["Replies", counts.replies],
+    ["Need action", counts.waiting],
   ], "Outreach funnel"));
   return wrap;
 }
