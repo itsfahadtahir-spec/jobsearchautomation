@@ -1,4 +1,12 @@
 @font-face {
+  font-family: "Geist";
+  src: url("/geist.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
   font-family: "Geist Mono";
   src: url("/geist-mono.woff2") format("woff2");
   font-weight: 400 600;
@@ -32,7 +40,7 @@
   --pill: 999px;
   --reading-width: 62ch;
   --shadow: 0 1px 2px rgba(28, 34, 51, .06);
-  --font: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font: "Geist", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 * { box-sizing: border-box; }
@@ -990,3 +998,19 @@ body {
 
 .outreach-sprint-chart .trend-day { grid-template-columns:repeat(3,9px); gap:5px; }
 .outreach-sprint-chart .trend-bar { width:9px; min-height:4px; }
+
+/* Careers system-of-record polish. */
+.careers-system-bar { display:flex; align-items:end; justify-content:space-between; gap:18px; padding:16px 18px; border-radius:22px; background:rgba(255,255,255,.72); border:1px solid rgba(28,34,51,.07); box-shadow:0 10px 28px rgba(28,34,51,.045); }
+.careers-system-bar h4 { margin:0; font-size:1.05rem; }
+.careers-system-bar p { margin:.15rem 0 0; }
+.careers-system-controls { display:flex; flex-wrap:wrap; gap:10px; }
+.careers-system-controls label { display:grid; gap:5px; color:var(--muted); font-size:.78rem; font-weight:750; text-transform:none; }
+.careers-system-controls select { min-height:44px; min-width:132px; padding:7px 34px 7px 11px; border:1px solid rgba(28,34,51,.14); border-radius:12px; background:white; color:var(--navy-900); }
+.source-rates { display:flex; flex-wrap:wrap; align-items:center; gap:9px; margin:16px 0 4px; }
+.source-rates > strong { margin-right:4px; }
+.source-rate-chip { position:relative; overflow:hidden; padding:7px 10px; border-radius:999px; background:rgba(255,255,255,.68); border:1px solid rgba(28,34,51,.08); font-size:.82rem; font-weight:750; color:var(--navy-900); }
+.source-rate-chip::before { content:""; position:absolute; inset:0 auto 0 0; width:var(--rate); max-width:100%; background:rgba(125,175,145,.22); }
+.source-rate-chip { isolation:isolate; } .source-rate-chip::before { z-index:-1; }
+.company-people .shared-person-actions { margin-block-start:6px; }
+.company-people .shared-person-actions .button, .company-people .shared-person-actions .action { min-height:44px; }
+.careers-company-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; align-items:start; }

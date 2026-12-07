@@ -2302,6 +2302,9 @@ function careersCompanyCard(company, roles, mode) {
       mode === "apply" ? postingAge(role.posted) : role.posted && "Posted " + (shortDate(role.posted) === role.posted ? "not on file" : shortDate(role.posted)),
       role.submitted_at && "Applied " + activityTime(role.submitted_at),
       response?.deadline_at && "Next step " + response.deadline_at,
+      response?.deadline && "Assessment due " + response.deadline,
+      role.location && "Location " + role.location,
+      role.salary && "Salary " + role.salary,
     ].filter(Boolean).join(" · ") || "Date not on file", "detail"));
     const nextLine = role.owner_action?.note || role.owner_action?.summary || role.bot_follow_up?.note || role.bot_follow_up?.summary ||
       (response && response.status !== "not_checked" ? response.summary || response.subject : "");
@@ -2309,6 +2312,7 @@ function careersCompanyCard(company, roles, mode) {
     const links = el("div", "", "inline-links");
     const job = role.employer_url || role.listing_url || role.linkedin_url;
     if (job) links.append(action(role.route === "linkedin" ? "Open LinkedIn job" : "Job page", job, role.title));
+    if (role.employer_url && role.linkedin_url && role.employer_url !== role.linkedin_url) links.append(action("Employer listing", role.employer_url, role.title));
     const proof = proofAction(role);
     if (proof) links.append(proof);
     if (role.linkedin_url) {
@@ -2352,15 +2356,89 @@ function careersCompanySection(title, description, roles, mode, limit = 0) {
   }
   const groups = companyRoles(roles).map(([company, items]) => [company, items.sort((a, b) => (b.posted || "").localeCompare(a.posted || ""))])
     .sort((a, b) => (b[1][0].posted || "").localeCompare(a[1][0].posted || ""));
-  for (const [company, items] of groups.slice(0, limit || groups.length)) section.append(careersCompanyCard(company, items, mode));
+  const grid = el("div", "", "careers-company-grid");
+  for (const [company, items] of groups.slice(0, limit || groups.length)) grid.append(careersCompanyCard(company, items, mode));
+  section.append(grid);
   if (limit && groups.length > limit) {
     const rest = el("details", "", "see-all-done");
     rememberDisclosure(rest, "careers:" + title);
     rest.append(el("summary", "See all " + groups.length + " companies"));
-    for (const [company, items] of groups.slice(limit)) rest.append(careersCompanyCard(company, items, mode));
+    const restGrid = el("div", "", "careers-company-grid");
+    for (const [company, items] of groups.slice(limit)) restGrid.append(careersCompanyCard(company, items, mode));
+    rest.append(restGrid);
     section.append(rest);
   }
   return section;
+}
+
+const careersSystemState = { stage: "all", source: "all", sort: "newest" };
+
+function careerStageForFilter(role) {
+  if (role.owner_action && !isSubmitted(role)) return "Needs Fahad";
+  return isSubmitted(role) ? stageForRole(role) : "Open";
+}
+
+function careerPostedValue(role) {
+  const value = Date.parse(role.posted || "");
+  return Number.isNaN(value) ? 0 : value;
+}
+
+function careerSortRoles(roles) {
+  const sorted = [...roles];
+  if (careersSystemState.sort === "oldest") sorted.sort((a, b) => careerPostedValue(a) - careerPostedValue(b));
+  else if (careersSystemState.sort === "company") sorted.sort((a, b) => a.company.localeCompare(b.company) || careerPostedValue(b) - careerPostedValue(a));
+  else sorted.sort((a, b) => careerPostedValue(b) - careerPostedValue(a));
+  return sorted;
+}
+
+function careerSystemMatch(role) {
+  const stage = careerStageForFilter(role);
+  const source = role.source || "not on file";
+  return (careersSystemState.stage === "all" || stage === careersSystemState.stage) &&
+    (careersSystemState.source === "all" || source === careersSystemState.source);
+}
+
+function careersControlBar(allRoles) {
+  const bar = el("section", "", "careers-system-bar");
+  const title = el("div");
+  title.append(el("h4", "System of record"), el("p", "Filter the whole pipeline without touching the saved application record.", "detail"));
+  bar.append(title);
+  const controls = el("div", "", "careers-system-controls");
+  const make = (labelText, key, options) => {
+    const label = el("label", labelText);
+    const select = el("select");
+    select.append(...options.map((value) => new Option(value === "all" ? "All" : value, value)));
+    select.value = careersSystemState[key];
+    select.addEventListener("change", () => { careersSystemState[key] = select.value; render(); });
+    label.append(select);
+    controls.append(label);
+  };
+  make("Stage", "stage", ["all", "Needs Fahad", "Open", "Applied", "Assessment", "Interview", "Offer", "Closed"]);
+  make("Source", "source", ["all", ...new Set(allRoles.map((role) => role.source || "not on file"))].sort((a, b) => a === "all" ? -1 : b === "all" ? 1 : a.localeCompare(b)));
+  make("Sort", "sort", ["newest", "oldest", "company"]);
+  bar.append(controls);
+  return bar;
+}
+
+function sourceReplyRates(submitted) {
+  const wrap = el("div", "", "source-rates");
+  const groups = new Map();
+  for (const role of submitted) {
+    const source = role.source || "not on file";
+    const entry = groups.get(source) || { sent: 0, replies: 0 };
+    entry.sent++;
+    const response = responseForRole(role);
+    if (response && !["not_checked", "application_received"].includes(response.status)) entry.replies++;
+    groups.set(source, entry);
+  }
+  wrap.append(el("strong", "Reply rate by source"));
+  for (const [source, entry] of [...groups.entries()].sort((a, b) => b[1].sent - a[1].sent)) {
+    const rate = entry.sent ? Math.round(entry.replies / entry.sent * 100) : 0;
+    const chip = el("span", source + " · " + entry.replies + "/" + entry.sent + " · " + rate + "%", "source-rate-chip");
+    chip.style.setProperty("--rate", rate + "%");
+    wrap.append(chip);
+  }
+  return wrap;
 }
 
 function careersHeader(ready, employerOpen, submitted, replies) {
@@ -2370,7 +2448,7 @@ function careersHeader(ready, employerOpen, submitted, replies) {
   const heading = el("div", "", "careers-heading-row");
   const copy = el("div");
   copy.append(el("p", "Careers", "eyebrow"), el("h3", "Apply, track and follow up"),
-    el("p", "Company first: each card leads with the employer, then its roles and people.", "detail"));
+    el("p", "Good day, Fahad — every application, reply, note, next step and person now lives here.", "detail"));
   const bot = el("div", "JH", "careers-bot-avatar");
   bot.setAttribute("aria-label", "Job Hunter bot");
   const celebrate = el("span", submittedCount + " applications sent · momentum is building", "careers-celebration");
@@ -2394,9 +2472,7 @@ function careersHeader(ready, employerOpen, submitted, replies) {
     metrics.append(item);
   }
   section.append(metrics);
-  const start = payload.workspace?.sprint_start || "2026-11-30";
-  const dayNumber = Math.max(1, Math.min(30, Math.floor((Date.parse(uaeDay(new Date())) - Date.parse(start)) / 86400000) + 1));
-  section.append(sprintTrendChart(start, dayNumber, submitted, payload.application_responses?.roles || []));
+  section.append(sourceReplyRates(submitted));
   const links = el("div", "", "inline-links careers-shortcuts");
   for (const [label, target, state] of [
     ["LinkedIn queue", "linkedin", defaultViewState.linkedin], ["Application records", "applied", defaultViewState.applied],
@@ -2412,10 +2488,10 @@ function careersHeader(ready, employerOpen, submitted, replies) {
 }
 
 function renderSprint() {
-  const submitted = payload.roles.filter(isSubmitted).sort(submittedOrder);
-  const ready = prepRows().filter((role) => role.route === "linkedin" && !isSubmitted(role));
-  const employerOpen = payload.roles.filter((role) => role.route === "external" && !isSubmitted(role) && !role.ineligible_reason)
-    .sort((a, b) => (b.posted || "").localeCompare(a.posted || ""));
+  const allRoles = payload.roles.filter(careerSystemMatch);
+  const submitted = careerSortRoles(allRoles.filter(isSubmitted));
+  const ready = careerSortRoles(prepRows().filter((role) => careerSystemMatch(role) && role.route === "linkedin" && !isSubmitted(role)));
+  const employerOpen = careerSortRoles(allRoles.filter((role) => role.route === "external" && !isSubmitted(role) && !role.ineligible_reason));
   const needs = payload.roles.filter((role) => role.owner_action && !isSubmitted(role));
   const replies = submitted.filter((role) => {
     const response = responseForRole(role);
@@ -2424,10 +2500,10 @@ function renderSprint() {
   const followUps = payload.roles.filter((role) => role.owner_action || role.bot_follow_up);
   const page = el("div", "", "careers-page");
   page.append(careersHeader(ready, employerOpen, submitted, replies));
+  page.append(careersControlBar(payload.roles));
   if (needs.length) page.append(careersCompanySection("Needs you", "Forms or decisions waiting on Fahad.", needs, "needs"));
   page.append(careersCompanySection("Apply on LinkedIn", "Newest first. Each role has prepared answers, the job link and a Done button.", ready, "apply"));
   page.append(careersCompanySection("Employer applications", "Open company-site applications and recruiter-led routes.", employerOpen, "external", 6));
-  page.append(progressSection());
   page.append(careersCompanySection("Applications, replies and follow-ups", "Every sent application with proof, replies, people, referral asks and the next step or follow-up date when Gmail has one.", submitted, "progress", 5));
   byId("result-count").textContent = ready.length + " ready · " + submitted.length + " applied";
   byId("records").replaceChildren(page);
