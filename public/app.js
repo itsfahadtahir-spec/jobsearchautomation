@@ -2694,7 +2694,7 @@ function contactJourney(person) {
 }
 
 function botAvatar(name) {
-  const colors = { "Job Hunter": "#2f6b4f", "Email Drafter & outreach": "#a08659", "Community Host": "#434a57", "LinkedIn Voice": "#8a6414" };
+  const colors = { "Job Hunter": "#2f6b4f", "Email Drafter & outreach": "#6f5630", "Community Host": "#28303e", "LinkedIn Voice": "#6f520e" };
   const mark = el("span", name.split(/\s+/).slice(0, 2).map((word) => word[0]).join(""), "bot-avatar");
   mark.style.background = colors[name] || "#434a57";
   mark.setAttribute("aria-hidden", "true");

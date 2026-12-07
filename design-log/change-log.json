@@ -7137,6 +7137,54 @@
         "kind": "implementation note",
         "session": "devin-400240f1edcf4082b7d50fd7e5aab7e9"
       }
+    },
+    {
+      "id": "v31-holistic-polish-01",
+      "revision": "v31 holistic portal polish",
+      "title": "The portal moves from utility chrome to a calm modern workspace",
+      "area": "All pages",
+      "status": "implemented; awaiting Fahad approval",
+      "recorded_at": "2026-12-07",
+      "sourceRevision": {
+        "v31": "working tree before release commit"
+      },
+      "problem": "The approved page structures were useful, but the shared chrome still read as an older admin portal: graph-paper background, heavy navigation chrome, dense controls and uneven visual hierarchy.",
+      "research": [
+        {
+          "title": "Stripe dashboard design principles",
+          "url": "https://logrocket.com/ux-design/stripe-dashboard-design-principles/"
+        },
+        {
+          "title": "Linear app design",
+          "url": "https://linear.app/"
+        },
+        {
+          "title": "Notion product workspace",
+          "url": "https://www.notion.com/product"
+        },
+        {
+          "title": "SaaS dashboard UX checklist",
+          "url": "https://saasui.design/blog/saas-dashboard-design-ux-checklist"
+        }
+      ],
+      "research_rationale": "Modern portals lead with the decision, use restrained color, generous whitespace, clear type hierarchy and lightweight modular cards. The polish keeps Fahad's approved structure while replacing dated chrome with that calmer system.",
+      "proposed_change": "Unify Home, Careers, Outreach, Community and LinkedIn Voice on a quiet warm surface, floating slim navigation, softer white cards, larger display hierarchy, slimmer controls, muted borders, reduced shadow weight and consistent spacing across all pages.",
+      "trade_off": "The deliberate Geist portfolio font and card-based information architecture remain even where a mechanical detector generalizes them as warnings; dated surface chrome, weak hierarchy and cramped control styling were corrected instead.",
+      "acceptance": "At 1440px each approved page keeps its structure and interactions while sharing the same modern visual system; benchmark findings and one screenshot per page are sent for approval before deployment.",
+      "evidence": {
+        "gap": "Final approval screenshots are held in session evidence rather than imported into the design-evidence manifest for this working pass."
+      },
+      "comparison_assets": [],
+      "supplemental_evidence": [],
+      "provenance": {
+        "confidence": "medium",
+        "source_session": "devin-400240f1edcf4082b7d50fd7e5aab7e9",
+        "production_implementation_verified": true
+      },
+      "source_record": {
+        "kind": "implementation note",
+        "session": "devin-400240f1edcf4082b7d50fd7e5aab7e9"
+      }
     }
   ],
   "verification_evidence": [
