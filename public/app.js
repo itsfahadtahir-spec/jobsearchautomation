@@ -3300,7 +3300,7 @@ function renderHome() {
   portrait.className = "home-portrait";
   const heroCopy = el("div", "", "home-hero-copy");
   const needs = ownerNeeds();
-  const goal = needs.roles.length ? "Finish " + needs.roles.length + " application choices" : needs.people.length ? "Clear " + needs.people.length + " outreach follow-ups" : "Keep today's applications moving";
+  const goal = needs.roles.length ? "Finish " + needs.roles.length + " application choices" : needs.people.length ? "Clear " + needs.people.length + " outreach actions" : "Keep today's applications moving";
   heroCopy.append(el("p", "Your job hunt command room", "eyebrow"), el("h2", "Good day, Fahad."), el("p", "Today’s goal: " + goal + ".", "lede"));
   const controls = el("div", "", "home-day-controls");
   const setDay = (value, focus) => {
