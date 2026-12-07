@@ -9,3 +9,5 @@
 !public/**
 !design-log/
 !design-log/**
+!start.sh
+!seed.enc

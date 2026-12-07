@@ -8,7 +8,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     WORKSPACE_EMAIL_OUTREACH_DB=/data/state/email-outreach.sqlite3
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
-COPY hosted.py tracker.py email_outreach.py progress.py community.py ./
+COPY hosted.py tracker.py email_outreach.py progress.py community.py start.sh ./
+COPY seed.enc ./
 COPY public/ public/
 COPY design-log/ design-log/
-CMD ["python", "hosted.py"]
+CMD ["sh", "/app/start.sh"]
