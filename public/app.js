@@ -1423,11 +1423,15 @@ function outreachHero(rows) {
   const copy = el("div");
   copy.append(el("p", "Outreach", "eyebrow"), el("h3", "People, replies and follow-ups"),
     el("p", "Company first, with each person nested under the employer they can help with.", "detail"));
-  const side = el("div", "", "careers-hero-side");
+  const side = el("div", "", "careers-hero-side outreach-hero-side");
+  const portrait = el("img");
+  portrait.src = "/fahad-portrait.webp";
+  portrait.alt = "Fahad Tahir";
+  portrait.className = "outreach-portrait";
   const bot = el("div", "ED", "careers-bot-avatar outreach-bot");
   bot.setAttribute("aria-label", "Email Drafter and outreach bot");
   const waiting = journeys.filter((journey) => journey.todo).length;
-  side.append(bot, el("span", waiting + " people need Fahad next", "careers-celebration outreach-celebration"));
+  side.append(portrait, bot, el("span", waiting + " people need Fahad next", "careers-celebration outreach-celebration"));
   heading.append(copy, side);
   section.append(heading);
   const metrics = el("div", "", "career-metrics outreach-metrics");
@@ -1452,7 +1456,13 @@ function outreachHero(rows) {
   const reached = rows.filter((person) => contactJourney(person).request || contactJourney(person).accepted || contactJourney(person).emailed).length;
   const firstOpen = rows.find((person) => !contactJourney(person).request)?.company || "the first company";
   const personal = el("p", "Good day, Fahad — " + reached + " of " + rows.length + " people reached. Start with " + firstOpen + ".", "outreach-personal-line");
-  section.append(personal, chips, outreachChart());
+  const progress = el("div", "", "outreach-progress");
+  progress.setAttribute("role", "img");
+  progress.setAttribute("aria-label", reached + " of " + rows.length + " people reached");
+  const fill = el("span");
+  fill.style.width = Math.max(2, rows.length ? reached / rows.length * 100 : 0) + "%";
+  progress.append(fill);
+  section.append(personal, progress, chips, outreachChart());
   return section;
 }
 

@@ -974,3 +974,16 @@ body {
 .outreach-page .trend-bar { width:7px; min-height:4px; }
 .outreach-personal-line { margin:6px 0 0; font-size:1.05rem; font-weight:750; color:var(--navy-900); }
 .good-connection-card::after { content:"Worth celebrating"; display:inline-block; margin-top:8px; padding:4px 9px; border-radius:999px; background:var(--highlight); color:var(--navy-900); font-size:11px; font-weight:800; }
+
+/* Outreach portfolio/UI-skills polish: visible touch targets, clear hierarchy, personal warmth. */
+.outreach-hero { position:relative; overflow:hidden; }
+.outreach-hero::before { content:""; position:absolute; width:260px; height:260px; border-radius:50%; right:-90px; top:-110px; background:radial-gradient(circle,rgba(214,178,94,.28),transparent 68%); pointer-events:none; }
+.outreach-hero > * { position:relative; }
+.outreach-hero-side { display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:flex-end; }
+.outreach-portrait { width:58px; height:58px; border-radius:20px; object-fit:cover; border:3px solid rgba(255,255,255,.88); box-shadow:0 8px 20px rgba(28,34,51,.12); }
+.outreach-personal-line { display:inline-flex; width:fit-content; padding:8px 12px; border-radius:999px; background:rgba(255,255,255,.68); border:1px solid rgba(28,34,51,.07); }
+.outreach-progress { height:10px; max-width:620px; overflow:hidden; border-radius:999px; background:rgba(28,34,51,.09); }
+.outreach-progress span { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,var(--champ-400),#7daf91); }
+.outreach-actions .button, .outreach-actions .action { min-height:44px; }
+.outreach-company-card { transition:transform .18s ease,box-shadow .18s ease; }
+@media (hover:hover) { .outreach-company-card:hover { transform:translateY(-1px); box-shadow:0 14px 34px rgba(28,34,51,.075); } }
