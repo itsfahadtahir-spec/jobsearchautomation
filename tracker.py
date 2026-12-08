@@ -19,6 +19,7 @@ from email_outreach import (
     contact_records, email_snapshot, work_email,
 )
 from progress import Progress, validate_event
+from screenshot_uploads import ScreenshotUploads, UploadInputError, multipart_upload, response_json
 
 
 ROOT = Path(__file__).resolve().parent
@@ -46,7 +47,7 @@ OPTIONAL_FILES = {"applications", "linkedin_prep", "audit", "proof", "eligibilit
                   "linkedin_acceptances", "contact_emails", "responses", "community", "voice"}
 ASSETS = {"/": "index.html", **{
     f"/{name}": name for name in (
-        "app.css", "app.js", "community.js", "fahad-portrait.webp", "icon.svg", "icon-192.png", "icon-512.png", "manifest.webmanifest",
+        "app.css", "app.js", "community.js", "fahad-portrait.webp", "favicon.ico", "icon.svg", "icon-192.png", "icon-512.png", "manifest.webmanifest",
         "geist.woff2", "geist-mono.woff2", "geist-OFL.txt",
     )
 }, **{f"/{file.name}": file.name for file in (ROOT / "public").glob("company-*.png") if not file.is_symlink()}}
@@ -917,14 +918,20 @@ community = Community(os.environ.get("WORKSPACE_PRIVATE_COMMUNITY_DATA"), Path(o
 email_outreach = EmailOutreach(Path(os.environ.get(
     "WORKSPACE_EMAIL_OUTREACH_DB", str(Path.home() / ".local/share/job-hunter/email-outreach.sqlite3")
 )))
+screenshot_uploads = ScreenshotUploads(os.environ.get(
+    "JOB_HUNTER_SCREENSHOT_UPLOADS", str(Path.home() / ".local/share/job-hunter/screenshot-uploads.sqlite3")
+))
 
 
 def is_workspace_write(environ):
     # Devin Apps preview/proxy traffic can be same-site rather than same-origin even
     # though the request is still made by the workspace page itself.
     site = environ.get("HTTP_SEC_FETCH_SITE", "same-origin")
-    return (environ.get("CONTENT_TYPE", "").split(";")[0] == "application/json"
-            and site in {"same-origin", "same-site"})
+    content_type = environ.get("CONTENT_TYPE", "").split(";")[0]
+    allowed = content_type == "application/json" or (
+        environ.get("PATH_INFO") == "/api/screenshot-uploads" and content_type == "multipart/form-data"
+    )
+    return allowed and site in {"same-origin", "same-site"}
 
 
 def read_json_request(environ):
@@ -1023,6 +1030,41 @@ def community_response(environ, method):
         return "400 Bad Request", b'{"error":"That planning choice could not be saved."}'
     except (OSError, sqlite3.Error):
         return "503 Service Unavailable", b'{"error":"Community planning is temporarily unavailable."}'
+
+
+def screenshot_uploads_response(environ, method):
+    if method == "POST":
+        if not is_workspace_write(environ):
+            return "403 Forbidden", b'{"error":"Screenshots can only be uploaded from the workspace."}'
+        try:
+            note, files = multipart_upload(environ)
+            result = screenshot_uploads.save(note, files)
+        except UploadInputError as error:
+            return "400 Bad Request", response_json({"error": str(error)})
+        except (OSError, sqlite3.Error):
+            return "503 Service Unavailable", b'{"error":"The screenshots could not be saved."}'
+        return "200 OK", response_json(result)
+    if method == "DELETE":
+        if not is_workspace_write(environ):
+            return "403 Forbidden", b'{"error":"Screenshots can only be removed from the workspace."}'
+        try:
+            data = read_json_request(environ)
+            if not isinstance(data, dict) or set(data) != {"id"} or not isinstance(data["id"], str):
+                raise UploadInputError("That upload is not valid.")
+            removed = screenshot_uploads.delete(data["id"])
+        except UploadInputError as error:
+            return "400 Bad Request", response_json({"error": str(error)})
+        except (ValueError, json.JSONDecodeError):
+            return "400 Bad Request", b'{"error":"That upload is not valid."}'
+        except (OSError, sqlite3.Error):
+            return "503 Service Unavailable", b'{"error":"The upload could not be removed."}'
+        if not removed:
+            return "404 Not Found", b'{"error":"Upload not found."}'
+        return "200 OK", b'{"removed":true}'
+    try:
+        return "200 OK", response_json(screenshot_uploads.list())
+    except (OSError, sqlite3.Error):
+        return "503 Service Unavailable", b'{"error":"Uploaded screenshots are temporarily unavailable."}'
 
 
 def email_outreach_response(environ, method):
@@ -1128,7 +1170,14 @@ def application(environ, start_response):
         ("Cache-Control", "no-store"),
     ]
     status, kind, body = "404 Not Found", "text/plain; charset=utf-8", b"Not found"
-    if path == "/api/email-outreach":
+    if path == "/api/screenshot-uploads":
+        kind = "application/json; charset=utf-8"
+        if method in {"GET", "HEAD", "POST", "DELETE"}:
+            status, body = screenshot_uploads_response(environ, method)
+        else:
+            status, body = "405 Method Not Allowed", b'{"error":"Method not allowed."}'
+            headers.append(("Allow", "GET, HEAD, POST, DELETE"))
+    elif path == "/api/email-outreach":
         if os.environ.get("WORKSPACE_PRIVATE_EMAIL_OUTREACH") == "1":
             kind = "application/json; charset=utf-8"
             if method in {"GET", "HEAD", "POST"}:
@@ -1204,6 +1253,12 @@ def application(environ, start_response):
             kind, body = store.proof_image(path)
             status = "200 OK"
         except (OSError, ValueError, csv.Error):
+            pass
+    elif path.startswith("/screenshot-upload/"):
+        try:
+            kind, body = screenshot_uploads.image(path.removeprefix("/screenshot-upload/"))
+            status = "200 OK"
+        except (OSError, sqlite3.Error):
             pass
     elif path.startswith(VOICE_PREFIX):
         try:

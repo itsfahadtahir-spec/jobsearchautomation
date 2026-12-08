@@ -258,9 +258,65 @@ class TrackerTest(unittest.TestCase):
             tracker, "progress", tracker.Progress(self.root / "state" / "progress.sqlite3")
         ), patch.object(
             tracker, "email_outreach", tracker.EmailOutreach(self.root / "state" / "email-outreach.sqlite3")
+        ), patch.object(
+            tracker, "screenshot_uploads", tracker.ScreenshotUploads(self.root / "state" / "screenshot-uploads.sqlite3")
         ):
             response = tracker.application(environ, lambda status, h: headers.extend([status, dict(h)]))
         return headers[0], headers[1], response[0]
+
+    def multipart_request(self, parts, site="same-origin"):
+        boundary = "test-boundary"
+        chunks = []
+        for name, value, filename, content_type in parts:
+            chunks.append("--" + boundary + "\r\n")
+            disposition = f'Content-Disposition: form-data; name="{name}"'
+            if filename is not None:
+                disposition += f'; filename="{filename}"'
+            chunks.append(disposition + "\r\n")
+            if content_type:
+                chunks.append("Content-Type: " + content_type + "\r\n")
+            chunks.append("\r\n")
+            chunks.append(value)
+            chunks.append("\r\n")
+        chunks.append("--" + boundary + "--\r\n")
+        body = b"".join(part.encode() if isinstance(part, str) else part for part in chunks)
+        environ = {
+            "PATH_INFO": "/api/screenshot-uploads", "REQUEST_METHOD": "POST",
+            "CONTENT_TYPE": "multipart/form-data; boundary=" + boundary,
+            "HTTP_SEC_FETCH_SITE": site, "CONTENT_LENGTH": str(len(body)), "wsgi.input": BytesIO(body),
+        }
+        headers = []
+        with patch.object(tracker, "store", self.store), patch.object(
+            tracker, "screenshot_uploads", tracker.ScreenshotUploads(self.root / "state" / "screenshot-uploads.sqlite3")
+        ):
+            response = tracker.application(environ, lambda status, h: headers.extend([status, dict(h)]))
+        return headers[0], headers[1], response[0]
+
+    def test_screenshot_uploads_save_list_serve_and_delete_images(self):
+        png = b"\x89PNG\r\n\x1a\n" + b"fixture-image"
+        empty = self.request("/api/screenshot-uploads")
+        self.assertEqual((empty[0], json.loads(empty[2])), ("200 OK", {"uploads": []}))
+        self.assertEqual(self.multipart_request([
+            ("note", "mobile test", None, None), ("images", png, "screen.png", "image/png"),
+        ], site="cross-site")[0], "403 Forbidden")
+        bad = self.multipart_request([("images", b"not an image", "notes.txt", "text/plain")])
+        self.assertEqual(bad[0], "400 Bad Request")
+        status, _, body = self.multipart_request([
+            ("note", "mobile test", None, None), ("images", png, "screen.png", "image/png"),
+        ])
+        self.assertEqual(status, "200 OK")
+        saved = json.loads(body)
+        self.assertEqual(saved["saved"], 1)
+        upload = saved["uploads"][0]
+        self.assertEqual(upload["note"], "mobile test")
+        listed = json.loads(self.request("/api/screenshot-uploads")[2])["uploads"]
+        self.assertEqual([row["id"] for row in listed], [upload["id"]])
+        image = self.request(upload["url"])
+        self.assertEqual((image[0], image[1]["Content-Type"], image[2]), ("200 OK", "image/png", png))
+        removed = self.request("/api/screenshot-uploads", "DELETE", {"id": upload["id"]})
+        self.assertEqual(removed[0], "200 OK")
+        self.assertEqual(json.loads(self.request("/api/screenshot-uploads")[2]), {"uploads": []})
+        self.assertEqual(self.request(upload["url"])[0], "404 Not Found")
 
     def test_email_outreach_is_private_and_can_only_save_a_matched_recipient(self):
         path = "/api/email-outreach"

@@ -7437,6 +7437,42 @@
         "kind": "implementation note",
         "session": "devin-400240f1edcf4082b7d50fd7e5aab7e9"
       }
+    },
+    {
+      "id": "v37-outreach-screenshot-uploads-01",
+      "revision": "v37 outreach screenshot uploads",
+      "title": "Outreach accepts mobile screenshot uploads",
+      "area": "Outreach",
+      "status": "implemented; awaiting deployment",
+      "recorded_at": "2026-12-08",
+      "sourceRevision": {
+        "v37": "working tree after pipeline tile contrast correction"
+      },
+      "problem": "Fahad’s wife needs an easy Samsung-friendly way to send LinkedIn screenshots into the portal, the selected pipeline tile count was too faint, and the site lacked a conventional favicon fallback.",
+      "research": [
+        {
+          "title": "NN/g mobile usability: visible, large touch targets",
+          "url": "https://www.nngroup.com/articles/touch-target-size/"
+        }
+      ],
+      "research_rationale": "Phone capture must be one obvious large target, must accept multiple gallery images, and must confirm immediately because the uploader should not wonder whether the portal received anything.",
+      "proposed_change": "Add a mobile-first upload card at the top of Outreach with multi-image selection, an optional note, immediate confirmation and a saved-upload list. Store files and SQLite metadata on the persistent Railway volume for later processing. Strengthen selected tile count contrast and add favicon.ico alongside the existing SVG icon.",
+      "trade_off": "The upload list is simple rather than a processing workflow; metadata is deliberately stored first so screenshots can be classified later without blocking capture.",
+      "acceptance": "At 390px the chooser, note and upload button are easy to tap; at 1440px the card fits the Outreach rhythm; a real image saves, appears immediately, survives reload, and can be removed after verification; Pending’s selected count is dark/readable and /favicon.ico returns an icon.",
+      "evidence": {
+        "gap": "Live post-deployment upload evidence is held in session results rather than imported into this manifest."
+      },
+      "comparison_assets": [],
+      "supplemental_evidence": [],
+      "provenance": {
+        "confidence": "medium",
+        "source_session": "devin-400240f1edcf4082b7d50fd7e5aab7e9",
+        "production_implementation_verified": false
+      },
+      "source_record": {
+        "kind": "implementation note",
+        "session": "devin-400240f1edcf4082b7d50fd7e5aab7e9"
+      }
     }
   ],
   "verification_evidence": [
@@ -11760,7 +11796,7 @@
     }
   ],
   "snapshot_hashes": {
-    "current_app_js": "c2e7859879f7a499bfee1f3c4ea2fc5c842c5eaa5d9b613a6682a0fc530ed396",
+    "current_app_js": "631be95c893e5f14a518eb4a776d1f7a5330069992ec7dbfdf6f2918b0a2da0b",
     "archived_v1_html": "61548853e3f8371487d8a062daaed46fb7413464c78ce5d825459c3a896ba2de"
   },
   "limitations": [

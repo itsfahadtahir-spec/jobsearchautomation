@@ -150,6 +150,9 @@ let responsesSnapshot = null;
 let responsesLoading = false;
 let emailOutreachSnapshot;
 let emailOutreachLoading = null;
+let screenshotUploads;
+let screenshotUploadsLoading = null;
+let screenshotUploadFeedback = "";
 const emailSaveFeedback = new Map();
 let emailContactLimit = 12;
 let outreachPipelineFilter = "all";
@@ -1659,8 +1662,140 @@ function outreachPersonCard(person, related) {
   return card;
 }
 
+
+function refreshScreenshotUploads() {
+  if (screenshotUploadsLoading) return screenshotUploadsLoading;
+  screenshotUploadsLoading = (async () => {
+    let next;
+    try {
+      const response = await fetch("/api/screenshot-uploads", { cache: "no-store" });
+      if (!response.ok) throw new Error();
+      next = await response.json();
+    } catch {
+      next = { error: true };
+    }
+    if (JSON.stringify(next) === JSON.stringify(screenshotUploads)) return;
+    screenshotUploads = next;
+    const uploadInUse = document.activeElement?.closest(".screenshot-upload-card") ||
+      document.querySelector("#screenshot-upload-files")?.files.length;
+    if (view === "people" && !focusedPerson && !uploadInUse) render();
+  })().finally(() => { screenshotUploadsLoading = null; });
+  return screenshotUploadsLoading;
+}
+
+function screenshotFileSize(bytes) {
+  if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+  return Math.max(1, Math.round(bytes / 1024)) + " KB";
+}
+
+function screenshotUploadsPanel() {
+  const panel = el("section", "", "screenshot-upload-card");
+  const heading = el("div", "", "screenshot-upload-heading");
+  const copy = el("div", "", "screenshot-upload-copy");
+  copy.append(el("h3", "Upload screenshots"),
+    el("p", "Add LinkedIn or application screenshots from a phone gallery. Job Hunter can use them later for Outreach and Careers.", "detail"));
+  heading.append(copy);
+  const count = screenshotUploads?.uploads?.length || 0;
+  if (count) heading.append(el("span", count + (count === 1 ? " saved" : " saved"), "pipeline-count"));
+  panel.append(heading);
+
+  const form = el("form", "", "screenshot-upload-form");
+  const input = el("input");
+  input.type = "file";
+  input.id = "screenshot-upload-files";
+  input.name = "images";
+  input.accept = "image/png,image/jpeg,image/webp";
+  input.multiple = true;
+  input.className = "visually-hidden";
+  const chooser = el("label", "", "screenshot-drop");
+  chooser.htmlFor = input.id;
+  const chooserTitle = el("strong", "Tap to choose screenshots");
+  const chooserDetail = el("span", "PNG, JPEG or WebP · up to 8 at once");
+  chooser.append(input, chooserTitle, chooserDetail);
+  const chosen = el("p", "No screenshots selected yet.", "detail screenshot-chosen");
+  input.addEventListener("change", () => {
+    const files = [...input.files];
+    chosen.textContent = files.length
+      ? files.length + (files.length === 1 ? " screenshot selected: " : " screenshots selected: ") + files.map((file) => file.name).slice(0, 4).join(", ") + (files.length > 4 ? "…" : "")
+      : "No screenshots selected yet.";
+    submit.disabled = !files.length;
+  });
+
+  const noteLabel = el("label", "", "screenshot-note-label");
+  noteLabel.append(el("span", "Short note (optional)"));
+  const note = el("textarea");
+  note.name = "note";
+  note.rows = 2;
+  note.maxLength = 600;
+  note.placeholder = "Example: LinkedIn replies from today";
+  noteLabel.append(note);
+
+  const submit = el("button", "Upload screenshots", "button screenshot-submit");
+  submit.type = "submit";
+  submit.disabled = true;
+  const feedback = el("p", screenshotUploadFeedback, "detail screenshot-upload-feedback");
+  feedback.setAttribute("role", "status");
+  form.append(chooser, chosen, noteLabel, submit, feedback);
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (submit.disabled) return;
+    const files = [...input.files];
+    if (!files.length) return;
+    submit.disabled = true;
+    submit.textContent = "Uploading…";
+    feedback.textContent = "Uploading…";
+    try {
+      const data = new FormData();
+      data.append("note", note.value);
+      for (const file of files) data.append("images", file, file.name);
+      const response = await fetch("/api/screenshot-uploads", { method: "POST", body: data });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Could not upload those screenshots. Try again.");
+      const message = "Saved " + result.saved + (result.saved === 1 ? " screenshot" : " screenshots") + " to the portal.";
+      screenshotUploadFeedback = message;
+      screenshotUploads = {
+        ...(screenshotUploads && !screenshotUploads.error ? screenshotUploads : {}),
+        uploads: [...result.uploads, ...(screenshotUploads?.uploads || [])],
+      };
+      render();
+    } catch (error) {
+      feedback.textContent = error.message || "Could not upload those screenshots. Try again.";
+      submit.disabled = false;
+    } finally {
+      submit.textContent = "Upload screenshots";
+    }
+  });
+  panel.append(form);
+
+  const list = el("div", "", "screenshot-upload-list");
+  if (screenshotUploads === undefined) {
+    list.append(el("p", "Checking uploaded screenshots…", "detail"));
+  } else if (screenshotUploads?.error) {
+    list.append(el("p", "Uploaded screenshots are temporarily unavailable.", "detail"));
+  } else if (!screenshotUploads?.uploads?.length) {
+    list.append(el("p", "No screenshots uploaded yet.", "empty"));
+  } else {
+    for (const upload of screenshotUploads.uploads) {
+      const item = el("article", "", "screenshot-upload-item");
+      const image = el("img");
+      image.src = upload.url;
+      image.alt = "Uploaded screenshot: " + upload.original_name;
+      image.loading = "lazy";
+      const itemCopy = el("div", "", "screenshot-upload-item-copy");
+      itemCopy.append(el("strong", upload.original_name),
+        el("span", activityTime(upload.at) + " · " + screenshotFileSize(upload.size), "detail"),
+        el("p", upload.note || "No note", "detail"));
+      item.append(image, itemCopy);
+      list.append(item);
+    }
+  }
+  panel.append(list);
+  return panel;
+}
+
 function renderOutreachOverview(rows, sections, grouped) {
   const page = el("div", "", "careers-page outreach-page");
+  page.append(screenshotUploadsPanel());
   page.append(outreachHero(rows));
   if (sections.length) page.append(...sections);
   const buckets = Object.fromEntries(outreachPipeline.map(([key]) => [key, []]));
@@ -2176,7 +2311,10 @@ function goTo(target, settings = {}, role = "", trigger = null, person = "", rep
   render();
   if (isCommunityView() || view === "voice-proposals") refreshCommunity();
   if (view === "responses") refreshResponses();
-  if (view === "people") refreshEmailOutreach();
+  if (view === "people") {
+    refreshEmailOutreach();
+    refreshScreenshotUploads();
+  }
   byId("view-title").focus({ preventScroll: true });
   byId("workspace").scrollIntoView({ block: "start" });
   if (email) focusContactEmail();
@@ -4616,7 +4754,10 @@ async function refresh(manual = false) {
   byId("compact-refresh").disabled = true;
   if (isCommunityView() || view === "voice-proposals") refreshCommunity();
   if (view === "responses") refreshResponses();
-  if (view === "people") refreshEmailOutreach();
+  if (view === "people") {
+    refreshEmailOutreach();
+    refreshScreenshotUploads();
+  }
   try {
     const version = progressVersion;
     const read = async (path) => {
