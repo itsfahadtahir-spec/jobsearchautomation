@@ -5,6 +5,7 @@
 !email_outreach.py
 !progress.py
 !community.py
+!screenshot_uploads.py
 !public/
 !public/**
 !design-log/
