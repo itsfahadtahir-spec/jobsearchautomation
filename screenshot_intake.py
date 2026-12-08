@@ -49,6 +49,13 @@ def merge_file(root, relative, spec):
                 fields.append(field)
     keys = spec["key"]
     index = {tuple(row.get(key, "") for key in keys): row for row in rows}
+    removed = 0
+    for incoming in spec.get("remove", []):
+        key = tuple(incoming.get(key_field, "") for key_field in keys)
+        existing = index.pop(key, None)
+        if existing is not None:
+            rows.remove(existing)
+            removed += 1
     added = updated = 0
     for incoming in spec["rows"]:
         key = tuple(incoming.get(key_field, "") for key_field in keys)
@@ -64,9 +71,9 @@ def merge_file(root, relative, spec):
                 existing[field] = value
                 changed = True
         updated += int(changed)
-    if added or updated or not path.exists() or any(field not in read_csv(path, FALLBACK_FIELDS[relative])[0] for row in spec["rows"] for field in row):
+    if added or updated or removed or not path.exists() or any(field not in read_csv(path, FALLBACK_FIELDS[relative])[0] for row in spec["rows"] for field in row):
         write_csv(path, fields, rows)
-    return added, updated
+    return added, updated, removed
 
 
 def main():
