@@ -6,9 +6,11 @@
 !progress.py
 !community.py
 !screenshot_uploads.py
+!screenshot_intake.py
 !public/
 !public/**
 !design-log/
 !design-log/**
 !start.sh
 !seed.enc
+!screenshot-intake.enc

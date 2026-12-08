@@ -3407,6 +3407,22 @@ function homeOutreachStats() {
   return wrap;
 }
 
+
+function linkedinTodaySection() {
+  const roles = payload.roles
+    .filter((role) => !isSubmitted(role) && !role.ineligible_reason && role.route === "linkedin")
+    .sort((a, b) => (a.posted || "").localeCompare(b.posted || "") || a.company.localeCompare(b.company));
+  const section = homeSection("Apply on LinkedIn today", roles.length ? roles.length + " Easy Apply roles are waiting, including yesterday’s pending ones." : "No pending LinkedIn Easy Apply roles.");
+  if (!roles.length) {
+    section.append(el("p", "Nothing is waiting right now.", "detail"));
+    return section;
+  }
+  const list = el("div", "", "home-linkedin-list");
+  for (const role of roles) list.append(prepCard(role));
+  section.append(list);
+  return section;
+}
+
 function agendaSection(day) {
   const open = payload.roles.filter((role) => !isSubmitted(role) && !role.ineligible_reason);
   const section = homeSection("Today’s agenda", "Roles to move today plus your follow-ups.");
@@ -3545,9 +3561,9 @@ function renderHome() {
   });
   field.append(calendar);
   controls.append(field);
-  heroCopy.append(el("p", dayLabel.format(new Date(day + "T00:00:00Z")) + " · UAE time", "detail"), controls);
+  heroCopy.append(el("p", dayLabel.format(new Date(day + "T00:00:00Z")) + " · UAE time · Sprint day " + dayNumber + " of 30", "detail"), controls);
   hero.append(portrait, heroCopy);
-  content.append(hero, sprintProgress(start, day, dayNumber), homeOutreachStats());
+  content.append(hero, linkedinTodaySection(), sprintProgress(start, day, dayNumber), homeOutreachStats());
   const win = celebration(entries, day);
   if (win) content.append(win);
   content.append(homeContactSearch());

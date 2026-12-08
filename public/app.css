@@ -1326,3 +1326,12 @@ body {
   .screenshot-upload-item { grid-template-columns:64px minmax(0,1fr); }
   .screenshot-upload-item img { width:64px; height:76px; }
 }
+.home-linkedin-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:2px 18px; align-items:start; }
+.home-linkedin-list .linkedin-role { min-width:0; }
+.home-linkedin-list .linkedin-role-head { padding:14px 4px; gap:8px 14px; }
+.home-linkedin-list .linkedin-role-actions { grid-auto-flow:column; align-items:center; justify-items:start; gap:8px; }
+.home-linkedin-list .prep-open { display:none; }
+@media (max-width: 900px) {
+  .home-linkedin-list { grid-template-columns:minmax(0,1fr); }
+  .home-linkedin-list .linkedin-role-actions { grid-auto-flow:row; }
+}

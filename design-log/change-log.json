@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "package_revision": "v3-selection-v29-followup-handoff",
+  "package_revision": 34,
   "selected_concept": "B · Bot lanes",
   "production_modified_by_this_lab": false,
   "implementer": "Job Hunter",
@@ -7473,6 +7473,14 @@
         "kind": "implementation note",
         "session": "devin-400240f1edcf4082b7d50fd7e5aab7e9"
       }
+    },
+    {
+      "id": "v38-home-linkedin-today-screenshot-intake-01",
+      "revision": "v38 LinkedIn today and screenshot intake",
+      "title": "Home shows pending LinkedIn Easy Apply roles and screenshot leads are merged into the workspace data",
+      "area": "Home, Careers and Outreach",
+      "status": "implemented; awaiting deployment",
+      "problem": "Fahad needs the LinkedIn Easy Apply roles that still need him, including yesterday’s pending roles, visible directly on Home with apply links and mark-applied actions. The 8 Dec screenshot uploads also contained new people, roles and one filled-role update that needed to enter Careers and Outreach."
     }
   ],
   "verification_evidence": [
