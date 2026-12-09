@@ -5,6 +5,7 @@ import mimetypes
 import os
 import re
 import sqlite3
+import tempfile
 import unicodedata
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
@@ -45,6 +46,8 @@ FILES = {
 }
 OPTIONAL_FILES = {"applications", "linkedin_prep", "audit", "proof", "eligibility", "handoffs", "submitted_answers",
                   "linkedin_acceptances", "contact_emails", "responses", "community", "voice"}
+SYNC_FILES = {relative: fields for name, (relative, fields) in FILES.items() if name not in {"community", "voice"}}
+MAX_SYNC_REQUEST = 4 * 1024 * 1024
 ASSETS = {"/": "index.html", **{
     f"/{name}": name for name in (
         "app.css", "app.js", "community.js", "fahad-portrait.webp", "favicon.ico", "icon.svg", "icon-192.png", "icon-512.png", "manifest.webmanifest",
@@ -992,6 +995,84 @@ def unverified_outreach_addresses(rows, contacts):
             for profile, company, address in sorted(entries)]
 
 
+def read_data_sync_request(environ):
+    length = int(environ.get("CONTENT_LENGTH") or "0")
+    if not 0 < length <= MAX_SYNC_REQUEST:
+        raise ValueError
+    data = json.loads(environ["wsgi.input"].read(length))
+    if not isinstance(data, dict) or set(data) != {"files"} or not isinstance(data["files"], dict):
+        raise ValueError
+    return data["files"]
+
+
+def valid_csv_field(field):
+    return isinstance(field, str) and 0 < len(field) <= 160 and "\x00" not in field and "\r" not in field and "\n" not in field
+
+
+def validated_sync_rows(relative, item):
+    required = SYNC_FILES.get(relative)
+    if required is None or not isinstance(item, dict) or set(item) != {"fields", "rows"}:
+        raise ValueError
+    fields, rows = item["fields"], item["rows"]
+    if (not isinstance(fields, list) or not 0 < len(fields) <= 60 or len(set(fields)) != len(fields)
+            or not all(valid_csv_field(field) for field in fields) or not required.issubset(fields)
+            or not isinstance(rows, list) or len(rows) > 10000):
+        raise ValueError
+    clean = []
+    for row in rows:
+        if not isinstance(row, dict) or any(key not in fields for key in row):
+            raise ValueError
+        clean_row = {}
+        for field in fields:
+            value = row.get(field, "")
+            if value is None:
+                value = ""
+            if not isinstance(value, str) or len(value) > 20000 or "\x00" in value:
+                raise ValueError
+            clean_row[field] = value
+        clean.append(clean_row)
+    return fields, clean
+
+
+def write_data_sync(environ):
+    if not is_workspace_write(environ):
+        return "403 Forbidden", b'{"error":"Data can only be synced from the workspace."}'
+    temporary = []
+    try:
+        files = read_data_sync_request(environ)
+        if not files or len(files) > len(SYNC_FILES):
+            raise ValueError
+        prepared = []
+        for relative, item in files.items():
+            fields, rows = validated_sync_rows(relative, item)
+            path = store.root / relative
+            path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            fd, name = tempfile.mkstemp(prefix=path.name + ".", dir=path.parent)
+            temporary.append(name)
+            with os.fdopen(fd, "w", encoding="utf-8", newline="") as stream:
+                writer = csv.DictWriter(stream, fieldnames=fields, extrasaction="ignore", lineterminator="\n")
+                writer.writeheader()
+                writer.writerows(rows)
+            prepared.append((name, path, relative, len(rows)))
+        for name, path, _, _ in prepared:
+            os.replace(name, path)
+            temporary.remove(name)
+        store.signature = None
+        result = {relative: count for _, _, relative, count in prepared}
+        body = json.dumps({"synced": result}, ensure_ascii=False).encode()
+    except (ValueError, UnicodeDecodeError):
+        return "400 Bad Request", b'{"error":"This data sync is not valid for the tracker."}'
+    except (OSError, csv.Error, sqlite3.Error):
+        return "503 Service Unavailable", b'{"error":"Tracker data could not be synced."}'
+    finally:
+        for name in temporary:
+            try:
+                os.unlink(name)
+            except OSError:
+                pass
+    return "200 OK", body
+
+
 def write_progress(environ):
     if not is_workspace_write(environ):
         return "403 Forbidden", b'{"error":"Progress can only be updated from the tracker."}'
@@ -1192,6 +1273,13 @@ def application(environ, start_response):
         else:
             status, body = "405 Method Not Allowed", b'{"error":"Method not allowed."}'
             headers.append(("Allow", "GET, HEAD, POST"))
+    elif path == "/api/data-sync":
+        kind = "application/json; charset=utf-8"
+        if method == "POST":
+            status, body = write_data_sync(environ)
+        else:
+            status, body = "405 Method Not Allowed", b'{"error":"Method not allowed."}'
+            headers.append(("Allow", "POST"))
     elif path == "/api/progress":
         kind = "application/json; charset=utf-8"
         if method == "POST":

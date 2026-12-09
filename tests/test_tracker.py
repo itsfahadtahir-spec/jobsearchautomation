@@ -948,6 +948,20 @@ class TrackerTest(unittest.TestCase):
             })
             self.assertEqual(response, "400 Bad Request")
 
+    def test_data_sync_replaces_allowlisted_csv_and_refreshes_tracker(self):
+        payload = {"files": {"uae-job-hunt/applications.csv": {
+            "fields": ["role_url", "company", "title", "apply_channel", "status", "submitted_at"],
+            "rows": [{"role_url": self.external, "company": "Acme", "title": "Analyst",
+                      "apply_channel": "external", "status": "submitted", "submitted_at": "2026-12-09T07:51:14+04:00"}],
+        }}}
+        self.assertEqual(self.request("/api/data-sync", "POST", payload, site="cross-site")[0], "403 Forbidden")
+        status, _, body = self.request("/api/data-sync", "POST", payload)
+        self.assertEqual(status, "200 OK")
+        self.assertEqual(json.loads(body)["synced"], {"uae-job-hunt/applications.csv": 1})
+        role = self.roles()["Analyst"]
+        self.assertEqual((role["status"], role["submitted_at"]), ("submitted", "2026-12-09T07:51:14+04:00"))
+        self.assertEqual(self.request("/api/data-sync", "POST", {"files": {"../x.csv": payload["files"]["uae-job-hunt/applications.csv"]}})[0], "400 Bad Request")
+
     def test_workspace_write_accepts_same_site_preview_requests(self):
         request = {"step": "outreach_status", "profile": "https://www.linkedin.com/in/example", "status": "sent"}
         self.assertEqual(self.request("/api/progress", "POST", request, site="same-site")[0], "200 OK")

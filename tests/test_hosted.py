@@ -42,7 +42,7 @@ class PrivateWorkspaceTest(unittest.TestCase):
 
     def test_write_routes_require_auth_and_the_exact_origin(self):
         credentials = f"{self.username}:{self.password}"
-        for path in ("/api/progress", "/api/email-outreach", "/api/community-planning", "/api/screenshot-uploads"):
+        for path in ("/api/progress", "/api/email-outreach", "/api/community-planning", "/api/screenshot-uploads", "/api/data-sync"):
             with self.subTest(path=path):
                 self.assertEqual(self.request(path, "POST", origin=self.origin)[0], "401 Unauthorized")
                 self.assertEqual(self.request(path, "POST", credentials)[0], "403 Forbidden")
@@ -52,7 +52,7 @@ class PrivateWorkspaceTest(unittest.TestCase):
                 self.assertEqual((status, body), ("200 OK", b"private"))
                 self.assertEqual(headers["Cache-Control"], "no-store")
                 self.assertEqual(headers["X-Frame-Options"], "DENY")
-        self.assertEqual(self.route.call_count, 4)
+        self.assertEqual(self.route.call_count, 5)
 
     def test_health_check_has_no_workspace_data(self):
         self.assertEqual(self.request("/healthz")[::2], ("200 OK", b"OK"))

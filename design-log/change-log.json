@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "package_revision": 34,
+  "package_revision": 39,
   "selected_concept": "B · Bot lanes",
   "production_modified_by_this_lab": false,
   "implementer": "Job Hunter",
@@ -7481,6 +7481,39 @@
       "area": "Home, Careers and Outreach",
       "status": "implemented; awaiting deployment",
       "problem": "Fahad needs the LinkedIn Easy Apply roles that still need him, including yesterday’s pending roles, visible directly on Home with apply links and mark-applied actions. The 8 Dec screenshot uploads also contained new people, roles and one filled-role update that needed to enter Careers and Outreach."
+    },
+    {
+      "id": "v39-home-order-live-data-sync-01",
+      "revision": "v39 Home order and live data sync",
+      "title": "Home analytics lead the LinkedIn queue and live data can sync without redeploys",
+      "area": "Home, Careers, Outreach and data operations",
+      "status": "implemented; awaiting deployment",
+      "recorded_at": "2026-12-09",
+      "problem": "The pending LinkedIn Easy Apply queue appeared before the sprint banner and analytics, while recent submitted applications and receipts were missing from the live portal because data changes still depended on redeploys. Fahad also asked how many LinkedIn requests went in yesterday and whether any of those people accepted.",
+      "research": [
+        {
+          "title": "NN/g visibility of system status",
+          "url": "https://www.nngroup.com/articles/visibility-system-status/"
+        }
+      ],
+      "research_rationale": "The first screen should answer progress before action volume, and application data must be current wherever Fahad looks.",
+      "proposed_change": "Order Home as hero, sprint progress, Outreach analytics, then the LinkedIn Easy Apply queue. Show yesterday's request count and acceptance count in the Outreach snapshot. Add an authenticated same-origin data-sync API that atomically replaces the allowlisted Job Hunter CSV files on the Railway volume, plus a local sync script future runs can use without redeploying.",
+      "trade_off": "The sync API replaces whole CSV files rather than merging individual rows, so the Job Hunter memory files must remain the source of truth.",
+      "acceptance": "At 1440px Home shows the sprint banner and Outreach analytics before Apply on LinkedIn today, margins stay clean, the portal reports 35 applications with the latest Egis Group, Duncan & Ross and Caliberly applications at the top of Done and in Careers, and yesterday's LinkedIn request count is visible.",
+      "evidence": {
+        "gap": "Live post-deployment evidence is held in session results rather than imported into this manifest."
+      },
+      "comparison_assets": [],
+      "supplemental_evidence": [],
+      "provenance": {
+        "confidence": "medium",
+        "source_session": "devin-400240f1edcf4082b7d50fd7e5aab7e9",
+        "production_implementation_verified": false
+      },
+      "source_record": {
+        "kind": "implementation note",
+        "session": "devin-400240f1edcf4082b7d50fd7e5aab7e9"
+      }
     }
   ],
   "verification_evidence": [

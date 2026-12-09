@@ -3398,6 +3398,12 @@ function homeOutreachStats() {
   openOutreach.type = "button";
   openOutreach.addEventListener("click", () => goTo("people", defaultViewState.people, "", openOutreach));
   copy.append(openOutreach);
+  const yesterday = uaeDay(new Date(Date.now() - 86400000));
+  const yesterdayRequests = (historyEvents || []).filter((event) => event.step === "outreach_status"
+    && event.status === "sent" && event.method === "connection_request" && uaeDay(new Date(event.at)) === yesterday);
+  const requestedProfiles = new Set(yesterdayRequests.map((event) => event.profile));
+  const yesterdayAccepted = (payload.linkedin_acceptances || []).filter((row) => requestedProfiles.has(row.linkedin_url));
+  copy.append(el("span", yesterdayRequests.length + " requests went in yesterday · " + yesterdayAccepted.length + " accepted", "detail"));
   wrap.append(copy, chartBars([
     ["Requests sent", counts.requests],
     ["Accepted", counts.accepted],
@@ -3563,7 +3569,7 @@ function renderHome() {
   controls.append(field);
   heroCopy.append(el("p", dayLabel.format(new Date(day + "T00:00:00Z")) + " · UAE time · Sprint day " + dayNumber + " of 30", "detail"), controls);
   hero.append(portrait, heroCopy);
-  content.append(hero, linkedinTodaySection(), sprintProgress(start, day, dayNumber), homeOutreachStats());
+  content.append(hero, sprintProgress(start, day, dayNumber), homeOutreachStats(), linkedinTodaySection());
   const win = celebration(entries, day);
   if (win) content.append(win);
   content.append(homeContactSearch());
