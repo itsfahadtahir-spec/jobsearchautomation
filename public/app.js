@@ -3167,10 +3167,11 @@ function sprintTrendChart(start, dayNumber, submissions, responses) {
 }
 
 function sprintProgress(start, day, dayNumber) {
+  const sprintStart = new Date(Date.parse(day) - (dayNumber - 1) * 86400000).toISOString().slice(0, 10);
   const submissions = payload.roles.filter((role) => {
     if (!sourceSubmitted(role)) return false;
     const submittedDay = activityDay(role.submitted_at);
-    return submittedDay >= start && submittedDay <= day;
+    return submittedDay >= sprintStart && submittedDay <= day;
   });
   const lifetimeCount = payload.roles.filter((role) => sourceSubmitted(role) && activityDay(role.submitted_at) <= day).length;
   const receipts = submissions.filter((role) => role.proof.length);
@@ -3190,7 +3191,7 @@ function sprintProgress(start, day, dayNumber) {
     meter.append(bar);
   }
   copy.append(meter);
-  copy.append(sprintTrendChart(start, dayNumber, submissions, payload.application_responses?.roles || []));
+  copy.append(sprintTrendChart(sprintStart, dayNumber, submissions, payload.application_responses?.roles || []));
   section.append(ring, copy);
   return section;
 }
