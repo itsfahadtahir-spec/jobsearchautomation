@@ -2869,6 +2869,7 @@ function renderSprint() {
   const submitted = careerSortRoles(allRoles.filter(isSubmitted));
   const ready = careerSortRoles(prepRows().filter((role) => careerSystemMatch(role) && role.route === "linkedin" && !isHiddenFromHomePending(role)));
   const employerOpen = careerSortRoles(allRoles.filter((role) => role.route === "external" && !isSubmitted(role) && !role.ineligible_reason && !isRoleClosed(role)));
+  const closedRoles = careerSortRoles(allRoles.filter((role) => !isSubmitted(role) && isRoleClosed(role)));
   const needs = payload.roles.filter((role) => role.owner_action && !isSubmitted(role) && !isRoleClosed(role));
   const replies = submitted.filter((role) => {
     const response = responseForRole(role);
@@ -2883,6 +2884,7 @@ function renderSprint() {
   page.append(careersCompanySection("Apply on LinkedIn", "Newest first. Each role has prepared answers, the job link and a Done button.", ready, "apply"));
   page.append(careersCompanySection("Employer applications", "Open company-site applications and recruiter-led routes.", employerOpen, "external", 6));
   page.append(careersCompanySection("Applications, replies and follow-ups", "Every sent application with proof, replies, people, referral asks and the next step or follow-up date when Gmail has one.", submitted, "progress", 5));
+  if (closedRoles.length) page.append(careersCompanySection("Closed / no longer available", "Roles marked closed or no longer available. Reopen any role at any time.", closedRoles, "apply"));
   byId("result-count").textContent = ready.length + " ready · " + submitted.length + " applied";
   byId("records").replaceChildren(page);
 }
@@ -3842,7 +3844,7 @@ function homeContactSearch() {
     const response = responseById.get(role.id);
     if (filter === "needs") return Boolean(role.owner_action) || ["assessment_invited", "interview_invited", "action_needed"].includes(response?.status);
     if (filter === "waiting") return isSubmitted(role) && response?.status !== "not_this_time";
-    if (filter === "closed") return response?.status === "not_this_time" || Boolean(role.ineligible_reason);
+    if (filter === "closed") return response?.status === "not_this_time" || Boolean(role.ineligible_reason) || isRoleClosed(role);
     return true;
   };
   const personPasses = (person, filter) => {
