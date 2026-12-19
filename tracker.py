@@ -50,7 +50,7 @@ SYNC_FILES = {relative: fields for name, (relative, fields) in FILES.items() if 
 MAX_SYNC_REQUEST = 4 * 1024 * 1024
 ASSETS = {"/": "index.html", **{
     f"/{name}": name for name in (
-        "app.css", "app.js", "community.js", "fahad-portrait.webp", "favicon.ico", "icon.svg", "icon-192.png", "icon-512.png", "manifest.webmanifest",
+        "app.css", "precision.css", "app.js", "community.js", "fahad-portrait.webp", "favicon.ico", "icon.svg", "icon-192.png", "icon-512.png", "manifest.webmanifest",
         "geist.woff2", "geist-mono.woff2", "geist-OFL.txt",
     )
 }, **{f"/{file.name}": file.name for file in (ROOT / "public").glob("company-*.png") if not file.is_symlink()}}

@@ -12,23 +12,29 @@
   <link rel="apple-touch-icon" href="/icon-192.png">
   <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
   <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/precision.css">
   <script src="/community.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#workspace">Skip to workspace</a>
+  <a class="workspace-brand" href="#home" aria-label="Fahad’s Workspace home"><span class="brand-symbol">f.</span><span>Fahad’s workspace<small>Personal operating system</small></span></a>
+  <div class="sidebar-label" aria-hidden="true">WORKSPACE</div>
+  <div class="workspace-profile"><img src="/fahad-portrait.webp" alt=""><span>Fahad Tahir<small>Finance · Dubai, UAE</small></span></div>
   <main class="shell">
     <h1 class="visually-hidden">Fahad’s Workspace</h1>
     <section id="workspace" aria-labelledby="view-title" class="workspace">
       <div class="compact-bar">
+        <div class="workspace-location"><span>Workspace</span><span aria-hidden="true">/</span><strong id="workspace-location">Your day</strong></div>
         <nav class="workspace-links" aria-label="Workspace navigation">
-          <a class="view" href="#home" data-view="home" data-section="home">Your day</a>
+          <a class="view" href="#home" data-view="home" data-section="home">Home</a>
           <a class="view" href="#sprint" data-view="sprint" data-section="careers">Careers</a>
           <a class="view" href="#people" data-view="people" data-section="outreach">Outreach</a>
           <a class="view" href="#community" data-view="community" data-section="community">Community</a>
           <a class="view" href="#voice" data-view="voice" data-section="voice">LinkedIn Voice</a>
         </nav>
         <div class="workspace-tools">
+          <span class="precision-preview">B · Precision preview</span>
           <button type="button" id="back-view" class="back-link" hidden>← Back to Overview</button>
           <details class="bar-menu" id="view-menu">
             <summary id="view-menu-title">Career views</summary>
@@ -86,7 +92,7 @@
     <span>Logging your progress never applies, connects, sends, or publishes anything.</span>
     <div class="inline-links">
       <a href="#design-log" data-view="design-log">Design change log</a>
-      <a href="https://app.devin.ai/sessions/1e65d7de9c6c4a8eabeb85e2176122f0">Request changes</a>
+      <a href="https://app.devin.ai/sessions/caa28c6a0fc64340b23cf4294e7c85f9">Request changes</a>
     </div>
   </footer>
   <nav class="mobile-nav" aria-label="Pages">

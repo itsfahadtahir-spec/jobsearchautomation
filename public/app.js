@@ -160,6 +160,10 @@ function routeItem(target) {
 let view = hashView();
 const savedEntry = history.state?.jobHunter;
 if (savedEntry?.view === view) Object.assign(viewState[view], savedEntry.filters);
+if (view === "home") {
+  const requestedDay = new URLSearchParams(location.hash.split("?")[1]).get("day");
+  if (/^\d{4}-\d{2}-\d{2}$/.test(requestedDay || "") && Number.isFinite(Date.parse(requestedDay))) viewState.home.day = requestedDay;
+}
 let focusedRole = view === "people" ? "" : routeItem(view);
 let payload = null;
 let responsesSnapshot = null;
@@ -1924,6 +1928,25 @@ function renderPeople(rows, sections) {
     return;
   }
   const list = el("div", "", "people-list contacts-list");
+  if (focusedPerson) {
+    const switcher = el("div", "", "contact-switcher");
+    const label = el("label", "CONTACT WORKSPACE");
+    const select = el("select");
+    select.setAttribute("aria-label", "Switch contact");
+    for (const person of payload.contacts.filter((person) => !person.inactive || person.url === focusedPerson)) {
+      const option = el("option", person.name + " · " + person.company);
+      option.value = person.url;
+      option.selected = person.url === focusedPerson;
+      select.append(option);
+    }
+    select.addEventListener("change", () => goTo("people", {}, "", select, select.value));
+    label.append(select);
+    const back = el("button", "All contacts", "button");
+    back.type = "button";
+    back.addEventListener("click", () => goTo("people", {}, "", back));
+    switcher.append(label, back);
+    list.append(switcher);
+  }
   if (!focusedPerson) {
     const selection = viewState.people;
     const heading = el("div", "", "outreach-directory-heading");
@@ -2416,6 +2439,10 @@ function restoreView() {
   focusedRole = view === "people" ? "" : routeItem(view);
   focusedPerson = view === "people" ? routeItem(view) || saved?.person || "" : "";
   if (saved?.filters) Object.assign(viewState[view], saved.filters);
+  if (view === "home") {
+    const requestedDay = new URLSearchParams(location.hash.split("?")[1]).get("day");
+    if (/^\d{4}-\d{2}-\d{2}$/.test(requestedDay || "") && Number.isFinite(Date.parse(requestedDay))) viewState.home.day = requestedDay;
+  }
   closeWorkspaceMenus();
   showWriteError("");
   render();
@@ -2867,10 +2894,10 @@ function careersRepliesSection() {
 function renderSprint() {
   const allRoles = payload.roles.filter(careerSystemMatch);
   const submitted = careerSortRoles(allRoles.filter(isSubmitted));
-  const ready = careerSortRoles(prepRows().filter((role) => careerSystemMatch(role) && role.route === "linkedin" && !isHiddenFromHomePending(role)));
-  const employerOpen = careerSortRoles(allRoles.filter((role) => role.route === "external" && !isSubmitted(role) && !role.ineligible_reason && !isRoleClosed(role)));
+  const ready = careerSortRoles(prepRows().filter((role) => careerSystemMatch(role) && !role.owner_action && role.route === "linkedin" && !isHiddenFromHomePending(role)));
+  const employerOpen = careerSortRoles(allRoles.filter((role) => role.route === "external" && !role.owner_action && !isSubmitted(role) && !role.ineligible_reason && !isRoleClosed(role)));
   const closedRoles = careerSortRoles(allRoles.filter((role) => !isSubmitted(role) && isRoleClosed(role)));
-  const needs = payload.roles.filter((role) => role.owner_action && !isSubmitted(role) && !isRoleClosed(role));
+  const needs = careerSortRoles(allRoles.filter((role) => role.owner_action && !isSubmitted(role) && !isRoleClosed(role)));
   const replies = submitted.filter((role) => {
     const response = responseForRole(role);
     return response && !["not_checked", "application_received"].includes(response.status);
@@ -3075,9 +3102,7 @@ function contactJourney(person) {
 }
 
 function botAvatar(name) {
-  const colors = { "Job Hunter": "#2f6b4f", "Email Drafter & outreach": "#6f5630", "Community Host": "#28303e", "LinkedIn Voice": "#6f520e" };
   const mark = el("span", name.split(/\s+/).slice(0, 2).map((word) => word[0]).join(""), "bot-avatar");
-  mark.style.background = colors[name] || "#434a57";
   mark.setAttribute("aria-hidden", "true");
   return mark;
 }
@@ -3278,20 +3303,28 @@ function laneInsight(lane, day) {
 }
 
 function laneCard(lane, [name, description, route], current, day) {
-  const column = el("section", "", "sprint-box home-lane lane-" + lane);
-  const heading = el("div", "", "home-lane-heading bot-heading");
+  const column = el("details", "", "sprint-box home-lane lane-" + lane);
+  const laneKey = "precision-lane-" + lane;
+  try { if (!disclosureState.has(laneKey)) disclosureState.set(laneKey, localStorage.getItem(laneKey) !== "closed"); } catch {}
+  rememberDisclosure(column, laneKey, true);
+  column.addEventListener("toggle", () => {
+    try { localStorage.setItem(laneKey, column.open ? "open" : "closed"); } catch {}
+  });
+  const heading = el("summary", "", "home-lane-heading bot-heading");
   const identity = el("div", "", "bot-identity");
   identity.replaceChildren(botAvatar(name), (() => {
     const copy = el("div");
     copy.append(el("h3", name), el("p", description, "detail"));
     return copy;
   })());
-  heading.append(identity);
+  heading.append(identity, el("span", String(current.filter((entry) => entry.lane === lane).length) + " updates", "lane-count"));
   const insight = laneInsight(lane, day);
   const run = el("p", "Last data update " + activityTime(payload.source_synced_at) + " · next morning run not on file", "lane-run detail");
   const facts = el("dl", "", "lane-insights");
   for (const [label, value] of insight.lines) facts.append(el("dt", label), el("dd", value));
-  column.append(heading, run, facts);
+  column.append(heading);
+  const laneBody = el("div", "", "lane-body");
+  laneBody.append(run, facts);
   const needs = lane === "jobs" ? ownerNeeds().roles : [];
   if (needs.length) {
     const todo = el("div", "", "lane-needs");
@@ -3301,24 +3334,25 @@ function laneCard(lane, [name, description, route], current, day) {
       list.append(el("li", item.title || item.name));
     }
     todo.append(list);
-    column.append(todo);
+    laneBody.append(todo);
   }
   if (lane === "outreach") {
-    column.append(el("p", "Names, messages and next actions stay in Outreach.", "detail"));
+    laneBody.append(el("p", "Names, messages and next actions stay in Outreach.", "detail"));
   } else {
     const tasks = current.filter((entry) => entry.lane === lane);
-    if (!tasks.length) column.append(el("p", "No activity logged for this day.", "detail"));
+    if (!tasks.length) laneBody.append(el("p", "No activity logged for this day.", "detail"));
     else {
-      column.append(...tasks.slice(0, 4).map(enrichedHomeCard));
+      laneBody.append(...tasks.slice(0, 4).map(enrichedHomeCard));
       if (tasks.length > 4) {
         const more = el("details", "", "sprint-disclosure");
         rememberDisclosure(more, "home-lane-" + day + "-" + lane);
         more.append(el("summary", "Show " + (tasks.length - 4) + " more"), ...tasks.slice(4).map(enrichedHomeCard));
-        column.append(more);
+        laneBody.append(more);
       }
     }
   }
-  column.append(homeTrackerLink("Open " + pageInfo[route][0], route));
+  laneBody.append(homeTrackerLink("Open " + pageInfo[route][0], route));
+  column.append(laneBody);
   return column;
 }
 
@@ -3581,8 +3615,8 @@ function nextActionsSection() {
         badge: statusName(item.status),
         title: item.company + " · " + item.title,
         detail: item.deadline_at || item.deadline ? "Due " + (item.deadline_at || item.deadline) : "Check email for timing",
-        actionLabel: "Open Careers",
-        onClick: (btn) => goTo("sprint", defaultViewState.sprint, "", btn),
+        actionLabel: "View application",
+        onClick: (btn) => goTo("applied", defaultViewState.applied, item.id, btn),
       });
     }
   }
@@ -3592,9 +3626,9 @@ function nextActionsSection() {
       priority: 2,
       badge: "LinkedIn",
       title: pendingLinkedin.length + (pendingLinkedin.length === 1 ? " Easy Apply role waiting" : " Easy Apply roles waiting"),
-      detail: "Open, apply or mark Closed right below.",
-      actionLabel: "Jump to queue",
-      onClick: () => document.querySelector(".home-linkedin-list")?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      detail: "Prepared answers and application logging are in Careers.",
+      actionLabel: "Review roles",
+      onClick: (btn) => goTo("linkedin", defaultViewState.linkedin, "", btn),
     });
   }
   const peopleWaiting = payload.contacts.filter((person) => !person.inactive && contactJourney(person).todo);
@@ -3619,19 +3653,35 @@ function nextActionsSection() {
       onClick: (btn) => goTo("voice-proposals", defaultViewState["voice-proposals"], voiceTodos[0].post.id, btn),
     });
   }
-  if (!items.length) return null;
-  const section = homeSection("Next actions", "Ranked by urgency — Home is your attention layer; Careers holds the full system of record.");
+  for (const role of payload.roles.filter((role) => role.owner_action && !isSubmitted(role) && !isRoleClosed(role))) {
+    items.push({ priority: 2, badge: "Decision", title: role.company + " · " + role.title,
+      detail: role.owner_action.next_step || role.owner_action.reason, actionLabel: "Review decision",
+      onClick: (btn) => goTo("sprint", { ...defaultViewState.sprint }, "", btn) });
+  }
+  items.sort((a, b) => a.priority - b.priority);
+  const section = homeSection("Next actions", "Your decisions first. Bot-owned work stays in the lanes below.");
   section.classList.add("home-next-actions");
+  section.querySelector("header")?.append(el("span", items.length + " waiting", "queue-count"));
   const list = el("div", "", "next-actions-list");
-  for (const item of items.slice(0, 5)) {
+  if (!items.length) list.append(el("p", payload.stale || historyEvents === null ? "Some records are unavailable. Refresh data before checking your queue." : "All caught up. Your bots’ latest work is below.", "empty"));
+  const appendAction = (item, index) => {
     const row = el("article", "", "next-action-row");
+    row.append(el("span", String(index + 1).padStart(2, "0"), "action-rank"));
     const copy = el("div", "", "next-action-copy");
-    copy.append(el("span", item.badge, "tag attention"), el("strong", item.title), el("span", item.detail, "detail"));
+    copy.append(el("span", item.badge, "tag" + (item.priority === 1 ? " attention" : "")), el("strong", item.title), el("span", item.detail, "detail"));
     const btn = el("button", item.actionLabel, "button");
     btn.type = "button";
     btn.addEventListener("click", () => item.onClick(btn));
     row.append(copy, btn);
-    list.append(row);
+    return row;
+  };
+  items.slice(0, 5).forEach((item, index) => list.append(appendAction(item, index)));
+  if (items.length > 5) {
+    const more = el("details", "", "queue-more");
+    rememberDisclosure(more, "next-actions-more");
+    more.append(el("summary", "Show " + (items.length - 5) + " more actions"));
+    items.slice(5).forEach((item, index) => more.append(appendAction(item, index + 5)));
+    list.append(more);
   }
   section.append(list);
   return section;
@@ -3757,12 +3807,13 @@ function renderHome() {
   portrait.className = "home-portrait";
   const heroCopy = el("div", "", "home-hero-copy");
   const goal = "5 applications and 5 outreach notes";
-  heroCopy.append(el("p", "Your job hunt command room", "eyebrow"), el("h2", "Good day, Fahad."), el("p", "Today’s goal: " + goal + ".", "lede"));
+  heroCopy.append(el("p", "YOUR DAY, IN FOCUS", "eyebrow"), el("h2", "Good day, Fahad."), el("p", "Today’s goal: " + goal + ".", "lede"));
   const controls = el("div", "", "home-day-controls");
   const setDay = (value, focus) => {
     if (!value || value < start || value > last) return;
     viewState.home.day = value;
     rememberView();
+    history.replaceState(history.state, "", "#home?day=" + value);
     renderHome();
     byId(focus)?.focus({ preventScroll: true });
   };
@@ -3789,24 +3840,24 @@ function renderHome() {
   });
   field.append(calendar);
   controls.append(field);
-  heroCopy.append(el("p", dayLabel.format(new Date(day + "T00:00:00Z")) + " · UAE time · Sprint day " + dayNumber + " of 30", "detail"), controls);
-  hero.append(portrait, heroCopy);
-  content.append(hero, sprintProgress(start, day, dayNumber), homeOutreachStats());
+  heroCopy.append(el("p", dayLabel.format(new Date(day + "T00:00:00Z")) + " · UAE time · Sprint day " + dayNumber + " of 30", "detail"));
+  hero.append(portrait, heroCopy, controls);
+  content.append(hero);
   const nextActions = nextActionsSection();
   if (nextActions) content.append(nextActions);
-  content.append(linkedinTodaySection());
-  const win = celebration(entries, day);
-  if (win) content.append(win);
-  content.append(homeContactSearch());
-  const due = assessmentPanel();
-  if (due) content.append(due);
-  content.append(doneSection(), agendaSection(day), progressSection());
   if (payload.stale || workspaceLoadError || historyEvents === null) {
     content.append(el("p", "Some data is unavailable. Counts show the records we could load.", "notice home-notice"));
   }
   const lanes = el("div", "", "home-lanes");
   for (const [lane, laneInfo] of Object.entries(homeLanes)) lanes.append(laneCard(lane, laneInfo, current, day));
-  content.append(lanes);
+  const laneSection = homeSection("Bot lanes", "The plan, the proof, and who owns the next step.");
+  laneSection.classList.add("bot-lanes-section");
+  laneSection.append(lanes);
+  content.append(laneSection, homeContactSearch());
+  const momentum = el("details", "", "momentum-disclosure");
+  rememberDisclosure(momentum, "precision-momentum");
+  momentum.append(el("summary", "Sprint momentum & activity"), sprintProgress(start, day, dayNumber), homeOutreachStats());
+  content.append(momentum);
   root.replaceChildren(content);
 }
 
@@ -4856,6 +4907,8 @@ function updateNeedsCount() {
 
 function render() {
   updateNeedsCount();
+  byId("workspace-location").textContent = pageInfo[view]?.[0] || "Workspace";
+  document.body.classList.toggle("contact-open", Boolean(focusedPerson));
   byId("result-count").classList.remove("email-contact-count");
   renderSignal.abort();
   renderSignal = new AbortController();
