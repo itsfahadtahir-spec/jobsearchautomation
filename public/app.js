@@ -162,6 +162,14 @@ function routeHomeDay() {
   return new URLSearchParams(location.hash.split("?")[1]).get("day") || "";
 }
 
+function applyRoutePanels() {
+  const params = new URLSearchParams(location.hash.split("?")[1]);
+  if (view === "voice-proposals" && focusedRole && params.get("review") === "changes") {
+    disclosureState.set("voice-change:" + focusedRole, true);
+  }
+  if (view === "community-season") viewState[view].handoff = params.get("handoff") || "";
+}
+
 let view = hashView();
 const savedEntry = history.state?.jobHunter;
 if (savedEntry?.view === view) Object.assign(viewState[view], savedEntry.filters);
@@ -2408,14 +2416,10 @@ function restoreView() {
   const saved = entry?.view === view ? entry : null;
   backTo = saved?.backTo || saved?.drillFrom || "";
   focusedRole = view === "people" ? "" : routeItem(view);
-  if (view === "voice-proposals" && focusedRole &&
-      new URLSearchParams(location.hash.split("?")[1]).get("review") === "changes") {
-    disclosureState.set("voice-change:" + focusedRole, true);
-  }
   focusedPerson = view === "people" ? routeItem(view) || saved?.person || "" : "";
   if (saved?.filters) Object.assign(viewState[view], saved.filters);
   if (view === "home" && routeHomeDay()) viewState.home.day = routeHomeDay();
-  if (view === "community-season") viewState[view].handoff = new URLSearchParams(location.hash.split("?")[1]).get("handoff") || "";
+  applyRoutePanels();
   closeWorkspaceMenus();
   showWriteError("");
   render();
@@ -4929,5 +4933,6 @@ window.setInterval(() => {
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) refresh();
 });
+applyRoutePanels();
 render();
 refresh();
