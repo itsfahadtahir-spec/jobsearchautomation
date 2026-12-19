@@ -2293,6 +2293,16 @@ function postLog(today) {
   const panel = el("section", "", "workspace-block");
   panel.append(el("h3", "Published posts"),
     el("p", "Log published posts and observed replies or mentions. Timing alone doesn’t prove a post caused a reply.", "detail"));
+  const publishedDrafts = [...voicePosted.values()].sort((a, b) => b.day.localeCompare(a.day));
+  if (publishedDrafts.length) {
+    const list = el("ul", "", "post-list voice-posted-list");
+    for (const post of publishedDrafts) {
+      const item = el("li");
+      item.append(el("span", post.title, "name"), el("span", "Posted on " + shortDate(post.day), "detail"));
+      list.append(item);
+    }
+    panel.append(list);
+  }
   const form = el("form", "", "post-form");
   const [dayLabel, day] = field("Post date", "date");
   const [topicLabel, topic] = field("Topic", "text", 180);
@@ -2337,7 +2347,7 @@ function postLog(today) {
     item.append(remove);
     list.append(item);
   }
-  if (!posts.length) panel.append(el("p", "No posts logged.", "detail"));
+  if (!posts.length && !publishedDrafts.length) panel.append(el("p", "No posts logged.", "detail"));
   panel.append(list);
   return panel;
 }
@@ -4395,7 +4405,9 @@ function voiceReviewControls(proposal, review) {
   postButton.setAttribute("aria-label", "Save publication date for " + proposal.title);
   postButton.addEventListener("click", async () => {
     postButton.disabled = true;
-    if (!await saveEvent({ step: "voice_posted", draft_id: proposal.id, day: uaeDay(new Date()) })) postButton.disabled = false;
+    if (await saveEvent({ step: "voice_posted", draft_id: proposal.id, day: uaeDay(new Date()) })) {
+      postButton.textContent = "Posted " + shortDate(voicePosted.get(proposal.id).day);
+    } else postButton.disabled = false;
   });
   const key = "voice-change:" + proposal.id;
   const summary = el("button", "Request changes", "button");
