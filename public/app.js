@@ -76,7 +76,7 @@ const legacyOutreachStatus = { request_sent: "sent", message_sent: "sent", no_re
 const viewState = {
   home: { contactQuery: "", day: "", filter: "all", agendaFilter: "all", contactFilter: "all" },
   "design-log": {},
-  sprint: {},
+  sprint: { stage: "all", source: "all", sort: "newest" },
   community: {},
   "community-season": { handoff: "" },
   "community-lineup": {},
@@ -2675,7 +2675,7 @@ function careersCompanySection(title, description, roles, mode, limit = 0) {
   return section;
 }
 
-const careersSystemState = { stage: "all", source: "all", sort: "newest" };
+const careersSystemState = viewState.sprint;
 
 function careerStageForFilter(role) {
   if (isRoleClosed(role)) return "Closed";
@@ -2714,7 +2714,11 @@ function careersControlBar(allRoles) {
     const select = el("select");
     select.append(...options.map((value) => new Option(value === "all" ? "All" : value, value)));
     select.value = careersSystemState[key];
-    select.addEventListener("change", () => { careersSystemState[key] = select.value; render(); });
+    select.addEventListener("change", () => {
+      careersSystemState[key] = select.value;
+      rememberView();
+      render();
+    });
     label.append(select);
     controls.append(label);
   };
