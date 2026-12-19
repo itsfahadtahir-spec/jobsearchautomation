@@ -1160,7 +1160,7 @@ class TrackerTest(unittest.TestCase):
             {"role_url": self.external, "question": "Visa Status", "answer_entered": "Employment",
              "recovered_from": "form"},
             {"role_url": self.external, "question": "Cover Letter",
-             "answer_entered": "Portfolio at https://fahadtahir.me", "recovered_from": "form"},
+             "answer_entered": "Portfolio at <https://fahadtahir.me>", "recovered_from": "form"},
             {"role_url": self.external, "question": "Private Portfolio Path",
              "answer_entered": "https://fahadtahir.me/private-doc", "recovered_from": "form"},
             {"role_url": self.external, "question": "Lookalike Host",
@@ -1169,7 +1169,7 @@ class TrackerTest(unittest.TestCase):
         self.assertEqual(self.roles()["Analyst"]["submitted_answers"], [
             {"question": "Expected salary", "answer": "AED 22,000"},
             {"question": "Visa Status", "answer": "Employment"},
-            {"question": "Cover Letter", "answer": "Portfolio at https://fahadtahir.me"},
+            {"question": "Cover Letter", "answer": "Portfolio at <https://fahadtahir.me>"},
         ])
 
     def test_role_closed_event_persists_in_progress(self):

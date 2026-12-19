@@ -537,7 +537,7 @@ def shareable_answer(question, answer):
     if PRIVATE_ANSWER.search(question) or PRIVATE_ANSWER_FILE.search(answer):
         return False
     for match in PRIVATE_ANSWER_URL.finditer(answer):
-        if not PUBLIC_PROFILE_URL.match(match.group(0).rstrip(".,;)'\"")):
+        if not PUBLIC_PROFILE_URL.match(match.group(0).rstrip(".,;)'\">]")):
             return False
     return True
 
