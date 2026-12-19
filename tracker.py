@@ -70,9 +70,10 @@ RESPONSE_WITHOUT_EMAIL = {"no_response", "unclear"}
 RESPONSE_ACTION_STATES = {"assessment_invited", "interview_invited", "action_needed"}
 RESPONSE_CLOSED_OUTCOME = re.compile(
     r"\b(?:decided|chosen) not to (?:move forward|proceed)\b"
-    r"|\b(?:will not|won['’]t) (?:proceed|(?:be )?(?:moving|move) forward) with (?:your|the) application\b",
+    r"|\b(?:will not|won['’]t) (?:proceed|(?:be )?(?:moving|move) forward)\b",
     re.I,
 )
+RESPONSE_OUTCOME_CLAUSE_END = re.compile(r"[.!?;]|\b(?:but|and\s+(?:asks?|requests?|seeks?))\b", re.I)
 RESPONSE_CONDITIONAL_CLOSURE = re.compile(
     r"\b(?:(?:not\s+)?until|unless|pending|before|without|if|subject to)\b", re.I,
 )
@@ -609,6 +610,19 @@ def gmail_message_url(raw):
     return ""
 
 
+def classify_application_response(status, summary, excerpt):
+    if status not in {"action_needed", "not_this_time"}:
+        return status, summary
+    declined = False
+    for text in (summary, excerpt):
+        for outcome in RESPONSE_CLOSED_OUTCOME.finditer(text):
+            clause = RESPONSE_OUTCOME_CLAUSE_END.split(text[outcome.end():], maxsplit=1)[0]
+            if RESPONSE_CONDITIONAL_CLOSURE.search(clause):
+                return "action_needed", summary if text == summary else (outcome.group() + clause).strip()
+            declined = True
+    return ("not_this_time" if declined else status), summary
+
+
 def response_action(row, status, excerpt, summary):
     if status == "not_this_time":
         return {}
@@ -663,13 +677,7 @@ def application_responses(roles, rows, events):
         has_email = status not in RESPONSE_WITHOUT_EMAIL
         if has_email and (received == minimum or not (gmail_url or (subject and excerpt))):
             continue
-        if status == "action_needed":
-            outcome = RESPONSE_CLOSED_OUTCOME.search(summary)
-            if outcome:
-                continuation = re.split(r"[.!?;]|\b(?:but|and\s+(?:asks?|requests?|seeks?))\b",
-                                        summary[outcome.end():], maxsplit=1, flags=re.I)[0]
-                if not RESPONSE_CONDITIONAL_CLOSURE.search(continuation):
-                    status = "not_this_time"
+        status, task = classify_application_response(status, summary, excerpt)
         if checked > audit_time({"at": last_check}):
             last_check = row["checked_at"]
         # A later scan with no new match must not erase a verified response.
@@ -679,7 +687,7 @@ def application_responses(roles, rows, events):
         latest[key] = (order, {"status": status,
                                **({"at": row["email_date"], "subject": subject, "excerpt": excerpt,
                                    "sender": audit_text(row.get("email_from", ""))[:200], "gmail_url": gmail_url,
-                                   "summary": summary, **response_action(row, status, excerpt, summary)}
+                                   "summary": summary, **response_action(row, status, excerpt, task)}
                                   if has_email else {})})
     applied.sort(key=lambda r: (latest.get(r["id"], ((minimum, minimum), {}))[0][0],
                                 r["submitted_at"], r["id"]), reverse=True)

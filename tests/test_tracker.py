@@ -541,7 +541,7 @@ class TrackerTest(unittest.TestCase):
             {"action_required": "false"}, "application_received", "", summary,
         ), {})
 
-    def test_verified_application_closure_does_not_turn_cv_consent_into_a_deadline(self):
+    def test_application_response_classification_preserves_only_hiring_tasks(self):
         roles = [{"id": self.external, "status": "submitted", "submitted_at": "2026-11-29",
                   "listing_url": self.external, "employer_url": "", "title": "Analyst", "company": "Acme"}]
         row = {"role_url": self.external, "response_status": "action_needed", "checked_at": "2026-11-30T12:00:00Z",
@@ -562,19 +562,23 @@ class TrackerTest(unittest.TestCase):
         self.assertEqual(response["status"], "action_needed")
         self.assertIn("deadline_at", response)
 
-        for summary in (
-            "Acme won’t move forward with your application until you send the document.",
-            "Acme won't proceed with the application, unless you send the document.",
-            "Acme won't proceed with the application if you do not send the document.",
-            "Acme decided not to proceed pending receipt of your document.",
+        deadline = "Please submit the document within 2 days of receiving this email."
+        for summary, excerpt, task in (
+            ("Acme won’t move forward with your application until you send the document.", deadline, None),
+            ("Acme won't proceed with the application, unless you send the document.", deadline, None),
+            ("Acme won't proceed with the application if you do not send the document.", deadline, None),
+            ("Acme decided not to proceed pending receipt of your document.", deadline, None),
+            ("Acme decided not to proceed.", "We won't proceed until you send the document. " + deadline,
+             "won't proceed until you send the document"),
         ):
-            with self.subTest(summary=summary):
-                conditional = {**row, "response_summary": summary,
-                               "email_excerpt": "Please submit the document within 2 days of receiving this email."}
-                response, = tracker.application_responses(roles, [conditional], [])["roles"]
-                self.assertEqual(response["status"], "action_needed")
-                self.assertEqual(response["next_step"], summary)
-                self.assertEqual(response["deadline_at"], "2026-12-02T11:00:00+00:00")
+            for upstream_status in ("action_needed", "not_this_time"):
+                with self.subTest(summary=summary, excerpt=excerpt, upstream_status=upstream_status):
+                    conditional = {**row, "response_status": upstream_status,
+                                   "response_summary": summary, "email_excerpt": excerpt}
+                    response, = tracker.application_responses(roles, [conditional], [])["roles"]
+                    self.assertEqual(response["status"], "action_needed")
+                    self.assertEqual(response["next_step"], task or summary)
+                    self.assertEqual(response["deadline_at"], "2026-12-02T11:00:00+00:00")
 
     def test_response_statuses_never_serve_email_evidence_with_gate_off(self):
         self.write("applications", [{"role_url": self.external, "apply_channel": "external", "status": "submitted"}])
