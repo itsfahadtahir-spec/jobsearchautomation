@@ -2056,7 +2056,10 @@ function applicationTrack(role) {
     responseCopy.append(el("strong", statusName(response.status)), el("p", response.summary || response.subject || "Reply details unavailable.", "detail"));
   } else responseCopy.append(el("p", "No employer update recorded yet.", "detail"));
   const latest = notes.at(-1);
-  const next = noteAtLeastAsRecent(latest, response) && (latest.next_step || latest.next_date) ? latest : response;
+  const hasCurrentNoteAction = noteAtLeastAsRecent(latest, response) && (latest.next_step || latest.next_date);
+  const next = currentStage === "closed"
+    ? (hasCurrentNoteAction && latest.stage === "closed" ? latest : null)
+    : (hasCurrentNoteAction ? latest : response);
   const date = next?.next_date || next?.deadline_at || next?.deadline;
   if (currentStage !== "closed" || next?.next_step || date) {
     section.append(el("p", [next?.next_step || "Next step not recorded", date ? activityTime(date) : "Date not confirmed"].join(" · "), "next-step"));
