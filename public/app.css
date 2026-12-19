@@ -1360,6 +1360,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
   outline-offset: 2px;
 }
 @media (max-width: 760px) {
+  .careers-company-grid, .agenda-companies { grid-template-columns:minmax(0,1fr); }
   .sprint-progress-card { grid-template-columns:minmax(0,1fr); justify-items:center; overflow:hidden; max-width:100%; }
   .sprint-progress-copy { min-width:0; width:100%; max-width:100%; overflow:hidden; }
   .sprint-meter, .sprint-trend { max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; }
