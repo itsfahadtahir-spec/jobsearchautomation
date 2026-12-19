@@ -203,12 +203,14 @@ function companyMark(company) {
 
 function statusName(status) {
   if (!status) return "Not logged";
+  if (status === "not_this_time") return "Closed";
   if (Object.hasOwn(stateLabels, status)) return stateLabels[status];
   const plain = status.replaceAll("_", " ");
   return plain.charAt(0).toUpperCase() + plain.slice(1);
 }
 
 function recordedStatus(role) {
+  if (responseForRole(role)?.status === "not_this_time") return "not_this_time";
   if (role.ineligible_reason && !isSubmitted(role)) return "ineligible";
   if (role.owner_action && !isSubmitted(role)) return "owner_action";
   if (role.bot_follow_up && !isSubmitted(role)) return "bot_follow_up";
@@ -471,7 +473,7 @@ function roleRow(role) {
     : role.source, "detail"));
   const status = recordedStatus(role);
   if (status === "owner_action") row.classList.add("owner-action-row");
-  const tone = isSubmitted(role) ? "submitted"
+  const tone = status === "not_this_time" ? "closed" : isSubmitted(role) ? "submitted"
     : status === "owner_action" ? "attention"
     : ["blocked", "needs_login", "pending", "bot_follow_up"].includes(status) ? "check" : "";
   const progress = cell(el("span", statusName(status), "tag " + tone), "Status");
@@ -554,6 +556,7 @@ async function copyField(value, button, text, label, feedback = "Copied to clipb
 }
 
 function roleState(role) {
+  if (responseForRole(role)?.status === "not_this_time") return "Closed";
   if (isSubmitted(role)) return "Applied · " + (checkedEvent("easy_apply", role.id) ? "Self-reported on LinkedIn" : routes[role.route]);
   if (role.ineligible_reason) return "Not eligible · " + role.ineligible_reason;
   if (role.route === "linkedin") return "To apply · Your Easy Apply queue";
@@ -1887,7 +1890,9 @@ function renderApplied(roles) {
     }
     record.append(el("p", role.company, "studio-company-name"), title, el("p", activityTime(role.submitted_at), "detail"));
     heading.append(companyMark(role.company), record);
-    card.append(heading, el("span", sourceSubmitted(role) ? "Submitted" : "Applied · you marked it", "tag submitted"));
+    const closed = responseForRole(role)?.status === "not_this_time";
+    card.append(heading, el("span", closed ? "Closed" : sourceSubmitted(role) ? "Submitted" : "Applied · you marked it",
+      "tag " + (closed ? "closed" : "submitted")));
     card.append(applicationTrack(role));
     if (role.result_summary) card.append(el("p", role.result_summary, "applied-summary"));
     const receipts = el("div", "", "applied-receipts");
@@ -2106,7 +2111,7 @@ function goTo(target, settings = {}, role = "", trigger = null, person = "", rep
   showWriteError("");
   render();
   if (view === "home" || isCommunityView() || view === "voice-proposals") refreshCommunity();
-  if (view === "responses") refreshResponses();
+  if (view === "responses" || (view === "home" && locallyAppliedRoles().length)) refreshResponses();
   if (view === "people") refreshEmailOutreach();
   byId("view-title").focus({ preventScroll: true });
   byId("workspace").scrollIntoView({ block: "start" });
@@ -2132,7 +2137,7 @@ function restoreView() {
   showWriteError("");
   render();
   if (view === "home" || isCommunityView() || view === "voice-proposals") refreshCommunity();
-  if (view === "responses") refreshResponses();
+  if (view === "responses" || (view === "home" && locallyAppliedRoles().length)) refreshResponses();
   if (view === "people") refreshEmailOutreach();
   const trigger = saved?.focus && document.querySelector(`[data-nav-anchor="${CSS.escape(saved.focus)}"]`);
   const focusTarget = trigger?.closest("details:not([open])")?.querySelector("summary") || trigger
@@ -2596,7 +2601,7 @@ function careersRepliesSection() {
     row.append(companyMark(item.company));
     const copy = el("div", "", "careers-reply-copy");
     const head = el("div", "", "careers-reply-head");
-    head.append(el("strong", item.company), el("span", item.status, "tag " + (item.status === "not this time" ? "closed" : "submitted")));
+    head.append(el("strong", item.company), el("span", item.status, "tag " + (item.status === "Closed" ? "closed" : "submitted")));
     copy.append(head, el("p", item.title + " · " + item.channel + (item.at ? " · " + activityTime(item.at) : ""), "detail"),
       el("p", item.summary, "careers-reply-summary"));
     row.append(copy);
@@ -2758,6 +2763,9 @@ function homeTrackerLink(label, target, item = "") {
 }
 
 function responseForRole(role) {
+  if (isSubmitted(role) && !sourceSubmitted(role)) {
+    return responsesSnapshot?.roles?.find((item) => item.id === role.id) || null;
+  }
   return payload?.application_responses?.roles?.find((item) => item.id === role.id) || null;
 }
 
@@ -3175,25 +3183,44 @@ function homeOutreachStats() {
   return wrap;
 }
 
-function upcomingApplicationActions() {
-  const deadline = (role) => Date.parse(role.deadline_at || role.deadline) || Infinity;
-  return (payload.application_responses?.roles || [])
-    .filter((role) => ["assessment_invited", "interview_invited", "action_needed"].includes(role.status))
-    .sort((a, b) => deadline(a) - deadline(b));
+function locallyAppliedRoles() {
+  return (payload?.roles || []).filter((role) => isSubmitted(role) && !sourceSubmitted(role));
 }
 
-function homeDueStrip(actions) {
+function upcomingApplicationActions(today, locallyApplied) {
+  const responses = new Map((payload.application_responses?.roles || []).map((response) => [response.id, response]));
+  for (const role of locallyApplied) {
+    const response = responseForRole(role);
+    if (response) responses.set(role.id, response);
+  }
+  return [...responses.values()]
+    .filter((response) => ["assessment_invited", "interview_invited", "action_needed"].includes(response.status))
+    .map((response) => {
+      const date = response.deadline_at || response.deadline;
+      const time = Date.parse(date);
+      return { response, time, rank: !Number.isFinite(time) ? 2 : activityDay(date) < today ? 1 : 0 };
+    })
+    .sort((a, b) => a.rank - b.rank || a.time - b.time)
+    .map(({ response }) => response);
+}
+
+function homeDueStrip(actions, hasLocallyApplied) {
   const strip = el("section", "", "home-due-strip");
   strip.append(el("strong", "Assessments & interviews"));
-  if (workspaceLoadError || payload.stale || payload.application_responses?.state !== "ready") {
+  const checkingLocal = hasLocallyApplied && !responsesSnapshot;
+  const unavailable = workspaceLoadError || payload.stale || payload.application_responses?.state !== "ready" ||
+    (hasLocallyApplied && responsesSnapshot && responsesSnapshot.state !== "ready");
+  if (unavailable) {
     strip.append(el("p", "Couldn’t confirm the latest deadlines. Use Refresh data to retry.", "detail"));
+  } else if (checkingLocal) {
+    strip.append(el("p", "Checking deadlines for applications you marked applied…", "detail"));
   }
   if (actions.length) {
     const item = actions[0];
     const due = item.deadline_at ? activityTime(item.deadline_at) : item.deadline;
     const label = [item.company, responseStates[item.status][0], due ? "Due " + due : "Date not on file"].join(" · ");
     strip.append(homeTrackerLink(label, "applied", item.id));
-  } else if (!workspaceLoadError && !payload.stale && payload.application_responses?.state === "ready") {
+  } else if (!unavailable && !checkingLocal) {
     strip.append(el("p", "No assessments or interviews need action.", "detail"));
   }
   return strip;
@@ -3208,11 +3235,13 @@ function nextActionsSection(due) {
   const applications = [...openDecisions, ...easyApply].slice(0, 2).map((role) => {
     const key = "role:" + role.id;
     const title = role.company + " · " + role.title;
+    const form = role.owner_action?.form_url;
     const job = role.employer_url || role.listing_url || role.url;
     return {
       kind: "Application", title,
       detail: role.owner_action?.next_step || "Review the suggested answers and apply on LinkedIn.",
-      link: role.route === "linkedin" ? homeTrackerLink("Open screening prep", "linkedin", role.id)
+      link: form ? action("Open application form", form, role.title)
+        : role.route === "linkedin" ? homeTrackerLink("Open screening prep", "linkedin", role.id)
         : job ? action("Open job page", job, role.title) : homeTrackerLink("Open Careers", "sprint"),
       done: role.owner_action ? todoButton(key, title) : null,
     };
@@ -3327,8 +3356,9 @@ function renderHome() {
   dateLine.dateTime = day;
   controls.prepend(dateLine);
   hero.append(portrait, heroCopy, sprintProgress(submissions, dayNumber), controls);
-  const due = upcomingApplicationActions();
-  content.append(hero, homeDueStrip(due));
+  const locallyApplied = locallyAppliedRoles();
+  const due = upcomingApplicationActions(today, locallyApplied);
+  content.append(hero, homeDueStrip(due, locallyApplied.length > 0));
   const lanes = el("section", "", "studio-lanes");
   const laneGrid = el("div", "", "home-lanes");
   for (const [lane, laneInfo] of Object.entries(homeLanes)) laneGrid.append(laneCard(lane, laneInfo, current, day));
@@ -3852,7 +3882,7 @@ const responseStates = {
   assessment_completed: ["Assessment completed", "submitted"],
   in_progress: ["In review", "linkedin"],
   application_received: ["Application received", ""],
-  not_this_time: ["Not this time", ""],
+  not_this_time: ["Closed", "closed"],
   no_response: ["No employer reply found", ""],
   unclear: ["Match not confirmed", "check"],
   not_checked: ["Not yet checked", ""],
@@ -3935,6 +3965,7 @@ async function refreshResponses() {
   if (JSON.stringify(responsesSnapshot) === JSON.stringify(next)) return;
   responsesSnapshot = next;
   if (view === "responses") renderResponses();
+  else if (view === "home" && locallyAppliedRoles().length) render();
 }
 
 function voiceImages(proposal) {
@@ -4538,6 +4569,7 @@ async function refresh(manual = false) {
       (historyEvents === null || progress.value.length !== historyEvents.length);
     if (progressChanged) indexProgress(progress.value);
     payload = next;
+    if (view === "home" && locallyAppliedRoles().length) refreshResponses();
     const time = dubaiTime.format(new Date(payload.source_synced_at));
     const freshness = payload.stale ? "Source update unavailable · showing the last good snapshot"
       : (manual && !changed ? "Up to date on this server · " : "Source snapshot · ") + time + " UAE";
