@@ -2056,7 +2056,7 @@ function applicationTrack(role) {
     responseCopy.append(el("strong", statusName(response.status)), el("p", response.summary || response.subject || "Reply details unavailable.", "detail"));
   } else responseCopy.append(el("p", "No employer update recorded yet.", "detail"));
   const latest = notes.at(-1);
-  const next = latest && (!response?.at || latest.at >= response.at) && (latest.next_step || latest.next_date) ? latest : response;
+  const next = noteAtLeastAsRecent(latest, response) && (latest.next_step || latest.next_date) ? latest : response;
   const date = next?.next_date || next?.deadline_at || next?.deadline;
   if (currentStage !== "closed" || next?.next_step || date) {
     section.append(el("p", [next?.next_step || "Next step not recorded", date ? activityTime(date) : "Date not confirmed"].join(" · "), "next-step"));
@@ -3354,12 +3354,18 @@ function applicationNotes(role) {
   return (historyEvents || []).filter((event) => event.step === "application_note" && event.role_id === role.id);
 }
 
+function noteAtLeastAsRecent(note, response) {
+  const noteTime = Date.parse(note?.at);
+  const responseTime = Date.parse(response?.at);
+  return Number.isFinite(noteTime) && (!Number.isFinite(responseTime) || noteTime >= responseTime);
+}
+
 function stageForRole(role) {
   if (isRoleClosed(role)) return "Closed";
   const response = responseForRole(role);
   if (response?.status === "not_this_time") return "Closed";
   const note = applicationNotes(role).at(-1);
-  if (note && (!response?.at || note.at >= response.at)) {
+  if (noteAtLeastAsRecent(note, response)) {
     return note.stage[0].toUpperCase() + note.stage.slice(1);
   }
   if (["assessment_invited", "assessment_completed"].includes(response?.status)) return "Assessment";
