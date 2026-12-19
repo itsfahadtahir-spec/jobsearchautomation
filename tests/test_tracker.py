@@ -555,6 +555,19 @@ class TrackerTest(unittest.TestCase):
         self.assertEqual(response["status"], "action_needed")
         self.assertIn("deadline_at", response)
 
+        for summary in (
+            "Acme won’t move forward with your application until you send the document.",
+            "Acme won't proceed with the application, unless you send the document.",
+            "Acme decided not to proceed pending receipt of your document.",
+        ):
+            with self.subTest(summary=summary):
+                conditional = {**row, "response_summary": summary,
+                               "email_excerpt": "Please submit the document within 2 days of receiving this email."}
+                response, = tracker.application_responses(roles, [conditional], [])["roles"]
+                self.assertEqual(response["status"], "action_needed")
+                self.assertEqual(response["next_step"], summary)
+                self.assertEqual(response["deadline_at"], "2026-12-02T11:00:00+00:00")
+
     def test_response_statuses_never_serve_email_evidence_with_gate_off(self):
         self.write("applications", [{"role_url": self.external, "apply_channel": "external", "status": "submitted"}])
         row = {

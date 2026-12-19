@@ -70,8 +70,11 @@ RESPONSE_WITHOUT_EMAIL = {"no_response", "unclear"}
 RESPONSE_ACTION_STATES = {"assessment_invited", "interview_invited", "action_needed"}
 RESPONSE_CLOSED_OUTCOME = re.compile(
     r"\b(?:decided|chosen) not to (?:move forward|proceed)\b"
-    r"|\b(?:will not|won['’]t) (?:be )?(?:moving|move) forward with (?:your|the) application\b",
+    r"|\b(?:will not|won['’]t) (?:proceed|(?:be )?(?:moving|move) forward) with (?:your|the) application\b",
     re.I,
+)
+RESPONSE_CONDITIONAL_CLOSURE = re.compile(
+    r"\b(?:(?:not\s+)?until|unless|pending|before|without|if|subject to)\b", re.I,
 )
 RESPONSE_DEADLINE = re.compile(
     r"\b(?:complete|finish|submit|respond|reply|schedule|book)\b[^.!?\n]{0,90}?\bwithin\s+"
@@ -660,8 +663,12 @@ def application_responses(roles, rows, events):
         has_email = status not in RESPONSE_WITHOUT_EMAIL
         if has_email and (received == minimum or not (gmail_url or (subject and excerpt))):
             continue
-        if status == "action_needed" and RESPONSE_CLOSED_OUTCOME.search(summary):
-            status = "not_this_time"
+        if status == "action_needed":
+            outcome = RESPONSE_CLOSED_OUTCOME.search(summary)
+            if outcome:
+                continuation = re.split(r"[.!?;]|\bbut\b", summary[outcome.end():], maxsplit=1, flags=re.I)[0]
+                if not RESPONSE_CONDITIONAL_CLOSURE.search(continuation):
+                    status = "not_this_time"
         if checked > audit_time({"at": last_check}):
             last_check = row["checked_at"]
         # A later scan with no new match must not erase a verified response.
