@@ -3396,7 +3396,12 @@ function roleSubmittedAnswersList(role) {
   const rows = new Map((role.submitted_answers || []).map((entry) => [entry.question.toLowerCase(), entry]));
   if (sourceSubmitted(role)) {
     for (const { form_answer: entry } of role.audit || []) {
-      if (entry && !rows.has(entry.question.toLowerCase())) rows.set(entry.question.toLowerCase(), entry);
+      if (!entry || !entry.answer) continue;
+      const key = entry.question.toLowerCase();
+      const existing = rows.get(key);
+      if (!existing || !existing.answer || existing.answer.trim().toLowerCase() === "not recoverable") {
+        rows.set(key, entry);
+      }
     }
   }
   return [...rows.values()];
