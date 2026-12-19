@@ -495,6 +495,28 @@ class TrackerTest(unittest.TestCase):
         cleared = tracker.application_responses(roles, rows, marked + [{**marked[0], "checked": False}])
         self.assertEqual(len(cleared["roles"]), 1)
 
+    def test_closed_application_reply_does_not_turn_optional_cv_consent_into_a_due_action(self):
+        self.write("applications", [{"role_url": self.external, "apply_channel": "external", "status": "submitted"}])
+        row = {
+            "role_url": self.external, "response_status": "action_needed", "stage": " Closed ",
+            "checked_at": "2026-11-30T12:00:00Z", "email_date": "2026-11-30T07:54:54Z",
+            "email_subject": "Application update", "email_excerpt": "Reply within 14 days of receiving this email to let us keep your CV.",
+            "response_summary": "The company is not moving forward but offered to keep the CV on file.",
+            "action_required": "true",
+        }
+        roles = list(self.roles().values())
+        closed = tracker.application_responses(roles, [row], [])
+        self.assertEqual(closed["roles"][0]["status"], "not_this_time")
+        self.assertEqual(closed["roles"][0]["summary"], row["response_summary"])
+        self.assertNotIn("next_step", closed["roles"][0])
+        self.assertNotIn("deadline", closed["roles"][0])
+        self.assertNotIn("deadline_at", tracker.response_statuses(closed)["roles"][0])
+        active = tracker.application_responses(roles, [{**row, "stage": ""}], [])
+        self.assertEqual(active["roles"][0]["status"], "action_needed")
+        self.assertIn("deadline_at", active["roles"][0])
+        unverified = tracker.application_responses(roles, [{**row, "email_date": ""}], [])
+        self.assertEqual(unverified["roles"][0]["status"], "not_checked")
+
     def test_responses_show_verified_application_action_deadlines_without_guessing(self):
         summary = "Complete the behavioral games assessment."
         outcome = tracker.response_action(

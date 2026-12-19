@@ -593,7 +593,7 @@ def gmail_message_url(raw):
 
 def response_action(row, status, excerpt, summary):
     raw = row.get("action_required", "").strip()
-    if status not in RESPONSE_ACTION_STATES and token(raw) not in {"true", "yes"}:
+    if status == "not_this_time" or (status not in RESPONSE_ACTION_STATES and token(raw) not in {"true", "yes"}):
         return {}
     if token(raw) in {"", "yes", "true", "no", "false", "none", "n/a"}:
         next_step = summary
@@ -643,6 +643,8 @@ def application_responses(roles, rows, events):
         has_email = status not in RESPONSE_WITHOUT_EMAIL
         if has_email and (received == minimum or not (gmail_url or (subject and excerpt))):
             continue
+        if has_email and token(row.get("stage") or "") == "closed":
+            status = "not_this_time"
         if checked > audit_time({"at": last_check}):
             last_check = row["checked_at"]
         # A later scan with no new match must not erase a verified response.

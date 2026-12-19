@@ -43,7 +43,7 @@ async function refreshCommunity() {
   } finally {
     checkedCommunity = true;
     communityLoading = false;
-    if ((isCommunityView() || view === "voice-proposals") &&
+    if ((view === "home" || isCommunityView() || view === "voice-proposals") &&
         (firstLoad || communitySnapshot !== previousSnapshot || communityError !== previousError)) render();
   }
 }
@@ -63,7 +63,7 @@ async function saveCommunity(change, control) {
     });
     if (!response.ok) throw new Error();
     communitySnapshot = await response.json();
-    byId("feedback").textContent = "Planning choice saved.";
+    showStudioToast(change.step === "vote" ? (change.value ? "Vote saved" : "Vote cleared") : "Planning choice saved.");
   } catch {
     showWriteError("Couldn’t save that planning choice. Try again.");
   } finally {
@@ -286,7 +286,7 @@ function lineupBoard(plan, choices) {
     card.append(el("p", idea.summary));
     const rationale = el("details", "", "community-detail");
     rememberDisclosure(rationale, "idea-rationale:" + idea.id);
-    rationale.append(el("summary", "Community Host suggests: " + idea.verdict), el("p", idea.rationale));
+    rationale.append(el("summary", "Why this idea · " + idea.verdict), el("p", idea.rationale));
     if (idea.recommended_slot) rationale.append(el("p", idea.recommended_slot, "detail"));
     for (const reference of idea.inspired_by) {
       const source = sources.find((item) => item.title.toLowerCase() === reference.toLowerCase());
