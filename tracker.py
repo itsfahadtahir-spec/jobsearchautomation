@@ -628,6 +628,9 @@ def classify_application_response(status, summary, excerpt, subject):
     for text in (summary, excerpt):
         for outcome in RESPONSE_CLOSED_OUTCOME.finditer(text):
             clause = RESPONSE_OUTCOME_CLAUSE_END.split(text[outcome.end():], maxsplit=1)[0]
+            qualifier = clause.lower().split(maxsplit=1)
+            if qualifier and qualifier[0] in {"by", "via", "over", "through"}:
+                continue
             if RESPONSE_CONDITIONAL_CLOSURE.search(clause):
                 return "action_needed", summary if text == summary else (outcome.group() + clause).strip()
             declined = True

@@ -613,6 +613,14 @@ class TrackerTest(unittest.TestCase):
         ), {"next_step": task, "deadline": "Within 2 days of receiving the email",
             "deadline_at": "2026-12-02T11:00:00+00:00"})
 
+    def test_email_channel_restriction_is_not_a_hiring_decline(self):
+        task = "Please upload your documents through the job portal"
+        summary = "We will not proceed by email."
+        status, next_step = tracker.classify_application_response(
+            "action_needed", summary, summary + " " + task + ".", "Application update",
+        )
+        self.assertEqual((status, next_step), ("action_needed", task))
+
     def test_response_statuses_never_serve_email_evidence_with_gate_off(self):
         self.write("applications", [{"role_url": self.external, "apply_channel": "external", "status": "submitted"}])
         row = {
