@@ -3007,7 +3007,9 @@ function contactJourney(person) {
   const request = explicitStatus?.status === "not_started" ? null
     : explicitStatus?.method === "connection_request" ? explicitStatus
     : latestPersonEvent(person.url, (event) => event.step === "request_sent" || event.method === "connection_request");
-  const message = latestPersonEvent(person.url, (event) => (["message_sent", "sent"].includes(event.step) || event.status === "message_sent") && event.checked !== false);
+  const message = latestPersonEvent(person.url, (event) => event.step === "outreach_status" && event.status === "not_started" ||
+    (["message_sent", "sent"].includes(event.step) || event.status === "message_sent") && event.checked !== false);
+  const activeMessage = message?.status === "not_started" ? null : message;
   const reply = latestPersonEvent(person.url, (event) => ["reply_received", "replied"].includes(event.step) || event.status === "replied");
   const ageDays = (at) => at ? Math.floor((Date.now() - Date.parse(at)) / 86400000) : 0;
   const emailEventsFor = emailOutreachSnapshot?.contacts?.find((contact) => contact.linkedin_url === person.url)?.events || [];
@@ -3020,11 +3022,11 @@ function contactJourney(person) {
   if (accepted) {
     state = "Accepted";
     tone = "submitted";
-    if (!message) {
+    if (!activeMessage) {
       state = "Message due";
       tone = "attention";
       todo = "Send the prepared LinkedIn message.";
-    } else if (!reply && ageDays(message.at) >= 2) {
+    } else if (!reply && ageDays(activeMessage.at) >= 2) {
       state = "Follow-up due";
       tone = "attention";
       todo = "Follow up two days after the message.";
@@ -3058,7 +3060,7 @@ function contactJourney(person) {
     tone = "submitted";
     todo = "";
   }
-  return { accepted, request, message, reply, emailed, emailReply, state, tone, todo };
+  return { accepted, request, message: activeMessage, reply, emailed, emailReply, state, tone, todo };
 }
 
 function botAvatar(name) {
