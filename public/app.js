@@ -2024,20 +2024,20 @@ function renderPeople(rows, sections) {
     if (!Object.hasOwn(companyIcons, person.company)) record.append(el("small", "Logo not on file", "detail"));
     identity.append(company);
     card.append(identity);
+    const messages = el("div", "", "contact-messages");
+    if (focusedPerson) messages.append(emailOutreachPanel(person, related));
     if (person.inactive) {
-      identity.append(el("p", "Not pursuing", "detail"));
+      identity.append(el("p", "LinkedIn inactive · email preparation is available.", "detail"));
     } else {
       identity.append(outreachControls(person.url, person.name));
-      const messages = el("div", "", "contact-messages");
-      if (focusedPerson) messages.append(emailOutreachPanel(person, related));
       if (related.length) {
         const shared = related.map(([, draft]) => draft).find((draft) => draft.connection_note || draft.linkedin_message);
         if (shared) messages.append(draftFields(shared, null, false, "linkedin"));
         messages.append(...related.map(([role, draft]) => draftFields(draft, role, false, "role")));
       }
       else messages.append(el("p", "No uniquely matched opening or message draft logged yet.", "detail"));
-      card.append(messages);
     }
+    card.append(messages);
     list.append(card);
   }
   if (!focusedPerson && !rows.length) list.append(el("p", "No people match this filter.", "empty"));
