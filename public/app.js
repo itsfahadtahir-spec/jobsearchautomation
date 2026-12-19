@@ -2988,11 +2988,11 @@ function homeActivity() {
   }
   for (const posted of voicePosted.values()) {
     const proposal = voiceDraft(posted.draft_id);
-    add("voice", "reported", posted.day, "Publication logged · " + (proposal?.title || "Draft no longer in the source snapshot"),
+    add("voice", "observed", posted.day, "Publication logged · " + (proposal?.title || "Draft no longer in the source snapshot"),
       "posted-" + posted.draft_id);
   }
   for (const post of posts) {
-    add("voice", "reported", post.day, "Publication logged · " + post.topic, post.url || post.id || post.topic);
+    add("voice", "observed", post.day, "Publication logged · " + post.topic, post.url || post.id || post.topic);
   }
   return [...events.values()].sort((a, b) => b.at.localeCompare(a.at) || a.title.localeCompare(b.title));
 }
