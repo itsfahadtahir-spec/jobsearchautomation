@@ -8,9 +8,9 @@ from pathlib import Path
 from uuid import uuid4
 
 
-ROLE_STEPS = {"easy_apply", "message_sent", "reply_received", "follow_up_due", "referral_received"}
+ROLE_STEPS = {"easy_apply", "role_closed", "message_sent", "reply_received", "follow_up_due", "referral_received"}
 CONTACT_STEPS = {"request_sent", "accepted", "declined", "no_response"}
-OUTREACH_STATUSES = {"not_started", "sent", "no_reply", "replied"}
+OUTREACH_STATUSES = {"not_started", "sent", "message_sent", "no_reply", "replied"}
 VOICE_CHANGES = ("Words", "Picture", "Reel", "Hook", "Length")
 VOICE_DIRECTIONS = ("Warmer", "More direct", "Shorter", "Fewer numbers", "Less text on the picture", "More visual", "Different opening")
 
@@ -203,6 +203,8 @@ def validate_event(data, tracker, history, post_url, clean_text):
     if step == "easy_apply":
         if role["route"] not in {"linkedin", "check"} or not role["linkedin_url"] or role["ineligible_reason"]:
             raise ValueError
+        return event
+    if step == "role_closed":
         return event
     person = next((draft for draft in role["outreach_drafts"] if draft["url"] == profile and profile), None)
     if not person:

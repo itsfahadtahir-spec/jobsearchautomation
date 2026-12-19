@@ -262,6 +262,28 @@ class TrackerTest(unittest.TestCase):
             response = tracker.application(environ, lambda status, h: headers.extend([status, dict(h)]))
         return headers[0], headers[1], response[0]
 
+    def test_role_can_be_closed_and_reopened_in_progress(self):
+        role = self.roles()["Analyst"]
+        path = "/api/progress"
+        for checked in (True, False):
+            event = {"step": "role_closed", "role_id": role["id"], "checked": checked}
+            self.assertEqual(self.request(path, "POST", event)[0], "200 OK")
+            saved = json.loads(self.request(path)[2])[-1]
+            self.assertEqual(saved["role_id"], role["id"])
+            self.assertIs(saved["checked"], checked)
+
+    def test_screenshot_storage_requires_private_gate(self):
+        api = "/api/screenshot-uploads"
+        image = "/screenshot-upload/example"
+        with patch.dict(tracker.os.environ, {"WORKSPACE_PRIVATE_SCREENSHOT_UPLOADS": ""}):
+            self.assertEqual(self.request(api)[0], "404 Not Found")
+            self.assertEqual(self.request(image)[0], "404 Not Found")
+        with patch.dict(tracker.os.environ, {"WORKSPACE_PRIVATE_SCREENSHOT_UPLOADS": "1"}), patch.object(
+            tracker, "screenshot_uploads", tracker.ScreenshotUploads(self.root / "uploads.sqlite3")
+        ):
+            self.assertEqual(self.request(api)[0], "200 OK")
+            self.assertEqual(self.request(api, "DELETE", {"id": "unknown"}, site="cross-site")[0], "403 Forbidden")
+
     def test_email_outreach_is_private_and_can_only_save_a_matched_recipient(self):
         path = "/api/email-outreach"
         contact = self.store.read()["contacts"][0]
