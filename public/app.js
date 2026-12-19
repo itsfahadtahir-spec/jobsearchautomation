@@ -3377,6 +3377,7 @@ function stageForRole(role) {
   }
   if (["assessment_invited", "assessment_completed"].includes(response?.status)) return "Assessment";
   if (response?.status === "interview_invited") return "Interview";
+  if (response?.status === "action_needed" && note?.stage === "closed" && Number.isFinite(Date.parse(response.at))) return "Applied";
   if (note) return note.stage[0].toUpperCase() + note.stage.slice(1);
   if (isSubmitted(role)) return "Applied";
   return "Open";
