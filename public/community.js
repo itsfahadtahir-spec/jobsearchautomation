@@ -178,7 +178,10 @@ function seasonPass(plan, choices) {
     card.append(luma);
     const handoff = el("details", "", "community-detail");
     rememberDisclosure(handoff, "night-handoff:" + number);
-    handoff.append(el("summary", "LinkedIn handoff"));
+    const summary = el("summary", "LinkedIn handoff");
+    summary.id = "night-handoff-" + number;
+    handoff.append(summary);
+    if (viewState["community-season"].handoff === String(number)) handoff.open = true;
     if (pick) {
       handoff.append(el("p", "Mark slots when ready for LinkedIn Voice to review. Nothing publishes.", "detail"));
       night.linkedin_post_triggers.forEach((trigger, slot) => {
@@ -328,6 +331,21 @@ function lineupBoard(plan, choices) {
         }
         saveCommunity({ step: "lineup", night: Number(next || currentNight), value: next ? idea.id : null }, control);
       }));
+      if (currentNight) {
+        const night = plan.recommended_lineup.find(({ night }) => String(night) === currentNight);
+        const ready = night.linkedin_post_triggers.filter((_, slot) => choices.handoffs[`${currentNight}:${idea.id}:${slot}`]).length;
+        const link = el("a", "Assign to Voice", "button");
+        link.href = "#community-season?handoff=" + currentNight;
+        link.dataset.navAnchor = "lineup-handoff-" + idea.id;
+        link.setAttribute("aria-label", "Assign to Voice: " + idea.title);
+        link.addEventListener("click", (event) => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          goTo("community-season", { handoff: currentNight }, "", link);
+          byId("night-handoff-" + currentNight)?.focus();
+        });
+        card.append(el("p", ready ? ready + " ready for review" : "Voice handoff: Planning", "detail"), link);
+      }
     }
     list.append(card);
   }

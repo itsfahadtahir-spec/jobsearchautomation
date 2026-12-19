@@ -154,9 +154,13 @@ def validate_event(data, tracker, history, post_url, clean_text):
             raise ValueError
         if next_date and not re.fullmatch(r"\d{4}-\d\d-\d\d", next_date):
             raise ValueError
+        interview_round = data.get("interview_round")
+        if interview_round is not None and (
+                stage != "interview" or type(interview_round) is not int or not 1 <= interview_round <= 99):
+            raise ValueError
         return {"step": step, "role_id": role["id"], "company": role["company"], "title": role["title"],
                 "stage": stage, "note": clean_text(note.strip()), "next_step": clean_text(next_step.strip()),
-                "next_date": next_date}
+                "next_date": next_date, **({"interview_round": interview_round} if interview_round is not None else {})}
     if step in {"profile_opened", "role_opened"}:
         target = data.get("profile" if step == "profile_opened" else "role_id")
         if step == "profile_opened":

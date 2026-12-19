@@ -1253,7 +1253,7 @@ body {
   --card-padding:var(--space-5);
 }
 body { background:var(--bg); font-size:16px; letter-spacing:normal; }
-.shell { width:min(1120px, calc(100% - 48px)); }
+.shell { width:min(1280px, calc(100% - 64px)); }
 .workspace { margin-top:0; }
 .compact-bar { display:flex; align-items:center; flex-wrap:wrap; gap:8px 20px; margin:0; padding-block:14px; border-bottom:1px solid var(--border-strong); border-radius:0; }
 .workspace-links, .workspace-tools { position:static; display:flex; align-items:center; flex-wrap:wrap; gap:4px; padding:0; border:0; background:none; box-shadow:none; }
@@ -1326,20 +1326,36 @@ body { background:var(--bg); font-size:16px; letter-spacing:normal; }
 .careers-day-links .elapsed { background:var(--surface); color:var(--text); }
 .careers-day-links [aria-current] { background:var(--highlight); }
 .outreach-page .contacts-list { padding:0; }
-.outreach-layout-choices { margin-block-start:-16px; }
-.outreach-directory-choices button { white-space:nowrap; }
+.outreach-toolbar { display:flex; align-items:end; flex-wrap:wrap; gap:8px 12px; padding-block:12px; border-block:1px solid var(--border); }
+.outreach-toolbar .quick-filters { display:flex; flex-wrap:wrap; gap:8px; margin:0 auto 0 0; }
+.outreach-toolbar .filter { min-width:0; max-width:100%; }
+.outreach-toolbar select { min-height:44px; max-width:100%; }
+body[data-view="people"] .notice { margin-inline:0; }
 .sprint-progress-card { grid-template-columns:auto minmax(0,1fr); gap:16px; border-radius:12px; padding:var(--card-padding); margin:0; }
 .sprint-progress-card .progress-ring { width:84px; height:84px; }
 .sprint-progress-card .progress-ring::after { inset:6px; }
 .sprint-progress-card .sprint-progress-copy { gap:8px; }
 .sprint-progress-card .sprint-progress-copy h3 { font-size:22px; }
 .sprint-progress-card .sprint-meter span { height:12px; }
-.sprint-progress-card .sprint-trend { height:80px; grid-auto-columns:minmax(10px,1fr); gap:3px; overflow-x:auto; }
-.sprint-progress-card .trend-day { grid-template-columns:repeat(3,2px); gap:1px; }
-.sprint-progress-card .trend-bar { width:2px; }
+.sprint-progress-card .trend-wrap { grid-column:1 / -1; min-width:0; }
+.sprint-progress-card .sprint-trend { height:116px; grid-auto-columns:minmax(24px,1fr); gap:2px; overflow-x:auto; }
+.sprint-progress-card .trend-day { grid-template-columns:repeat(3,minmax(0,1fr)); gap:2px; padding:0 2px; min-width:0; border:0; border-radius:4px; background:transparent; cursor:pointer; }
+.sprint-progress-card .trend-day:is(:focus-visible,:hover) { outline:2px solid var(--highlight); outline-offset:-2px; }
+.sprint-progress-card .trend-bar { width:100%; }
+.trend-readout { display:block; margin-top:8px; font-size:12px; font-variant-numeric:tabular-nums; }
 .sprint-progress-card .trend-day:not(:first-child):not(:nth-child(5n)) small { visibility:hidden; }
 .sprint-progress-copy { min-width:0; }
 .sprint-trend { max-width:100%; min-width:0; }
+.careers-hero .career-stage-ribbon, .careers-hero .career-metrics { gap:8px; margin:0; }
+.careers-hero .career-stage-chip { padding:8px 12px; border-radius:8px; font-variant-numeric:tabular-nums; }
+.careers-hero .career-metric { min-height:76px; padding:12px 16px; }
+.voice-queue-card { display:grid; align-content:start; gap:12px; padding:var(--card-padding); border:1px solid var(--border); border-radius:12px; background:var(--surface); min-width:0; }
+.voice-queue-card .voice-thumb { display:block; width:100%; height:clamp(140px,17vw,240px); margin:0; object-fit:contain; border-radius:8px; background:var(--soft); }
+.voice-card-actions { gap:8px; }
+.voice-queue-card .voice-open { width:auto; justify-self:start; margin:0; }
+.voice-excerpt { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+.track-note-form :is(label,input,textarea,select) { min-width:0; }
+.track-note-form label[hidden] { display:none; }
 .home-outreach-stats { grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr); }
 .home-linkedin-list, .outreach-pipeline-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:12px; }
 .home-linkedin-list .linkedin-role, .pipeline-person-card, .screenshot-upload-card {
@@ -1378,7 +1394,7 @@ body { background:var(--bg); font-size:16px; letter-spacing:normal; }
   .workspace-links { display:none; }
   .compact-bar { padding-block:4px; }
   .workspace-tools { flex:1 1 auto; }
-  .mobile-nav { inset:auto 0 0; border-radius:0; border-top:1px solid var(--border-strong); background:var(--surface); box-shadow:none; padding:4px 8px max(6px,env(safe-area-inset-bottom)); }
+  .mobile-nav { inset:auto 0 0; grid-template-columns:repeat(5,minmax(0,1fr)); border-radius:0; border-top:1px solid var(--border-strong); background:var(--surface); box-shadow:none; padding:4px 8px max(6px,env(safe-area-inset-bottom)); }
   .mobile-nav a { color:var(--text-muted); align-content:center; min-height:48px; padding:3px 1px; border-radius:6px; }
   .mobile-nav a[aria-current="page"] { background:var(--highlight); color:var(--text); }
   .mobile-nav a { white-space:nowrap; font-size:11px; line-height:1.15; }
@@ -1392,6 +1408,10 @@ body { background:var(--bg); font-size:16px; letter-spacing:normal; }
 }
 @media (max-width:620px) {
   :root { --page-gap:24px; --card-padding:16px; }
+  .outreach-toolbar { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .outreach-toolbar .quick-filters, .outreach-toolbar .filter:last-child { grid-column:1 / -1; }
+  .outreach-toolbar .filter { display:grid; align-content:start; min-width:0; }
+  .outreach-toolbar .filter select { min-width:0; width:100%; }
   .shell { width:calc(100% - 32px); }
   .compact-bar { margin-inline:0; }
   .panel-head { padding:12px 0; }

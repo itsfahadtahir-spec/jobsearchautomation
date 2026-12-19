@@ -68,6 +68,11 @@ RESPONSE_STATES = {"application_received", "assessment_invited", "assessment_com
                    "in_progress", "not_this_time", "no_response", "unclear"}
 RESPONSE_WITHOUT_EMAIL = {"no_response", "unclear"}
 RESPONSE_ACTION_STATES = {"assessment_invited", "interview_invited", "action_needed"}
+RESPONSE_CLOSED_OUTCOME = re.compile(
+    r"\b(?:decided|chosen) not to (?:move forward|proceed)\b"
+    r"|\b(?:will not|won['’]t) (?:be )?(?:moving|move) forward with (?:your|the) application\b",
+    re.I,
+)
 RESPONSE_DEADLINE = re.compile(
     r"\b(?:complete|finish|submit|respond|reply|schedule|book)\b[^.!?\n]{0,90}?\bwithin\s+"
     r"(\d{1,3}\s+(?:(?:business|calendar)\s+)?(?:days?|hours?|minutes?))\s+(?:of|after)\s+"
@@ -602,6 +607,8 @@ def gmail_message_url(raw):
 
 
 def response_action(row, status, excerpt, summary):
+    if status == "not_this_time":
+        return {}
     raw = row.get("action_required", "").strip()
     if status not in RESPONSE_ACTION_STATES and token(raw) not in {"true", "yes"}:
         return {}
@@ -653,6 +660,8 @@ def application_responses(roles, rows, events):
         has_email = status not in RESPONSE_WITHOUT_EMAIL
         if has_email and (received == minimum or not (gmail_url or (subject and excerpt))):
             continue
+        if status == "action_needed" and RESPONSE_CLOSED_OUTCOME.search(summary):
+            status = "not_this_time"
         if checked > audit_time({"at": last_check}):
             last_check = row["checked_at"]
         # A later scan with no new match must not erase a verified response.

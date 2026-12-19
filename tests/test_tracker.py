@@ -539,6 +539,22 @@ class TrackerTest(unittest.TestCase):
             {"action_required": "false"}, "application_received", "", summary,
         ), {})
 
+    def test_verified_application_closure_does_not_turn_cv_consent_into_a_deadline(self):
+        roles = [{"id": self.external, "status": "submitted", "submitted_at": "2026-11-29",
+                  "listing_url": self.external, "employer_url": "", "title": "Analyst", "company": "Acme"}]
+        row = {"role_url": self.external, "response_status": "action_needed", "checked_at": "2026-11-30T12:00:00Z",
+               "email_date": "2026-11-30T11:00:00Z", "email_subject": "Application update",
+               "email_excerpt": "Please reply within 14 days of receiving this email to confirm CV retention.",
+               "response_summary": "Acme decided not to move forward but asks whether it may keep the CV.",
+               "action_required": "true"}
+        response, = tracker.application_responses(roles, [row], [])["roles"]
+        self.assertEqual(response["status"], "not_this_time")
+        self.assertFalse({"next_step", "deadline", "deadline_at"} & response.keys())
+        row["response_summary"] = "Acme requests an additional document."
+        response, = tracker.application_responses(roles, [row], [])["roles"]
+        self.assertEqual(response["status"], "action_needed")
+        self.assertIn("deadline_at", response)
+
     def test_response_statuses_never_serve_email_evidence_with_gate_off(self):
         self.write("applications", [{"role_url": self.external, "apply_channel": "external", "status": "submitted"}])
         row = {
@@ -667,6 +683,18 @@ class TrackerTest(unittest.TestCase):
         status, _, body = self.request("/api/progress", "POST", {**step, "checked": False})
         self.assertEqual(status, "200 OK")
         self.assertNotIn("referrer", json.loads(body)[-1])
+
+    def test_application_interview_round_is_validated_and_persists(self):
+        note = {"step": "application_note", "role_id": self.external, "stage": "interview",
+                "note": "Met the finance lead.", "next_step": "Send follow-up", "next_date": "2026-12-20"}
+        self.assertEqual(self.request("/api/progress", "POST", note)[0], "200 OK")
+        for invalid in (True, "2", 0, 100):
+            self.assertEqual(self.request("/api/progress", "POST", {**note, "interview_round": invalid})[0], "400 Bad Request")
+        self.assertEqual(self.request("/api/progress", "POST", {**note, "stage": "offer", "interview_round": 2})[0], "400 Bad Request")
+        self.assertEqual(self.request("/api/progress", "POST", {**note, "interview_round": 2})[0], "200 OK")
+        first, second = json.loads(self.request("/api/progress")[2])
+        self.assertNotIn("interview_round", first)
+        self.assertEqual((second["interview_round"], second["next_step"], second["next_date"]), (2, "Send follow-up", "2026-12-20"))
 
     def test_workspace_only_projects_approved_content_and_safe_attachments(self):
         self.write("community", [
