@@ -1371,10 +1371,11 @@ body[data-view="people"] .notice { margin-inline:0; }
 .pipeline-tile[aria-pressed="true"] { background:var(--highlight); color:var(--text); border-color:var(--accent); }
 .pipeline-person-card, .pipeline-person-copy { display:grid; gap:6px; }
 .pipeline-company { display:grid; grid-template-columns:auto minmax(0,1fr); gap:12px; align-items:start; }
-.pipeline-person-head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:start; gap:8px; min-width:0; }
-.pipeline-person-identity { display:flex; align-items:start; gap:8px; min-width:0; }
+.pipeline-person-head { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:start; gap:6px 8px; }
+.pipeline-person-copy, .pipeline-person-headline { overflow-wrap:anywhere; }
+.pipeline-person-headline { grid-column:2 / -1; }
 .pipeline-person-copy .role-title-button { text-align:start; }
-.pipeline-person-copy p, .pipeline-role-line { margin:0; }
+.pipeline-person-headline, .pipeline-role-line { margin:0; }
 .pipeline-card-badges, .pipeline-facts { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
 .pipeline-facts { font-size:13px; color:var(--text-muted); }
 .pipeline-person-card .shared-person-actions { margin-top:4px; }
@@ -1408,6 +1409,7 @@ body[data-view="people"] .notice { margin-inline:0; }
 }
 @media (max-width:620px) {
   :root { --page-gap:24px; --card-padding:16px; }
+  .pipeline-card-badges { flex-direction:column-reverse; align-items:flex-end; }
   .outreach-toolbar { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
   .outreach-toolbar .quick-filters, .outreach-toolbar .filter:last-child { grid-column:1 / -1; }
   .outreach-toolbar .filter { display:grid; align-content:start; min-width:0; }
