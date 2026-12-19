@@ -621,6 +621,20 @@ class TrackerTest(unittest.TestCase):
         )
         self.assertEqual((status, next_step), ("action_needed", task))
 
+    def test_interview_progression_is_not_an_application_channel(self):
+        for excerpt, expected in (
+            ("We will not be proceeding with your application through to the interview stage.", "not_this_time"),
+            ("We will not proceed through to the interview stage.", "not_this_time"),
+            ("We will not proceed through email. Please upload your documents through the job portal.", "action_needed"),
+        ):
+            with self.subTest(excerpt=excerpt):
+                status, task = tracker.classify_application_response(
+                    "action_needed", "Application update.", excerpt, "Application update",
+                )
+                self.assertEqual(status, expected)
+                if expected == "not_this_time":
+                    self.assertEqual(tracker.response_action({"action_required": "true"}, status, excerpt, task), {})
+
     def test_separate_cv_consent_condition_does_not_reopen_a_decline(self):
         summary = "We will not proceed with your application, and if you agree, we can keep your CV on file."
         excerpt = summary + " Please reply within 14 days of receiving this email."

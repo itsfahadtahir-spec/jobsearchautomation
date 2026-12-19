@@ -70,7 +70,7 @@ RESPONSE_WITHOUT_EMAIL = {"no_response", "unclear"}
 RESPONSE_ACTION_STATES = {"assessment_invited", "interview_invited", "action_needed"}
 RESPONSE_CLOSED_OUTCOME = re.compile(
     r"\b(?:decided|chosen) not to (?:move forward|proceed)\b"
-    r"|\b(?:will not|won['’]t) (?:proceed|(?:be )?(?:moving|move) forward)\b",
+    r"|\b(?:will not|won['’]t) (?:proceed|be proceeding|(?:be )?(?:moving|move) forward)\b",
     re.I,
 )
 RESPONSE_OUTCOME_CLAUSE_END = re.compile(r"[.!?;]|\b(?:but|and\s+(?:if|asks?|requests?|seeks?))\b", re.I)
@@ -630,8 +630,8 @@ def classify_application_response(status, summary, excerpt, subject):
     for text in (summary, excerpt):
         for outcome in RESPONSE_CLOSED_OUTCOME.finditer(text):
             clause = RESPONSE_OUTCOME_CLAUSE_END.split(text[outcome.end():], maxsplit=1)[0]
-            qualifier = clause.lower().split(maxsplit=1)
-            if qualifier and qualifier[0] in {"by", "via", "over", "through"}:
+            qualifier = clause.lower().split(maxsplit=2)
+            if qualifier and qualifier[0] in {"by", "via", "over", "through"} and qualifier[:2] != ["through", "to"]:
                 continue
             if RESPONSE_CONDITIONAL_CLOSURE.search(clause):
                 return "action_needed", summary if text == summary else (outcome.group() + clause).strip()
