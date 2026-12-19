@@ -77,7 +77,7 @@ const viewState = {
   home: { contactQuery: "", day: "", filter: "all", agendaFilter: "all", contactFilter: "all" },
   "design-log": {},
   sprint: { stage: "all", source: "all", sort: "newest" },
-  community: {},
+  community: { eventChoiceOpen: false },
   "community-season": { handoff: "" },
   "community-lineup": {},
   "community-logistics": { venues: "evening_nights_1_and_3", budget: "lean" },
@@ -4047,7 +4047,12 @@ function communityLanding(content) {
     }
     nightCard.append(nightReadiness(plan, choices, night, assigned, venue));
     const chosen = el("details", "", "community-detail event-choice");
-    rememberDisclosure(chosen, "overview-choice");
+    chosen.open = viewState.community.eventChoiceOpen;
+    chosen.addEventListener("toggle", () => {
+      if (view !== "community" || !chosen.isConnected || chosen.open === viewState.community.eventChoiceOpen) return;
+      viewState.community.eventChoiceOpen = chosen.open;
+      rememberView();
+    });
     chosen.append(el("summary", "How this event was picked"),
       el("p", recommended?.rationale || "The host hasn’t recorded a reason yet.", "draft-text"));
     if (recommended?.inspired_by?.length) chosen.append(el("p", "Inspired by: " + recommended.inspired_by.join(" · "), "detail"));
