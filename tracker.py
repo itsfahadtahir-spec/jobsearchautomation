@@ -528,7 +528,7 @@ PRIVATE_ANSWER = re.compile(
 PRIVATE_ANSWER_FILE = re.compile(r"\.(?:pdf|docx?|rtf|odt)(?:[\s,;)'\"]|$)", re.I)
 PRIVATE_ANSWER_URL = re.compile(r"(?:https?://|www\.)\S+", re.I)
 PUBLIC_PROFILE_URL = re.compile(
-    r"^(?:https?://)?(?:www\.)?(?:fahadtahir\.me|linkedin\.com/in/fahadtahiruae)(?:/|\b)",
+    r"^(?:https?://)?(?:www\.)?(?:fahadtahir\.me|linkedin\.com/in/fahadtahiruae)/?$",
     re.I,
 )
 

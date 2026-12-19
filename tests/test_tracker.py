@@ -1161,6 +1161,10 @@ class TrackerTest(unittest.TestCase):
              "recovered_from": "form"},
             {"role_url": self.external, "question": "Cover Letter",
              "answer_entered": "Portfolio at https://fahadtahir.me", "recovered_from": "form"},
+            {"role_url": self.external, "question": "Private Portfolio Path",
+             "answer_entered": "https://fahadtahir.me/private-doc", "recovered_from": "form"},
+            {"role_url": self.external, "question": "Lookalike Host",
+             "answer_entered": "https://fahadtahir.me.evil.example/", "recovered_from": "form"},
         ])
         self.assertEqual(self.roles()["Analyst"]["submitted_answers"], [
             {"question": "Expected salary", "answer": "AED 22,000"},
