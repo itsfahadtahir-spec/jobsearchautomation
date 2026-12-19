@@ -633,8 +633,12 @@ def classify_application_response(status, summary, excerpt, subject):
             declined = True
     if declined or status == "not_this_time":
         return "not_this_time", summary
-    if not RESPONSE_HIRING_REQUEST.search(summary) and any(
-            RESPONSE_CV_RETENTION.search(text) for text in (summary, subject, excerpt)):
+    if RESPONSE_HIRING_REQUEST.search(summary):
+        return status, summary
+    for clause in RESPONSE_OUTCOME_CLAUSE_END.split(excerpt):
+        if RESPONSE_HIRING_REQUEST.search(clause):
+            return status, clause.strip()
+    if any(RESPONSE_CV_RETENTION.search(text) for text in (summary, subject, excerpt)):
         return "cv_retention", summary
     return status, summary
 

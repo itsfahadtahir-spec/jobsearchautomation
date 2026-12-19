@@ -601,6 +601,18 @@ class TrackerTest(unittest.TestCase):
                     self.assertEqual(response["next_step"], task or summary)
                     self.assertEqual(response["deadline_at"], "2026-12-02T11:00:00+00:00")
 
+    def test_hiring_request_in_excerpt_takes_precedence_over_retention_footer(self):
+        task = "Please upload the requested documents within 2 days of receiving this email"
+        excerpt = task + ". See our CV retention policy."
+        status, next_step = tracker.classify_application_response(
+            "action_needed", "Please see the instructions below.", excerpt, "Application update",
+        )
+        self.assertEqual(status, "action_needed")
+        self.assertEqual(tracker.response_action(
+            {"action_required": "true", "email_date": "2026-11-30T11:00:00Z"}, status, excerpt, next_step,
+        ), {"next_step": task, "deadline": "Within 2 days of receiving the email",
+            "deadline_at": "2026-12-02T11:00:00+00:00"})
+
     def test_response_statuses_never_serve_email_evidence_with_gate_off(self):
         self.write("applications", [{"role_url": self.external, "apply_channel": "external", "status": "submitted"}])
         row = {
