@@ -130,6 +130,7 @@ function viewSection(target) {
 
 function backDestination() {
   if (view === "design-log" && Object.hasOwn(pageInfo, backTo)) return backTo;
+  if (backTo === "home" && view !== "home") return "home";
   if (focusedRole || focusedPerson) return Object.hasOwn(pageInfo, backTo) ? backTo : view;
   const home = sectionHomes[viewSection(view)];
   return view === home ? "" : home;
