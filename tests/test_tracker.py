@@ -557,12 +557,33 @@ class TrackerTest(unittest.TestCase):
                 response, = tracker.application_responses(roles, [{**row, "response_summary": summary}], [])["roles"]
                 self.assertEqual(response["status"], "not_this_time")
                 self.assertFalse({"next_step", "deadline", "deadline_at"} & response.keys())
-        row["response_summary"] = "Acme requests an additional document."
-        response, = tracker.application_responses(roles, [row], [])["roles"]
-        self.assertEqual(response["status"], "action_needed")
-        self.assertIn("deadline_at", response)
+        for summary, subject, excerpt in (
+            ("Can we keep your CV?", "Follow-up", row["email_excerpt"]),
+            ("The team asks for consent to retain the candidate's CV.", "Follow-up", row["email_excerpt"]),
+            ("Please reply to Acme.", "CV retention consent", row["email_excerpt"]),
+        ):
+            with self.subTest(summary=summary, subject=subject):
+                consent = {**row, "response_summary": summary, "email_subject": subject, "email_excerpt": excerpt}
+                snapshot = tracker.application_responses(roles, [consent], [])
+                response, = snapshot["roles"]
+                self.assertEqual(response["status"], "cv_retention")
+                self.assertFalse({"next_step", "deadline", "deadline_at"} & response.keys())
+                self.assertEqual(tracker.response_statuses(snapshot)["roles"][0]["status"], "cv_retention")
 
-        deadline = "Please submit the document within 2 days of receiving this email."
+        deadline = "Please send the document within 2 days of receiving this email."
+        for status, task in (
+            ("action_needed", "Please upload the missing document."),
+            ("assessment_invited", "Please complete the assessment."),
+            ("interview_invited", "Please schedule the interview."),
+        ):
+            with self.subTest(status=status):
+                hiring = {**row, "response_status": status, "response_summary": task,
+                          "email_excerpt": deadline + " See our CV retention policy."}
+                response, = tracker.application_responses(roles, [hiring], [])["roles"]
+                self.assertEqual(response["status"], status)
+                self.assertEqual(response["next_step"], task)
+                self.assertEqual(response["deadline_at"], "2026-12-02T11:00:00+00:00")
+
         for summary, excerpt, task in (
             ("Acme won’t move forward with your application until you send the document.", deadline, None),
             ("Acme won't proceed with the application, unless you send the document.", deadline, None),

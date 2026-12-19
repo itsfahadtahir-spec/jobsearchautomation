@@ -77,8 +77,19 @@ RESPONSE_OUTCOME_CLAUSE_END = re.compile(r"[.!?;]|\b(?:but|and\s+(?:asks?|reques
 RESPONSE_CONDITIONAL_CLOSURE = re.compile(
     r"\b(?:(?:not\s+)?until|unless|pending|before|without|if|subject to)\b", re.I,
 )
+RESPONSE_CV_RETENTION = re.compile(
+    r"\b(?:CV|r[eé]sum[eé]|application data) retention\b"
+    r"|\b(?:consent|permission|agree|asks?|(?:can|could|may)\s+we)\b[^.!?;]{0,100}"
+    r"\b(?:keep|retain|store)\b[^.!?;]{0,80}\b(?:CV|r[eé]sum[eé]|application data)\b",
+    re.I,
+)
+RESPONSE_HIRING_REQUEST = re.compile(
+    r"\b(?:send|submit|provide|upload|complete|schedule|book|requests?)\b[^.!?;]{0,80}"
+    r"\b(?:documents?|assessment|interview|(?:proof|copy) of)\b",
+    re.I,
+)
 RESPONSE_DEADLINE = re.compile(
-    r"\b(?:complete|finish|submit|respond|reply|schedule|book)\b[^.!?\n]{0,90}?\bwithin\s+"
+    r"\b(?:complete|finish|send|submit|provide|upload|respond|reply|schedule|book)\b[^.!?\n]{0,90}?\bwithin\s+"
     r"(\d{1,3}\s+(?:(?:business|calendar)\s+)?(?:days?|hours?|minutes?))\s+(?:of|after)\s+"
     r"(?:receiving\s+)?(?:this|the)\s+(?:email|message|notice)\b", re.I
 )
@@ -610,7 +621,7 @@ def gmail_message_url(raw):
     return ""
 
 
-def classify_application_response(status, summary, excerpt):
+def classify_application_response(status, summary, excerpt, subject):
     if status not in {"action_needed", "not_this_time"}:
         return status, summary
     declined = False
@@ -620,11 +631,16 @@ def classify_application_response(status, summary, excerpt):
             if RESPONSE_CONDITIONAL_CLOSURE.search(clause):
                 return "action_needed", summary if text == summary else (outcome.group() + clause).strip()
             declined = True
-    return ("not_this_time" if declined else status), summary
+    if declined or status == "not_this_time":
+        return "not_this_time", summary
+    if not RESPONSE_HIRING_REQUEST.search(summary) and any(
+            RESPONSE_CV_RETENTION.search(text) for text in (summary, subject, excerpt)):
+        return "cv_retention", summary
+    return status, summary
 
 
 def response_action(row, status, excerpt, summary):
-    if status == "not_this_time":
+    if status in {"not_this_time", "cv_retention"}:
         return {}
     raw = row.get("action_required", "").strip()
     if status not in RESPONSE_ACTION_STATES and token(raw) not in {"true", "yes"}:
@@ -677,7 +693,7 @@ def application_responses(roles, rows, events):
         has_email = status not in RESPONSE_WITHOUT_EMAIL
         if has_email and (received == minimum or not (gmail_url or (subject and excerpt))):
             continue
-        status, task = classify_application_response(status, summary, excerpt)
+        status, task = classify_application_response(status, summary, excerpt, subject)
         if checked > audit_time({"at": last_check}):
             last_check = row["checked_at"]
         # A later scan with no new match must not erase a verified response.

@@ -53,7 +53,7 @@ const queues = { all: "All routes", linkedin: "Apply on LinkedIn", external: "Ex
 const prepGroups = { todo: "Easy Apply to do", check: "Job Hunter to verify", submitted: "Applied", all: "All LinkedIn roles", reviewed: "Prep reviewed on this device" };
 const contactGroups = { active: "Active contacts", "Hiring manager": "Hiring managers", Recruiter: "Recruiters", "CFO / mentor": "CFOs / mentors", inactive: "Not pursuing" };
 const fitLabels = { strong: "Strong", ok: "Good", stretch: "Stretch" };
-const stateLabels = { no_reply: "No reply", not_this_time: "Closed", not_pursuing: "Not pursuing", ineligible: "Not eligible", submitted: "Submitted", applied: "Submitted", easy_apply_done: "Easy Apply done", listed_for_fahad: "In your queue", needs_route_review: "Needs route review", owner_action: "Needs your attention", bot_follow_up: "Job Hunter following up" };
+const stateLabels = { no_reply: "No reply", not_this_time: "Closed", cv_retention: "CV retention", not_pursuing: "Not pursuing", ineligible: "Not eligible", submitted: "Submitted", applied: "Submitted", easy_apply_done: "Easy Apply done", listed_for_fahad: "In your queue", needs_route_review: "Needs route review", owner_action: "Needs your attention", bot_follow_up: "Job Hunter following up" };
 const dubaiTime = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Dubai", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false,
 });
@@ -3364,7 +3364,8 @@ function applicationNotes(role) {
 function noteAtLeastAsRecent(note, response) {
   const noteTime = Date.parse(note?.at);
   const responseTime = Date.parse(response?.at);
-  return Number.isFinite(noteTime) && (!Number.isFinite(responseTime) || noteTime >= responseTime);
+  return Number.isFinite(noteTime) &&
+    (response?.status === "cv_retention" || !Number.isFinite(responseTime) || noteTime >= responseTime);
 }
 
 function stageForRole(role) {
@@ -3685,9 +3686,10 @@ function homeContactSearch() {
   const responseById = new Map((payload.application_responses?.roles || []).map((item) => [item.id, item]));
   const rolePasses = (role, filter) => {
     const response = responseById.get(role.id);
-    if (filter === "needs") return Boolean(role.owner_action) || ["assessment_invited", "interview_invited", "action_needed"].includes(response?.status);
-    if (filter === "waiting") return isSubmitted(role) && response?.status !== "not_this_time";
-    if (filter === "closed") return response?.status === "not_this_time" || Boolean(role.ineligible_reason) || isRoleClosed(role);
+    const closed = stageForRole(role) === "Closed";
+    if (filter === "needs") return !closed && (Boolean(role.owner_action) || ["assessment_invited", "interview_invited", "action_needed"].includes(response?.status));
+    if (filter === "waiting") return isSubmitted(role) && !closed;
+    if (filter === "closed") return closed || Boolean(role.ineligible_reason);
     return true;
   };
   const personPasses = (person, filter) => {
@@ -4159,6 +4161,7 @@ const responseStates = {
   in_progress: ["In review", "linkedin"],
   application_received: ["Application received", ""],
   not_this_time: ["Closed", ""],
+  cv_retention: [statusName("cv_retention"), ""],
   no_response: ["No employer reply found", ""],
   unclear: ["Match not confirmed", "check"],
   not_checked: ["Not yet checked", ""],
