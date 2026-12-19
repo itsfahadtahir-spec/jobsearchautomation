@@ -1692,7 +1692,10 @@ function outreachPersonCard(person, related) {
   copy.append(name, el("p", [(person.title || "Contact").split(";")[0], person.company].filter(Boolean).join(" · "), "detail"));
   identity.append(copy);
   const stateLabel = outreachPipeline.find(([key]) => key === bucket)?.[1] || journey.state;
-  head.append(identity, el("span", stateLabel, "tag " + (bucket === "email" || bucket === "request" ? "attention" : bucket === "pending" ? "check" : "submitted")));
+  const headBadges = el("div", "", "pipeline-card-badges");
+  if (person.priority) headBadges.append(el("span", "Priority", "tag attention"));
+  headBadges.append(el("span", stateLabel, "tag " + (bucket === "email" || bucket === "request" ? "attention" : bucket === "pending" ? "check" : "submitted")));
+  head.append(identity, headBadges);
   card.append(head);
   const roleTitles = [...new Set([
     ...related.map(([role]) => role.title),
@@ -1850,6 +1853,7 @@ function screenshotUploadsPanel() {
 
 function outreachPriorityScore(person, related, journey) {
   let score = 0;
+  if (person.priority) score += 1000;
   if (journey.todo) score += 100;
   if (related.some(([role]) => isSubmitted(role))) score += 40;
   if (related.some(([role]) => role.fit === "strong")) score += 25;
@@ -3744,8 +3748,7 @@ function renderHome() {
   portrait.alt = "Fahad Tahir";
   portrait.className = "home-portrait";
   const heroCopy = el("div", "", "home-hero-copy");
-  const needs = ownerNeeds();
-  const goal = needs.roles.length ? "Finish " + needs.roles.length + " application choices" : needs.people.length ? "Clear " + needs.people.length + " outreach actions" : "Keep today's applications moving";
+  const goal = "5 applications and 5 outreach notes";
   heroCopy.append(el("p", "Your job hunt command room", "eyebrow"), el("h2", "Good day, Fahad."), el("p", "Today’s goal: " + goal + ".", "lede"));
   const controls = el("div", "", "home-day-controls");
   const setDay = (value, focus) => {

@@ -337,9 +337,11 @@ def contact_data(people, outreach):
         contact_type = CONTACT_TYPES.get(token(row.get("type") or row.get("type(hiring_mgr/cfo_mentor/recruiter)", "")))
         contact = contacts.setdefault((url.casefold(), company.casefold()), {
             "name": name, "company": company, "title": row.get("title", ""), "url": url,
-            "type": "Contact",
+            "type": "Contact", "priority": False,
             "inactive": False, "roles": {},
         })
+        if re.search(r"\bPRIORITY\b", row.get("notes") or "", re.I):
+            contact["priority"] = True
         if contact_type:
             contact["type"] = contact_type
         if not contact["title"]:
@@ -362,7 +364,7 @@ def contact_data(people, outreach):
         )
         contact["roles"] = [{"title": role, "status": status} for role, status in contact["roles"].items()]
         missing.discard((contact["name"].casefold(), contact["company"].casefold()))
-    return sorted(contacts.values(), key=lambda c: (c["inactive"], c["company"].casefold(), c["name"].casefold())), len(missing)
+    return sorted(contacts.values(), key=lambda c: (c["inactive"], not c["priority"], c["company"].casefold(), c["name"].casefold())), len(missing)
 
 
 def label_key(value):
