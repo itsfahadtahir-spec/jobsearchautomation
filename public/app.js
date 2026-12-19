@@ -2111,7 +2111,7 @@ function goTo(target, settings = {}, role = "", trigger = null, person = "", rep
   showWriteError("");
   render();
   if (view === "home" || isCommunityView() || view === "voice-proposals") refreshCommunity();
-  if (view === "responses" || (view === "home" && locallyAppliedRoles().length)) refreshResponses();
+  if (view === "responses" || needsLocallyAppliedResponses()) refreshResponses();
   if (view === "people") refreshEmailOutreach();
   byId("view-title").focus({ preventScroll: true });
   byId("workspace").scrollIntoView({ block: "start" });
@@ -2137,7 +2137,7 @@ function restoreView() {
   showWriteError("");
   render();
   if (view === "home" || isCommunityView() || view === "voice-proposals") refreshCommunity();
-  if (view === "responses" || (view === "home" && locallyAppliedRoles().length)) refreshResponses();
+  if (view === "responses" || needsLocallyAppliedResponses()) refreshResponses();
   if (view === "people") refreshEmailOutreach();
   const trigger = saved?.focus && document.querySelector(`[data-nav-anchor="${CSS.escape(saved.focus)}"]`);
   const focusTarget = trigger?.closest("details:not([open])")?.querySelector("summary") || trigger
@@ -3187,6 +3187,10 @@ function locallyAppliedRoles() {
   return (payload?.roles || []).filter((role) => isSubmitted(role) && !sourceSubmitted(role));
 }
 
+function needsLocallyAppliedResponses() {
+  return (view === "home" || view === "applied") && locallyAppliedRoles().length > 0;
+}
+
 function upcomingApplicationActions(today, locallyApplied) {
   const responses = new Map((payload.application_responses?.roles || []).map((response) => [response.id, response]));
   for (const role of locallyApplied) {
@@ -3965,7 +3969,7 @@ async function refreshResponses() {
   if (JSON.stringify(responsesSnapshot) === JSON.stringify(next)) return;
   responsesSnapshot = next;
   if (view === "responses") renderResponses();
-  else if (view === "home" && locallyAppliedRoles().length) render();
+  else if (needsLocallyAppliedResponses()) render();
 }
 
 function voiceImages(proposal) {
@@ -4569,7 +4573,7 @@ async function refresh(manual = false) {
       (historyEvents === null || progress.value.length !== historyEvents.length);
     if (progressChanged) indexProgress(progress.value);
     payload = next;
-    if (view === "home" && locallyAppliedRoles().length) refreshResponses();
+    if (needsLocallyAppliedResponses()) refreshResponses();
     const time = dubaiTime.format(new Date(payload.source_synced_at));
     const freshness = payload.stale ? "Source update unavailable · showing the last good snapshot"
       : (manual && !changed ? "Up to date on this server · " : "Source snapshot · ") + time + " UAE";
