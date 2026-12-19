@@ -4592,6 +4592,9 @@ function voiceReviewControls(proposal, review) {
     }
     voiceForms.delete(proposal.id);
     note.value = "";
+    delete held.voiceNote;
+    audioInput.value = "";
+    audioStatus.textContent = "Choose an audio note";
     showForm(false);
     const item = controls.closest(".voice-item");
     if (!item?.isConnected || view !== "voice-proposals") return;
