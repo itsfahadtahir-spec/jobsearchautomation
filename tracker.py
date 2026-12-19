@@ -515,22 +515,29 @@ def audit_time(event):
 
 PRIVATE_ANSWER = re.compile(
     r"\b(?:password|otp|passcode|national id|emirates id|passport|birth|born|dob|phone|mobile|"
-    r"e[- ]?mail|address|postal code|zip code|salary|compensation|marital|gender|disability|"
+    r"e[- ]?mail|address|postal code|zip code|marital|gender|disability|"
     r"accommodation|adjustments|preferred name|legal name|first name|last name|given name|family name|"
-    r"full name|middle name|surname|profile url|websites?|resume|résumé|cv|attachment|additional files|"
-    r"citizenship|nationality|p\.?\s*o\.?\s+box|current location|home location|visa status|dependents)\b"
-    r"|^(?:name|city|state|country|emirate|link\s*\d*|upload cover letter)\b"
-    r"|^title[\s:?.]*$|\b(?:city or town|country) do you live in\b",
+    r"full name|middle name|surname|resume|résumé|cv|attachment|additional files|"
+    r"p\.?\s*o\.?\s+box|home location|dependents)\b"
+    r"|^(?:name|link\s*\d*|upload cover letter)\b"
+    r"|^title[\s:?.]*$|\b(?:city or town) do you live in\b",
     re.I,
 )
-PRIVATE_ANSWER_VALUE = re.compile(
-    r"\.(?:pdf|docx?|rtf|odt)(?:[\s,;)'\"]|$)|(?:https?://|www\.)\S+",
+PRIVATE_ANSWER_FILE = re.compile(r"\.(?:pdf|docx?|rtf|odt)(?:[\s,;)'\"]|$)", re.I)
+PRIVATE_ANSWER_URL = re.compile(r"(?:https?://|www\.)\S+", re.I)
+PUBLIC_PROFILE_URL = re.compile(
+    r"^(?:https?://)?(?:www\.)?(?:fahadtahir\.me|linkedin\.com/in/fahadtahiruae)(?:/|\b)",
     re.I,
 )
 
 
 def shareable_answer(question, answer):
-    return not PRIVATE_ANSWER.search(question) and not PRIVATE_ANSWER_VALUE.search(answer)
+    if PRIVATE_ANSWER.search(question) or PRIVATE_ANSWER_FILE.search(answer):
+        return False
+    for match in PRIVATE_ANSWER_URL.finditer(answer):
+        if not PUBLIC_PROFILE_URL.match(match.group(0).rstrip(".,;)'\"")):
+            return False
+    return True
 
 
 def reviewable_answer(row, role):

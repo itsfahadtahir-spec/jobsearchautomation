@@ -1147,8 +1147,7 @@ class TrackerTest(unittest.TestCase):
             {"role_url": self.external, "question": question, "answer_entered": "Private", "recovered_from": "form"}
             for question in ("Name", "Postal Code", "What year were you born?", "I have a preferred name",
                              "What city or town do you live in?", "Do you require any adjustments?",
-                             "Title", "Po Box", "Emirate", "Citizenship From Date", "Current Location: (City, Country)",
-                             "Visa Status", "Number of Dependents")
+                             "Title", "Po Box", "Number of Dependents")
         ] + [
             {"role_url": self.external, "question": "Upload your resume", "answer_entered": "Uploaded",
              "recovered_from": "form"},
@@ -1156,8 +1155,27 @@ class TrackerTest(unittest.TestCase):
              "recovered_from": "form"},
             {"role_url": self.external, "question": "Portfolio", "answer_entered": "https://private.example.test/",
              "recovered_from": "form"},
+            {"role_url": self.external, "question": "Expected salary", "answer_entered": "AED 22,000",
+             "recovered_from": "form"},
+            {"role_url": self.external, "question": "Visa Status", "answer_entered": "Employment",
+             "recovered_from": "form"},
+            {"role_url": self.external, "question": "Cover Letter",
+             "answer_entered": "Portfolio at https://fahadtahir.me", "recovered_from": "form"},
         ])
-        self.assertEqual(self.roles()["Analyst"]["submitted_answers"], [])
+        self.assertEqual(self.roles()["Analyst"]["submitted_answers"], [
+            {"question": "Expected salary", "answer": "AED 22,000"},
+            {"question": "Visa Status", "answer": "Employment"},
+            {"question": "Cover Letter", "answer": "Portfolio at https://fahadtahir.me"},
+        ])
+
+    def test_role_closed_event_persists_in_progress(self):
+        self.write("applications", [{"role_url": self.linkedin, "apply_channel": "linkedin_easy_apply", "status": "listed_for_fahad"}])
+        status, _, body = self.request("/api/progress", "POST", {
+            "step": "role_closed", "role_id": "linkedin:123", "checked": True,
+        })
+        self.assertEqual(status, "200 OK")
+        events = json.loads(body)
+        self.assertTrue(any(e["step"] == "role_closed" and e["role_id"] == "linkedin:123" and e["checked"] is True for e in events))
 
     def test_linkedin_post_log_validates_links_and_keeps_observation(self):
         api = "/api/progress"
