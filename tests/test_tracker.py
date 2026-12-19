@@ -621,6 +621,13 @@ class TrackerTest(unittest.TestCase):
         )
         self.assertEqual((status, next_step), ("action_needed", task))
 
+    def test_separate_cv_consent_condition_does_not_reopen_a_decline(self):
+        summary = "We will not proceed with your application, and if you agree, we can keep your CV on file."
+        excerpt = summary + " Please reply within 14 days of receiving this email."
+        status, next_step = tracker.classify_application_response("action_needed", summary, excerpt, "Application update")
+        self.assertEqual(status, "not_this_time")
+        self.assertEqual(tracker.response_action({"action_required": "true"}, status, excerpt, next_step), {})
+
     def test_response_statuses_never_serve_email_evidence_with_gate_off(self):
         self.write("applications", [{"role_url": self.external, "apply_channel": "external", "status": "submitted"}])
         row = {

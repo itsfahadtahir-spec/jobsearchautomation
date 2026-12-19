@@ -73,7 +73,7 @@ RESPONSE_CLOSED_OUTCOME = re.compile(
     r"|\b(?:will not|won['’]t) (?:proceed|(?:be )?(?:moving|move) forward)\b",
     re.I,
 )
-RESPONSE_OUTCOME_CLAUSE_END = re.compile(r"[.!?;]|\b(?:but|and\s+(?:asks?|requests?|seeks?))\b", re.I)
+RESPONSE_OUTCOME_CLAUSE_END = re.compile(r"[.!?;]|\b(?:but|and\s+(?:if|asks?|requests?|seeks?))\b", re.I)
 RESPONSE_CONDITIONAL_CLOSURE = re.compile(
     r"\b(?:(?:not\s+)?until|unless|pending|before|without|if|subject to)\b", re.I,
 )
