@@ -2419,7 +2419,7 @@ function restoreView() {
   if (isCommunityView() || view === "voice-proposals") refreshCommunity();
   if (view === "responses") refreshResponses();
   if (view === "people") refreshEmailOutreach();
-  const trigger = saved?.focus && document.querySelector(`[data-nav-anchor="${CSS.escape(saved.focus)}"]`);
+  const trigger = saved?.focus ? document.querySelector(`[data-nav-anchor="${CSS.escape(saved.focus)}"]`) : null;
   const focusTarget = trigger?.closest("details:not([open])")?.querySelector("summary") || trigger
     || (saved?.focus?.startsWith("voice-post-") && byId("voice-skipped")) || byId("view-title");
   focusTarget.focus({ preventScroll: true });
