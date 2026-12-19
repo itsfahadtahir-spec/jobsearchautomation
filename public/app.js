@@ -3602,7 +3602,7 @@ function voiceReviewTodoItems() {
 }
 
 function homeOutreachStats() {
-  const people = payload.contacts.filter((person) => !person.inactive);
+  const people = payload.contacts.filter((person) => !person.inactive || outreachDueNow(contactJourney(person)));
   const journeys = people.map((person) => contactJourney(person));
   const counts = outreachCountSummary(journeys);
   const wrap = el("div", "", "home-outreach-stats");
