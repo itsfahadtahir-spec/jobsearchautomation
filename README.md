@@ -2,7 +2,7 @@
 
 Internal portal for Careers, Community and LinkedIn Voice. Careers keeps the 30-day sprint, application evidence and role-linked outreach. The portal never submits an application, sends outreach, or publishes a post.
 
-The paper, navy and champagne palette, typography, and component styles follow [Fahad Tahir’s portfolio](https://fahadtahir.vercel.app/). Geist font files are bundled under the [SIL Open Font License](public/geist-OFL.txt).
+The mist, navy and champagne palette, typography, and component styles follow [Fahad Tahir’s portfolio](https://fahadtahir.me/). Geist font files are bundled under the [SIL Open Font License](public/geist-OFL.txt).
 
 ## Run
 
@@ -45,6 +45,12 @@ data, app credentials, relay config, or SQLite backups go in Git or the image.
 Keep raw email response evidence, private planning, and draft/Voice relays off
 unless their separate release conditions are met. When sharing a hosted URL,
 share credentials separately through the approved private secret exchange.
+
+Outreach screenshot intake is off by default. Use
+`WORKSPACE_PRIVATE_SCREENSHOT_UPLOADS=1` only on a restricted workspace and
+keep `JOB_HUNTER_SCREENSHOT_UPLOADS` on private storage outside the checkout.
+The hosted image defaults to `/data/state/screenshot-uploads.sqlite3`; images
+are stored in the sibling `screenshot-uploads` directory on the same volume.
 
 ## Refresh
 

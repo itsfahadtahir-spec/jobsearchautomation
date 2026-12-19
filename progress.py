@@ -8,9 +8,9 @@ from pathlib import Path
 from uuid import uuid4
 
 
-ROLE_STEPS = {"easy_apply", "message_sent", "reply_received", "follow_up_due", "referral_received"}
+ROLE_STEPS = {"easy_apply", "role_closed", "message_sent", "reply_received", "follow_up_due", "referral_received"}
 CONTACT_STEPS = {"request_sent", "accepted", "declined", "no_response"}
-OUTREACH_STATUSES = {"not_started", "sent", "no_reply", "replied"}
+OUTREACH_STATUSES = {"not_started", "sent", "message_sent", "no_reply", "replied"}
 VOICE_CHANGES = ("Words", "Picture", "Reel", "Hook", "Length")
 VOICE_DIRECTIONS = ("Warmer", "More direct", "Shorter", "Fewer numbers", "Less text on the picture", "More visual", "Different opening")
 
@@ -154,9 +154,13 @@ def validate_event(data, tracker, history, post_url, clean_text):
             raise ValueError
         if next_date and not re.fullmatch(r"\d{4}-\d\d-\d\d", next_date):
             raise ValueError
+        interview_round = data.get("interview_round")
+        if interview_round is not None and (
+                stage != "interview" or type(interview_round) is not int or not 1 <= interview_round <= 99):
+            raise ValueError
         return {"step": step, "role_id": role["id"], "company": role["company"], "title": role["title"],
                 "stage": stage, "note": clean_text(note.strip()), "next_step": clean_text(next_step.strip()),
-                "next_date": next_date}
+                "next_date": next_date, **({"interview_round": interview_round} if interview_round is not None else {})}
     if step in {"profile_opened", "role_opened"}:
         target = data.get("profile" if step == "profile_opened" else "role_id")
         if step == "profile_opened":
@@ -203,6 +207,8 @@ def validate_event(data, tracker, history, post_url, clean_text):
     if step == "easy_apply":
         if role["route"] not in {"linkedin", "check"} or not role["linkedin_url"] or role["ineligible_reason"]:
             raise ValueError
+        return event
+    if step == "role_closed":
         return event
     person = next((draft for draft in role["outreach_drafts"] if draft["url"] == profile and profile), None)
     if not person:

@@ -19,6 +19,7 @@ from email_outreach import (
     contact_records, email_snapshot, work_email,
 )
 from progress import Progress, validate_event
+from screenshot_uploads import ScreenshotUploads, UploadInputError, multipart_upload, response_json
 
 
 ROOT = Path(__file__).resolve().parent
@@ -67,8 +68,30 @@ RESPONSE_STATES = {"application_received", "assessment_invited", "assessment_com
                    "in_progress", "not_this_time", "no_response", "unclear"}
 RESPONSE_WITHOUT_EMAIL = {"no_response", "unclear"}
 RESPONSE_ACTION_STATES = {"assessment_invited", "interview_invited", "action_needed"}
+RESPONSE_CLOSED_OUTCOME = re.compile(
+    r"\b(?:decided|chosen) not to (?:move forward|proceed)\b"
+    r"|\b(?:will not|won['’]t) (?:proceed|be proceeding|(?:be )?(?:moving|move) forward)\b",
+    re.I,
+)
+RESPONSE_OUTCOME_CLAUSE_END = re.compile(r"[.!?;]|\b(?:but|and\s+(?:if|asks?|requests?|seeks?))\b", re.I)
+RESPONSE_CONDITIONAL_CLOSURE = re.compile(
+    r"\b(?:(?:not\s+)?until|unless|pending|before|without|if|subject to)\b", re.I,
+)
+RESPONSE_CV_RETENTION = re.compile(
+    r"\b(?:CV|r[eé]sum[eé]|application data) retention\b"
+    r"|\b(?:consent|permission|agree|asks?|(?:can|could|may)\s+we)\b[^.!?;]{0,100}"
+    r"\b(?:keep|retain|store)\b[^.!?;]{0,80}\b(?:CV|r[eé]sum[eé]|application data)\b",
+    re.I,
+)
+RESPONSE_HIRING_REQUEST = re.compile(
+    r"\b(?:send|submit|provide|upload|complete|schedule|book|requests?)\b[^.!?;]{0,80}"
+    r"\b(?:documents?|assessment|interview|(?:proof|copy) of)\b",
+    re.I,
+)
 RESPONSE_DEADLINE = re.compile(
-    r"\b(?:complete|finish|submit|respond|reply|schedule|book)\b[^.!?\n]{0,90}?\bwithin\s+"
+    r"(?:(?:^|[.!?;\n])\s*|\b(?:please|kindly|you\s+(?:must|should|need to|are required to))\s+)"
+    r"(?:complete|finish|send|submit|provide|upload|respond|reply|schedule|book)\b"
+    r"(?:(?!\bwe\b)[^.!?;\n]){0,90}?\bwithin\s+"
     r"(\d{1,3}\s+(?:(?:business|calendar)\s+)?(?:days?|hours?|minutes?))\s+(?:of|after)\s+"
     r"(?:receiving\s+)?(?:this|the)\s+(?:email|message|notice)\b", re.I
 )
@@ -333,9 +356,11 @@ def contact_data(people, outreach):
         contact_type = CONTACT_TYPES.get(token(row.get("type") or row.get("type(hiring_mgr/cfo_mentor/recruiter)", "")))
         contact = contacts.setdefault((url.casefold(), company.casefold()), {
             "name": name, "company": company, "title": row.get("title", ""), "url": url,
-            "type": "Contact",
+            "type": "Contact", "priority": False,
             "inactive": False, "roles": {},
         })
+        if re.search(r"\bPRIORITY\b", row.get("notes") or "", re.I):
+            contact["priority"] = True
         if contact_type:
             contact["type"] = contact_type
         if not contact["title"]:
@@ -358,7 +383,7 @@ def contact_data(people, outreach):
         )
         contact["roles"] = [{"title": role, "status": status} for role, status in contact["roles"].items()]
         missing.discard((contact["name"].casefold(), contact["company"].casefold()))
-    return sorted(contacts.values(), key=lambda c: (c["inactive"], c["company"].casefold(), c["name"].casefold())), len(missing)
+    return sorted(contacts.values(), key=lambda c: (c["inactive"], not c["priority"], c["company"].casefold(), c["name"].casefold())), len(missing)
 
 
 def label_key(value):
@@ -513,20 +538,27 @@ PRIVATE_ANSWER = re.compile(
     r"\b(?:password|otp|passcode|national id|emirates id|passport|birth|born|dob|phone|mobile|"
     r"e[- ]?mail|address|postal code|zip code|salary|compensation|marital|gender|disability|"
     r"accommodation|adjustments|preferred name|legal name|first name|last name|given name|family name|"
-    r"full name|middle name|surname|profile url|websites?|resume|résumé|cv|attachment|additional files|"
+    r"full name|middle name|surname|resume|résumé|cv|attachment|additional files|"
     r"citizenship|nationality|p\.?\s*o\.?\s+box|current location|home location|visa status|dependents)\b"
     r"|^(?:name|city|state|country|emirate|link\s*\d*|upload cover letter)\b"
-    r"|^title[\s:?.]*$|\b(?:city or town|country) do you live in\b",
+    r"|^title[\s:?.]*$|\b(?:city or town) do you live in\b",
     re.I,
 )
-PRIVATE_ANSWER_VALUE = re.compile(
-    r"\.(?:pdf|docx?|rtf|odt)(?:[\s,;)'\"]|$)|(?:https?://|www\.)\S+",
+PRIVATE_ANSWER_FILE = re.compile(r"\.(?:pdf|docx?|rtf|odt)(?:[\s,;)'\"]|$)", re.I)
+PRIVATE_ANSWER_URL = re.compile(r"(?:https?://|www\.)\S+", re.I)
+PUBLIC_PROFILE_URL = re.compile(
+    r"^(?:https?://)?(?:www\.)?(?:fahadtahir\.me|linkedin\.com/in/fahadtahiruae)/?$",
     re.I,
 )
 
 
 def shareable_answer(question, answer):
-    return not PRIVATE_ANSWER.search(question) and not PRIVATE_ANSWER_VALUE.search(answer)
+    if PRIVATE_ANSWER.search(question) or PRIVATE_ANSWER_FILE.search(answer):
+        return False
+    for match in PRIVATE_ANSWER_URL.finditer(answer):
+        if not PUBLIC_PROFILE_URL.match(match.group(0).rstrip(".,;)'\">]")):
+            return False
+    return True
 
 
 def reviewable_answer(row, role):
@@ -591,7 +623,34 @@ def gmail_message_url(raw):
     return ""
 
 
+def classify_application_response(status, summary, excerpt, subject):
+    if status not in {"action_needed", "not_this_time"}:
+        return status, summary
+    declined = False
+    for text in (summary, excerpt):
+        for outcome in RESPONSE_CLOSED_OUTCOME.finditer(text):
+            clause = RESPONSE_OUTCOME_CLAUSE_END.split(text[outcome.end():], maxsplit=1)[0]
+            qualifier = clause.lower().split(maxsplit=2)
+            if qualifier and qualifier[0] in {"by", "via", "over", "through"} and qualifier[:2] != ["through", "to"]:
+                continue
+            if RESPONSE_CONDITIONAL_CLOSURE.search(clause):
+                return "action_needed", summary if text == summary else (outcome.group() + clause).strip()
+            declined = True
+    if declined or status == "not_this_time":
+        return "not_this_time", summary
+    if RESPONSE_HIRING_REQUEST.search(summary):
+        return status, summary
+    for clause in RESPONSE_OUTCOME_CLAUSE_END.split(excerpt):
+        if RESPONSE_HIRING_REQUEST.search(clause):
+            return status, clause.strip()
+    if any(RESPONSE_CV_RETENTION.search(text) for text in (summary, subject, excerpt)):
+        return "cv_retention", summary
+    return status, summary
+
+
 def response_action(row, status, excerpt, summary):
+    if status in {"not_this_time", "cv_retention"}:
+        return {}
     raw = row.get("action_required", "").strip()
     if status not in RESPONSE_ACTION_STATES and token(raw) not in {"true", "yes"}:
         return {}
@@ -643,6 +702,7 @@ def application_responses(roles, rows, events):
         has_email = status not in RESPONSE_WITHOUT_EMAIL
         if has_email and (received == minimum or not (gmail_url or (subject and excerpt))):
             continue
+        status, task = classify_application_response(status, summary, excerpt, subject)
         if checked > audit_time({"at": last_check}):
             last_check = row["checked_at"]
         # A later scan with no new match must not erase a verified response.
@@ -652,7 +712,7 @@ def application_responses(roles, rows, events):
         latest[key] = (order, {"status": status,
                                **({"at": row["email_date"], "subject": subject, "excerpt": excerpt,
                                    "sender": audit_text(row.get("email_from", ""))[:200], "gmail_url": gmail_url,
-                                   "summary": summary, **response_action(row, status, excerpt, summary)}
+                                   "summary": summary, **response_action(row, status, excerpt, task)}
                                   if has_email else {})})
     applied.sort(key=lambda r: (latest.get(r["id"], ((minimum, minimum), {}))[0][0],
                                 r["submitted_at"], r["id"]), reverse=True)
@@ -917,19 +977,29 @@ community = Community(os.environ.get("WORKSPACE_PRIVATE_COMMUNITY_DATA"), Path(o
 email_outreach = EmailOutreach(Path(os.environ.get(
     "WORKSPACE_EMAIL_OUTREACH_DB", str(Path.home() / ".local/share/job-hunter/email-outreach.sqlite3")
 )))
+screenshot_uploads = ScreenshotUploads(os.environ.get(
+    "JOB_HUNTER_SCREENSHOT_UPLOADS", str(Path.home() / ".local/share/job-hunter/screenshot-uploads.sqlite3")
+))
 
 
 def is_workspace_write(environ):
     # Devin Apps preview/proxy traffic can be same-site rather than same-origin even
     # though the request is still made by the workspace page itself.
     site = environ.get("HTTP_SEC_FETCH_SITE", "same-origin")
-    return (environ.get("CONTENT_TYPE", "").split(";")[0] == "application/json"
-            and site in {"same-origin", "same-site"})
+    content_type = environ.get("CONTENT_TYPE", "").split(";")[0]
+    allowed = content_type == "application/json" or (
+        environ.get("PATH_INFO") == "/api/screenshot-uploads" and content_type == "multipart/form-data"
+    )
+    return allowed and site in {"same-origin", "same-site"}
 
 
-def read_json_request(environ):
+JSON_REQUEST_LIMIT = 4096
+VOICE_REVIEW_REQUEST_LIMIT = 1_200_000 + 16 * 1024
+
+
+def read_json_request(environ, limit=JSON_REQUEST_LIMIT):
     length = int(environ.get("CONTENT_LENGTH") or "0")
-    if not 0 < length <= 4096:
+    if not 0 < length <= limit:
         raise ValueError
     return json.loads(environ["wsgi.input"].read(length))
 
@@ -989,8 +1059,10 @@ def write_progress(environ):
     if not is_workspace_write(environ):
         return "403 Forbidden", b'{"error":"Progress can only be updated from the tracker."}'
     try:
-        data = read_json_request(environ)
+        data = read_json_request(environ, VOICE_REVIEW_REQUEST_LIMIT)
         event = validate_event(data, store.read(), progress, post_url, audit_text)
+        if int(environ["CONTENT_LENGTH"]) > JSON_REQUEST_LIMIT and "voice_note" not in event:
+            raise ValueError
         client_id = data.get("client_id")
         if client_id is not None:
             if not isinstance(client_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{8,80}", client_id):
@@ -1023,6 +1095,41 @@ def community_response(environ, method):
         return "400 Bad Request", b'{"error":"That planning choice could not be saved."}'
     except (OSError, sqlite3.Error):
         return "503 Service Unavailable", b'{"error":"Community planning is temporarily unavailable."}'
+
+
+def screenshot_uploads_response(environ, method):
+    if method == "POST":
+        if not is_workspace_write(environ):
+            return "403 Forbidden", b'{"error":"Screenshots can only be uploaded from the workspace."}'
+        try:
+            note, files = multipart_upload(environ)
+            result = screenshot_uploads.save(note, files)
+        except UploadInputError as error:
+            return "400 Bad Request", response_json({"error": str(error)})
+        except (OSError, sqlite3.Error):
+            return "503 Service Unavailable", b'{"error":"The screenshots could not be saved."}'
+        return "200 OK", response_json(result)
+    if method == "DELETE":
+        if not is_workspace_write(environ):
+            return "403 Forbidden", b'{"error":"Screenshots can only be removed from the workspace."}'
+        try:
+            data = read_json_request(environ)
+            if not isinstance(data, dict) or set(data) != {"id"} or not isinstance(data["id"], str):
+                raise UploadInputError("That upload is not valid.")
+            removed = screenshot_uploads.delete(data["id"])
+        except UploadInputError as error:
+            return "400 Bad Request", response_json({"error": str(error)})
+        except (ValueError, json.JSONDecodeError):
+            return "400 Bad Request", b'{"error":"That upload is not valid."}'
+        except (OSError, sqlite3.Error):
+            return "503 Service Unavailable", b'{"error":"The upload could not be removed."}'
+        if not removed:
+            return "404 Not Found", b'{"error":"Upload not found."}'
+        return "200 OK", b'{"removed":true}'
+    try:
+        return "200 OK", response_json(screenshot_uploads.list())
+    except (OSError, sqlite3.Error):
+        return "503 Service Unavailable", b'{"error":"Uploaded screenshots are temporarily unavailable."}'
 
 
 def email_outreach_response(environ, method):
@@ -1124,11 +1231,18 @@ def application(environ, start_response):
     method = environ["REQUEST_METHOD"]
     headers = [
         ("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "no-referrer"),
-        ("Content-Security-Policy", "default-src 'self'; img-src 'self' https://app.devin.ai; object-src 'none'; base-uri 'none'; form-action 'none'"),
+        ("Content-Security-Policy", "default-src 'self'; img-src 'self' https://app.devin.ai; media-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'"),
         ("Cache-Control", "no-store"),
     ]
     status, kind, body = "404 Not Found", "text/plain; charset=utf-8", b"Not found"
-    if path == "/api/email-outreach":
+    if path == "/api/screenshot-uploads" and os.environ.get("WORKSPACE_PRIVATE_SCREENSHOT_UPLOADS") == "1":
+        kind = "application/json; charset=utf-8"
+        if method in {"GET", "HEAD", "POST", "DELETE"}:
+            status, body = screenshot_uploads_response(environ, method)
+        else:
+            status, body = "405 Method Not Allowed", b'{"error":"Method not allowed."}'
+            headers.append(("Allow", "GET, HEAD, POST, DELETE"))
+    elif path == "/api/email-outreach":
         if os.environ.get("WORKSPACE_PRIVATE_EMAIL_OUTREACH") == "1":
             kind = "application/json; charset=utf-8"
             if method in {"GET", "HEAD", "POST"}:
@@ -1204,6 +1318,12 @@ def application(environ, start_response):
             kind, body = store.proof_image(path)
             status = "200 OK"
         except (OSError, ValueError, csv.Error):
+            pass
+    elif path.startswith("/screenshot-upload/") and os.environ.get("WORKSPACE_PRIVATE_SCREENSHOT_UPLOADS") == "1":
+        try:
+            kind, body = screenshot_uploads.image(path.removeprefix("/screenshot-upload/"))
+            status = "200 OK"
+        except (OSError, sqlite3.Error):
             pass
     elif path.startswith(VOICE_PREFIX):
         try:

@@ -178,7 +178,10 @@ function seasonPass(plan, choices) {
     card.append(luma);
     const handoff = el("details", "", "community-detail");
     rememberDisclosure(handoff, "night-handoff:" + number);
-    handoff.append(el("summary", "LinkedIn handoff"));
+    const summary = el("summary", "LinkedIn handoff");
+    summary.id = "night-handoff-" + number;
+    handoff.append(summary);
+    if (viewState["community-season"].handoff === String(number)) handoff.open = true;
     if (pick) {
       handoff.append(el("p", "Mark slots when ready for LinkedIn Voice to review. Nothing publishes.", "detail"));
       night.linkedin_post_triggers.forEach((trigger, slot) => {
@@ -218,19 +221,23 @@ function seasonPass(plan, choices) {
   return section;
 }
 
-function nightReadiness(plan, choices, night, idea, venue) {
+function nightPlanningSteps(plan, choices, night, idea, venue) {
   const replied = (partners) => partners.some((person) => person.best_nights.includes(night.night)
     && choices.targets[person.name] === "replied");
   const sponsor = replied(plan.sponsors);
   const cohost = replied(plan.cohost_options);
   const hasLuma = Boolean(night.luma_copy?.title && night.luma_copy?.description);
-  const steps = [
-    ["Idea", idea ? "Assigned" : "Not assigned", Boolean(idea)],
-    ["Venue", venue ? "Picked" : "Not picked", Boolean(venue)],
-    ["Sponsor", sponsor ? "Reply logged" : "No reply logged", sponsor],
-    ["Co-host", cohost ? "Reply logged" : "No reply logged", cohost],
-    ["Luma", hasLuma ? "Draft ready" : "No draft", hasLuma],
+  return [
+    ["Idea", idea ? "Assigned" : "Not assigned", Boolean(idea), "community-lineup"],
+    ["Venue", venue ? "Picked" : "Not picked", Boolean(venue), "community-logistics"],
+    ["Sponsor", sponsor ? "Reply logged" : "No reply logged", sponsor, "community-logistics"],
+    ["Co-host", cohost ? "Reply logged" : "No reply logged", cohost, "community-logistics"],
+    ["Luma", hasLuma ? "Draft ready" : "No draft", hasLuma, "community-season"],
   ];
+}
+
+function nightReadiness(plan, choices, night, idea, venue) {
+  const steps = nightPlanningSteps(plan, choices, night, idea, venue);
   const count = steps.filter((step) => step[2]).length;
   const readiness = el("div", "", "night-readiness");
   const meter = el("progress");
@@ -324,6 +331,21 @@ function lineupBoard(plan, choices) {
         }
         saveCommunity({ step: "lineup", night: Number(next || currentNight), value: next ? idea.id : null }, control);
       }));
+      if (currentNight) {
+        const night = plan.recommended_lineup.find(({ night }) => String(night) === currentNight);
+        const ready = night.linkedin_post_triggers.filter((_, slot) => choices.handoffs[`${currentNight}:${idea.id}:${slot}`]).length;
+        const link = el("a", "Assign to Voice", "button");
+        link.href = "#community-season?handoff=" + currentNight;
+        link.dataset.navAnchor = "lineup-handoff-" + idea.id;
+        link.setAttribute("aria-label", "Assign to Voice: " + idea.title);
+        link.addEventListener("click", (event) => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          goTo("community-season", { handoff: currentNight }, "", link);
+          byId("night-handoff-" + currentNight)?.focus();
+        });
+        card.append(el("p", ready ? ready + " ready for review" : "Voice handoff: Planning", "detail"), link);
+      }
     }
     list.append(card);
   }

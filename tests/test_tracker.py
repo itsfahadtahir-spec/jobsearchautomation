@@ -1,6 +1,8 @@
 import csv
 import json
 import unittest
+import wave
+from base64 import b64encode
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
@@ -262,6 +264,28 @@ class TrackerTest(unittest.TestCase):
             response = tracker.application(environ, lambda status, h: headers.extend([status, dict(h)]))
         return headers[0], headers[1], response[0]
 
+    def test_role_can_be_closed_and_reopened_in_progress(self):
+        role = self.roles()["Analyst"]
+        path = "/api/progress"
+        for checked in (True, False):
+            event = {"step": "role_closed", "role_id": role["id"], "checked": checked}
+            self.assertEqual(self.request(path, "POST", event)[0], "200 OK")
+            saved = json.loads(self.request(path)[2])[-1]
+            self.assertEqual(saved["role_id"], role["id"])
+            self.assertIs(saved["checked"], checked)
+
+    def test_screenshot_storage_requires_private_gate(self):
+        api = "/api/screenshot-uploads"
+        image = "/screenshot-upload/example"
+        with patch.dict(tracker.os.environ, {"WORKSPACE_PRIVATE_SCREENSHOT_UPLOADS": ""}):
+            self.assertEqual(self.request(api)[0], "404 Not Found")
+            self.assertEqual(self.request(image)[0], "404 Not Found")
+        with patch.dict(tracker.os.environ, {"WORKSPACE_PRIVATE_SCREENSHOT_UPLOADS": "1"}), patch.object(
+            tracker, "screenshot_uploads", tracker.ScreenshotUploads(self.root / "uploads.sqlite3")
+        ):
+            self.assertEqual(self.request(api)[0], "200 OK")
+            self.assertEqual(self.request(api, "DELETE", {"id": "unknown"}, site="cross-site")[0], "403 Forbidden")
+
     def test_email_outreach_is_private_and_can_only_save_a_matched_recipient(self):
         path = "/api/email-outreach"
         contact = self.store.read()["contacts"][0]
@@ -517,6 +541,123 @@ class TrackerTest(unittest.TestCase):
             {"action_required": "false"}, "application_received", "", summary,
         ), {})
 
+    def test_application_response_classification_preserves_only_hiring_tasks(self):
+        roles = [{"id": self.external, "status": "submitted", "submitted_at": "2026-11-29",
+                  "listing_url": self.external, "employer_url": "", "title": "Analyst", "company": "Acme"}]
+        row = {"role_url": self.external, "response_status": "action_needed", "checked_at": "2026-11-30T12:00:00Z",
+               "email_date": "2026-11-30T11:00:00Z", "email_subject": "Application update",
+               "email_excerpt": "Please reply within 14 days of receiving this email to confirm CV retention.",
+               "response_summary": "Acme decided not to move forward but asks whether it may keep the CV.",
+               "action_required": "true"}
+        for summary in (
+            row["response_summary"],
+            "Acme decided not to move forward and asks if it can keep the CV.",
+        ):
+            with self.subTest(summary=summary):
+                response, = tracker.application_responses(roles, [{**row, "response_summary": summary}], [])["roles"]
+                self.assertEqual(response["status"], "not_this_time")
+                self.assertFalse({"next_step", "deadline", "deadline_at"} & response.keys())
+        for summary, subject, excerpt in (
+            ("Can we keep your CV?", "Follow-up", row["email_excerpt"]),
+            ("The team asks for consent to retain the candidate's CV.", "Follow-up", row["email_excerpt"]),
+            ("Please reply to Acme.", "CV retention consent", row["email_excerpt"]),
+        ):
+            with self.subTest(summary=summary, subject=subject):
+                consent = {**row, "response_summary": summary, "email_subject": subject, "email_excerpt": excerpt}
+                snapshot = tracker.application_responses(roles, [consent], [])
+                response, = snapshot["roles"]
+                self.assertEqual(response["status"], "cv_retention")
+                self.assertFalse({"next_step", "deadline", "deadline_at"} & response.keys())
+                self.assertEqual(tracker.response_statuses(snapshot)["roles"][0]["status"], "cv_retention")
+
+        deadline = "Please send the document within 2 days of receiving this email."
+        for status, task in (
+            ("action_needed", "Please upload the missing document."),
+            ("assessment_invited", "Please complete the assessment."),
+            ("interview_invited", "Please schedule the interview."),
+        ):
+            with self.subTest(status=status):
+                hiring = {**row, "response_status": status, "response_summary": task,
+                          "email_excerpt": deadline + " See our CV retention policy."}
+                response, = tracker.application_responses(roles, [hiring], [])["roles"]
+                self.assertEqual(response["status"], status)
+                self.assertEqual(response["next_step"], task)
+                self.assertEqual(response["deadline_at"], "2026-12-02T11:00:00+00:00")
+
+        for summary, excerpt, task in (
+            ("Acme won’t move forward with your application until you send the document.", deadline, None),
+            ("Acme won't proceed with the application, unless you send the document.", deadline, None),
+            ("Acme won't proceed with the application if you do not send the document.", deadline, None),
+            ("Acme decided not to proceed pending receipt of your document.", deadline, None),
+            ("Acme decided not to proceed.", "We won't proceed until you send the document. " + deadline,
+             "won't proceed until you send the document"),
+        ):
+            for upstream_status in ("action_needed", "not_this_time"):
+                with self.subTest(summary=summary, excerpt=excerpt, upstream_status=upstream_status):
+                    conditional = {**row, "response_status": upstream_status,
+                                   "response_summary": summary, "email_excerpt": excerpt}
+                    response, = tracker.application_responses(roles, [conditional], [])["roles"]
+                    self.assertEqual(response["status"], "action_needed")
+                    self.assertEqual(response["next_step"], task or summary)
+                    self.assertEqual(response["deadline_at"], "2026-12-02T11:00:00+00:00")
+
+    def test_hiring_request_in_excerpt_takes_precedence_over_retention_footer(self):
+        task = "Please upload the requested documents within 2 days of receiving this email"
+        excerpt = task + ". See our CV retention policy."
+        status, next_step = tracker.classify_application_response(
+            "action_needed", "Please see the instructions below.", excerpt, "Application update",
+        )
+        self.assertEqual(status, "action_needed")
+        self.assertEqual(tracker.response_action(
+            {"action_required": "true", "email_date": "2026-11-30T11:00:00Z"}, status, excerpt, next_step,
+        ), {"next_step": task, "deadline": "Within 2 days of receiving the email",
+            "deadline_at": "2026-12-02T11:00:00+00:00"})
+
+    def test_email_channel_restriction_is_not_a_hiring_decline(self):
+        task = "Please upload your documents through the job portal"
+        summary = "We will not proceed by email."
+        status, next_step = tracker.classify_application_response(
+            "action_needed", summary, summary + " " + task + ".", "Application update",
+        )
+        self.assertEqual((status, next_step), ("action_needed", task))
+
+    def test_interview_progression_is_not_an_application_channel(self):
+        for excerpt, expected in (
+            ("We will not be proceeding with your application through to the interview stage.", "not_this_time"),
+            ("We will not proceed through to the interview stage.", "not_this_time"),
+            ("We will not proceed through email. Please upload your documents through the job portal.", "action_needed"),
+        ):
+            with self.subTest(excerpt=excerpt):
+                status, task = tracker.classify_application_response(
+                    "action_needed", "Application update.", excerpt, "Application update",
+                )
+                self.assertEqual(status, expected)
+                if expected == "not_this_time":
+                    self.assertEqual(tracker.response_action({"action_required": "true"}, status, excerpt, task), {})
+
+    def test_separate_cv_consent_condition_does_not_reopen_a_decline(self):
+        summary = "We will not proceed with your application, and if you agree, we can keep your CV on file."
+        excerpt = summary + " Please reply within 14 days of receiving this email."
+        status, next_step = tracker.classify_application_response("action_needed", summary, excerpt, "Application update")
+        self.assertEqual(status, "not_this_time")
+        self.assertEqual(tracker.response_action({"action_required": "true"}, status, excerpt, next_step), {})
+
+    def test_employer_promised_timing_is_not_the_applicants_deadline(self):
+        row = {"action_required": "Upload the document.", "email_date": "2026-11-30T11:00:00Z"}
+        promise = "We'll send instructions within 3 days of this email."
+        task = "Upload the document within 2 days of receiving this email."
+        self.assertEqual(tracker.response_action(row, "action_needed", promise, ""), {
+            "next_step": "Upload the document.",
+        })
+        self.assertEqual(tracker.response_action(
+            row, "action_needed", "Please upload the document and " + promise, "",
+        ), {"next_step": "Upload the document."})
+        self.assertEqual(tracker.response_action(row, "action_needed", promise + " " + task, ""), {
+            "next_step": "Upload the document.",
+            "deadline": "Within 2 days of receiving the email",
+            "deadline_at": "2026-12-02T11:00:00+00:00",
+        })
+
     def test_response_statuses_never_serve_email_evidence_with_gate_off(self):
         self.write("applications", [{"role_url": self.external, "apply_channel": "external", "status": "submitted"}])
         row = {
@@ -646,6 +787,18 @@ class TrackerTest(unittest.TestCase):
         self.assertEqual(status, "200 OK")
         self.assertNotIn("referrer", json.loads(body)[-1])
 
+    def test_application_interview_round_is_validated_and_persists(self):
+        note = {"step": "application_note", "role_id": self.external, "stage": "interview",
+                "note": "Met the finance lead.", "next_step": "Send follow-up", "next_date": "2026-12-20"}
+        self.assertEqual(self.request("/api/progress", "POST", note)[0], "200 OK")
+        for invalid in (True, "2", 0, 100):
+            self.assertEqual(self.request("/api/progress", "POST", {**note, "interview_round": invalid})[0], "400 Bad Request")
+        self.assertEqual(self.request("/api/progress", "POST", {**note, "stage": "offer", "interview_round": 2})[0], "400 Bad Request")
+        self.assertEqual(self.request("/api/progress", "POST", {**note, "interview_round": 2})[0], "200 OK")
+        first, second = json.loads(self.request("/api/progress")[2])
+        self.assertNotIn("interview_round", first)
+        self.assertEqual((second["interview_round"], second["next_step"], second["next_date"]), (2, "Send follow-up", "2026-12-20"))
+
     def test_workspace_only_projects_approved_content_and_safe_attachments(self):
         self.write("community", [
             {"title": "Approved event", "stage": "upcoming", "city": "Dubai", "review_status": "approved"},
@@ -732,6 +885,31 @@ class TrackerTest(unittest.TestCase):
             self.assertEqual(relay.call_count, 2)
         self.write("voice", [{**original, "caption": "Revised draft"}])
         self.assertEqual(self.request("/api/progress", "POST", {**review, "decision": "approved"})[0], "400 Bad Request")
+
+    def test_progress_accepts_large_voice_note_only_for_voice_feedback(self):
+        source = self.write("voice", [{"title": "Draft", "format": "post", "review_status": "approved", "caption": "First draft"}])
+        self.store = tracker.Store(self.root, source)
+        draft_id = self.store.read()["workspace"]["voice"][0]["id"]
+        stream = BytesIO()
+        with wave.open(stream, "wb") as wav:
+            wav.setparams((1, 1, 8000, 0, "NONE", "not compressed"))
+            wav.writeframes(b"\x80" * (900_000 - 44))
+        self.assertEqual(len(stream.getvalue()), 900_000)
+        self.assertIn("media-src 'self' data:;", self.request("/")[1]["Content-Security-Policy"])
+        voice_note = {"mime": "audio/wav", "name": "feedback.wav",
+                      "data": b64encode(stream.getvalue()).decode("ascii")}
+        review = {"step": "voice_review", "draft_id": draft_id, "decision": "changes_requested"}
+        with patch.object(tracker, "wake_voice_relay"):
+            self.assertEqual(self.request("/api/progress", "POST", {**review, "voice_note": voice_note})[0], "200 OK")
+        self.assertEqual(json.loads(self.request("/api/progress")[2])[-1]["voice_note"], voice_note)
+        for oversized in (
+            {**review, "voice_note": voice_note, "padding": " " * 20_000},
+            {**review, "note": "Feedback", "padding": " " * 4096},
+            {**review, "decision": "approved", "voice_note": voice_note},
+            {"step": "role_closed", "role_id": self.roles()["Analyst"]["id"], "checked": True, "padding": " " * 4096},
+        ):
+            self.assertEqual(self.request("/api/progress", "POST", oversized)[0], "400 Bad Request")
+        self.assertEqual(len(json.loads(self.request("/api/progress")[2])), 1)
 
     def test_voice_approval_requires_copy_and_rejects_planning_slots(self):
         rows = [
