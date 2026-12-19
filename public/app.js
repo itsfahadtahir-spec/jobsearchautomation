@@ -1826,15 +1826,16 @@ function renderOutreachOverview(rows, grouped, groupedByUrl) {
   quickPipeline.setAttribute("role", "group");
   quickPipeline.setAttribute("aria-label", "Contact priority");
   const stages = rows.map((person) => outreachBucketFor(contactJourney(person)));
-  for (const [key, label, buckets] of [["needs", "Needs you", ["follow-up", "email", "accepted"]],
-    ["waiting", "Waiting", ["pending", "message"]], ["replied", "Replied", ["replied"]], ["all", "All", stages]]) {
+  const pipelineGroups = { needs: ["follow-up", "email", "accepted"], waiting: ["pending", "message"] };
+  for (const [key, label, buckets] of [["needs", "Needs you", pipelineGroups.needs],
+    ["waiting", "Waiting", pipelineGroups.waiting], ["replied", "Replied", ["replied"]], ["all", "All", stages]]) {
     const count = stages.filter((stage) => buckets.includes(stage)).length;
     const button = el("button", label + " · " + count, "button filter-chip");
     button.type = "button";
     button.dataset.quickPipeline = key;
     button.setAttribute("aria-pressed", String(viewState.people.pipeline === key));
     button.addEventListener("click", () => {
-      Object.assign(viewState.people, { layout: "people", pipeline: key });
+      settings.pipeline = key;
       rememberView();
       render();
       document.querySelector(`[data-quick-pipeline="${key}"]`)?.focus();
@@ -1846,11 +1847,16 @@ function renderOutreachOverview(rows, grouped, groupedByUrl) {
     selectFilter("Group", "layout", [["people", "By person"], ["roles", "By role"]], (value) => { settings.layout = value; }),
     selectFilter("Stage", "pipeline", [["all", "All stages"], ["needs", "Needs you"], ["waiting", "Waiting"],
       ...outreachPipeline.map(([key, label]) => [key, label + " · " + stages.filter((stage) => stage === key).length])],
-    (value) => Object.assign(settings, { layout: "people", pipeline: value })),
+    (value) => { settings.pipeline = value; }),
   );
+  const filter = settings.pipeline;
+  const group = pipelineGroups[filter];
+  const visiblePipeline = filter === "all" ? outreachPipeline
+    : outreachPipeline.filter(([key]) => group ? group.includes(key) : key === filter);
   if (viewState.people.layout === "roles") {
     const list = el("div", "", "people-list contacts-list");
-    renderRoleContacts(list, rows);
+    const allowed = new Set(visiblePipeline.map(([key]) => key));
+    renderRoleContacts(list, rows.filter((_, index) => allowed.has(stages[index])));
     if (!list.childElementCount) list.append(el("p", "No roles match this view.", "empty"));
     page.append(list);
     byId("records").replaceChildren(page);
@@ -1862,10 +1868,6 @@ function renderOutreachOverview(rows, grouped, groupedByUrl) {
   }
   const relatedFor = (person) => grouped.get(JSON.stringify([person.url, person.company.toLowerCase()])) || groupedByUrl.get(person.url) || [];
   const pipeline = el("div", "", "outreach-pipeline");
-  const filter = viewState.people.pipeline;
-  const group = { needs: ["follow-up", "email", "accepted"], waiting: ["pending", "message"] }[filter];
-  const visiblePipeline = filter === "all" ? outreachPipeline
-    : outreachPipeline.filter(([key]) => group ? group.includes(key) : key === filter);
   for (const [key, label, detail] of visiblePipeline) {
     if ((filter === "all" || group) && !buckets[key].length) continue;
     const people = buckets[key].sort((a, b) => {
