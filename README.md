@@ -48,7 +48,9 @@ share credentials separately through the approved private secret exchange.
 
 Outreach screenshot intake is off by default. Use
 `WORKSPACE_PRIVATE_SCREENSHOT_UPLOADS=1` only on a restricted workspace and
-point `JOB_HUNTER_SCREENSHOT_UPLOADS` to a private database outside the checkout.
+keep `JOB_HUNTER_SCREENSHOT_UPLOADS` on private storage outside the checkout.
+The hosted image defaults to `/data/state/screenshot-uploads.sqlite3`; images
+are stored in the sibling `screenshot-uploads` directory on the same volume.
 
 ## Refresh
 
