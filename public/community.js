@@ -218,19 +218,23 @@ function seasonPass(plan, choices) {
   return section;
 }
 
-function nightReadiness(plan, choices, night, idea, venue) {
+function nightPlanningSteps(plan, choices, night, idea, venue) {
   const replied = (partners) => partners.some((person) => person.best_nights.includes(night.night)
     && choices.targets[person.name] === "replied");
   const sponsor = replied(plan.sponsors);
   const cohost = replied(plan.cohost_options);
   const hasLuma = Boolean(night.luma_copy?.title && night.luma_copy?.description);
-  const steps = [
-    ["Idea", idea ? "Assigned" : "Not assigned", Boolean(idea)],
-    ["Venue", venue ? "Picked" : "Not picked", Boolean(venue)],
-    ["Sponsor", sponsor ? "Reply logged" : "No reply logged", sponsor],
-    ["Co-host", cohost ? "Reply logged" : "No reply logged", cohost],
-    ["Luma", hasLuma ? "Draft ready" : "No draft", hasLuma],
+  return [
+    ["Idea", idea ? "Assigned" : "Not assigned", Boolean(idea), "community-lineup"],
+    ["Venue", venue ? "Picked" : "Not picked", Boolean(venue), "community-logistics"],
+    ["Sponsor", sponsor ? "Reply logged" : "No reply logged", sponsor, "community-logistics"],
+    ["Co-host", cohost ? "Reply logged" : "No reply logged", cohost, "community-logistics"],
+    ["Luma", hasLuma ? "Draft ready" : "No draft", hasLuma, "community-season"],
   ];
+}
+
+function nightReadiness(plan, choices, night, idea, venue) {
+  const steps = nightPlanningSteps(plan, choices, night, idea, venue);
   const count = steps.filter((step) => step[2]).length;
   const readiness = el("div", "", "night-readiness");
   const meter = el("progress");
