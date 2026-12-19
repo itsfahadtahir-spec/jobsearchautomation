@@ -549,9 +549,14 @@ class TrackerTest(unittest.TestCase):
                "email_excerpt": "Please reply within 14 days of receiving this email to confirm CV retention.",
                "response_summary": "Acme decided not to move forward but asks whether it may keep the CV.",
                "action_required": "true"}
-        response, = tracker.application_responses(roles, [row], [])["roles"]
-        self.assertEqual(response["status"], "not_this_time")
-        self.assertFalse({"next_step", "deadline", "deadline_at"} & response.keys())
+        for summary in (
+            row["response_summary"],
+            "Acme decided not to move forward and asks if it can keep the CV.",
+        ):
+            with self.subTest(summary=summary):
+                response, = tracker.application_responses(roles, [{**row, "response_summary": summary}], [])["roles"]
+                self.assertEqual(response["status"], "not_this_time")
+                self.assertFalse({"next_step", "deadline", "deadline_at"} & response.keys())
         row["response_summary"] = "Acme requests an additional document."
         response, = tracker.application_responses(roles, [row], [])["roles"]
         self.assertEqual(response["status"], "action_needed")
@@ -560,6 +565,7 @@ class TrackerTest(unittest.TestCase):
         for summary in (
             "Acme won’t move forward with your application until you send the document.",
             "Acme won't proceed with the application, unless you send the document.",
+            "Acme won't proceed with the application if you do not send the document.",
             "Acme decided not to proceed pending receipt of your document.",
         ):
             with self.subTest(summary=summary):

@@ -666,7 +666,8 @@ def application_responses(roles, rows, events):
         if status == "action_needed":
             outcome = RESPONSE_CLOSED_OUTCOME.search(summary)
             if outcome:
-                continuation = re.split(r"[.!?;]|\bbut\b", summary[outcome.end():], maxsplit=1, flags=re.I)[0]
+                continuation = re.split(r"[.!?;]|\b(?:but|and\s+(?:asks?|requests?|seeks?))\b",
+                                        summary[outcome.end():], maxsplit=1, flags=re.I)[0]
                 if not RESPONSE_CONDITIONAL_CLOSURE.search(continuation):
                     status = "not_this_time"
         if checked > audit_time({"at": last_check}):
