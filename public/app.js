@@ -2369,7 +2369,7 @@ function postLog(today) {
   const list = el("ul", "", "post-list");
   const publishedDrafts = [...voicePosted.values()].sort((a, b) => b.day.localeCompare(a.day));
   for (const posted of publishedDrafts) {
-    const proposal = payload?.workspace?.voice?.find((entry) => entry.id === posted.draft_id);
+    const proposal = voiceDraft(posted.draft_id);
     const title = proposal?.title || "Draft no longer in the source snapshot";
     const item = el("li");
     item.append(el("span", "Posted on " + posted.day + " · " + title, "name"),
@@ -4380,7 +4380,7 @@ function renderWorkspaceSection() {
     section.append(postLog(uaeDay(new Date())));
   } else if (view === "voice-proposals") {
     if (focusedRole) {
-      const selected = content?.voice?.find((entry) => entry.id === focusedRole);
+      const selected = voiceDraft(focusedRole);
       byId("result-count").textContent = "";
       section.append(selected ? voiceProposal(selected) : el("p",
         payload ? "This proposal is no longer available." : "Loading proposal…", "empty"));
@@ -4585,6 +4585,11 @@ function voiceComparison(proposal) {
     details.append(earlier);
   }
   return details;
+}
+
+function voiceDraft(id) {
+  return (payload?.workspace?.voice || []).flatMap((entry) => [entry, ...(entry.previous_versions || [])])
+    .find((entry) => entry.id === id);
 }
 
 function voiceReviewState(proposal, review) {
