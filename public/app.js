@@ -4578,6 +4578,7 @@ function voiceComparison(proposal) {
 }
 
 function voiceReviewState(proposal, review) {
+  if (voicePosted.has(proposal.id)) return "Posted · manually logged";
   if (proposal.approval_ready && review?.decision === "approved") return "Approved · not published";
   if (review?.decision === "changes_requested") return "Changes requested";
   if (proposal.format === "slot") return "Planning only";
