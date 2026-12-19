@@ -89,7 +89,9 @@ RESPONSE_HIRING_REQUEST = re.compile(
     re.I,
 )
 RESPONSE_DEADLINE = re.compile(
-    r"\b(?:complete|finish|send|submit|provide|upload|respond|reply|schedule|book)\b[^.!?\n]{0,90}?\bwithin\s+"
+    r"(?:(?:^|[.!?;\n])\s*|\b(?:please|kindly|you\s+(?:must|should|need to|are required to))\s+)"
+    r"(?:complete|finish|send|submit|provide|upload|respond|reply|schedule|book)\b"
+    r"(?:(?!\bwe\b)[^.!?;\n]){0,90}?\bwithin\s+"
     r"(\d{1,3}\s+(?:(?:business|calendar)\s+)?(?:days?|hours?|minutes?))\s+(?:of|after)\s+"
     r"(?:receiving\s+)?(?:this|the)\s+(?:email|message|notice)\b", re.I
 )

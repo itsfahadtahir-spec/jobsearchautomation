@@ -628,6 +628,22 @@ class TrackerTest(unittest.TestCase):
         self.assertEqual(status, "not_this_time")
         self.assertEqual(tracker.response_action({"action_required": "true"}, status, excerpt, next_step), {})
 
+    def test_employer_promised_timing_is_not_the_applicants_deadline(self):
+        row = {"action_required": "Upload the document.", "email_date": "2026-11-30T11:00:00Z"}
+        promise = "We'll send instructions within 3 days of this email."
+        task = "Upload the document within 2 days of receiving this email."
+        self.assertEqual(tracker.response_action(row, "action_needed", promise, ""), {
+            "next_step": "Upload the document.",
+        })
+        self.assertEqual(tracker.response_action(
+            row, "action_needed", "Please upload the document and " + promise, "",
+        ), {"next_step": "Upload the document."})
+        self.assertEqual(tracker.response_action(row, "action_needed", promise + " " + task, ""), {
+            "next_step": "Upload the document.",
+            "deadline": "Within 2 days of receiving the email",
+            "deadline_at": "2026-12-02T11:00:00+00:00",
+        })
+
     def test_response_statuses_never_serve_email_evidence_with_gate_off(self):
         self.write("applications", [{"role_url": self.external, "apply_channel": "external", "status": "submitted"}])
         row = {
