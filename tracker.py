@@ -1179,8 +1179,8 @@ def email_outreach_response(environ, method):
             snapshot = store.read()
             profile = profile_url(data["linkedin_url"])
             company = data["company"].casefold()
-            contact = next((row for row in snapshot["contacts"] if not row["inactive"]
-                            and row["url"] == profile and row["company"].casefold() == company), None)
+            contact = next((row for row in snapshot["contacts"]
+                            if row["url"] == profile and row["company"].casefold() == company), None)
             if not contact:
                 raise ValueError
             if preference:
@@ -1226,8 +1226,8 @@ def email_outreach_response(environ, method):
                 (contact["url"], contact["company"].casefold()): {
                     "linkedin_url": contact["url"], "company": contact["company"], "drafts": []
                 }
-                for contact in snapshot["contacts"] if not contact["inactive"]
-                and (contact["url"], contact["company"].casefold()) in marked
+                for contact in snapshot["contacts"]
+                if (contact["url"], contact["company"].casefold()) in marked
             }
             for role in roles:
                 for draft in role["outreach_drafts"]:

@@ -347,6 +347,26 @@ class TrackerTest(unittest.TestCase):
         with patch.dict(tracker.os.environ, {"WORKSPACE_PRIVATE_EMAIL_OUTREACH": ""}):
             self.assertNotIn(data["email"].encode(), self.request(path)[2])
 
+    def test_inactive_linkedin_contact_can_explicitly_choose_email(self):
+        self.write("people", [{"person": "J. Example", "company": "Acme", "title": "Former recruiter",
+                               "linkedin_url": "https://linkedin.com/in/example"}])
+        contact = self.store.read()["contacts"][0]
+        self.assertTrue(contact["inactive"])
+        preference = {"linkedin_url": contact["url"], "company": contact["company"], "reach_by_email": True}
+        with patch.dict(tracker.os.environ, {"WORKSPACE_PRIVATE_EMAIL_OUTREACH": "1"}):
+            self.assertEqual(self.request("/api/email-outreach", "POST", preference)[0], "200 OK")
+            saved = json.loads(self.request("/api/email-outreach")[2])["preferences"]
+            self.assertEqual([(row["linkedin_url"], row["company"]) for row in saved],
+                             [(contact["url"], contact["company"])])
+            address = {"linkedin_url": contact["url"], "company": contact["company"],
+                       "email": "confirmed@example.test", "role_id": ""}
+            self.assertEqual(self.request("/api/email-outreach", "POST", address)[0], "200 OK")
+            self.assertEqual(self.request("/api/email-outreach", "POST",
+                                          {**preference, "company": "Unmatched company"})[0], "400 Bad Request")
+            self.assertEqual(self.request("/api/email-outreach", "POST", preference, site="cross-site")[0],
+                             "403 Forbidden")
+            self.assertNotIn(address["email"].encode(), self.request("/api/tracker")[2])
+
     def test_email_draft_handoff_claims_once_and_returns_draft_only_to_private_card(self):
         profile = "https://www.linkedin.com/in/example"
         self.write("outreach", [{
