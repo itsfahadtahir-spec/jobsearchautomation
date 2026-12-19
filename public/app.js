@@ -1699,7 +1699,7 @@ function outreachPersonCard(person, related) {
   const more = el("details", "", "contact-secondary-actions");
   more.append(el("summary", "Drafts and email options"));
   for (const node of [...actions.children]) {
-    if (node !== primary && !(node.tagName === "A" && node.textContent === "LinkedIn")) more.append(node);
+    if (node !== primary && !(node.tagName === "A" && node.getAttribute("href") === person.url)) more.append(node);
   }
   card.append(actions);
   if (more.children.length > 1) card.append(more);

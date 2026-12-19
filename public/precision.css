@@ -325,7 +325,7 @@ input[type="checkbox"], input[type="radio"] { min-height: auto; accent-color: va
 .voice-queue-item { display: grid; gap: 6px; text-align: left; white-space: normal; border: 1px solid transparent; border-radius: 5px; padding: 12px; background: transparent; color: var(--text); min-width: 0; }
 .voice-queue-item strong { font-size: 14px; overflow-wrap: anywhere; }
 .voice-queue-item .detail { font-size: 12px; }
-.voice-queue-item[aria-pressed="true"] { background: var(--surface); border-color: var(--border-strong); }
+.voice-queue-item[aria-pressed="true"] { background: var(--surface); color: var(--text); border-color: var(--border-strong); }
 .voice-posted-form { flex-basis: 100%; display: grid; gap: 12px; }
 .voice-posted-form label { display: grid; gap: 8px; }
 .voice-feedback-form, .voice-chat, .voice-review-result { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
