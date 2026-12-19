@@ -348,7 +348,7 @@ input[type="checkbox"], input[type="radio"] { min-height: auto; accent-color: va
   .home-day-controls label { margin-left: auto; }
   .home-portrait { width: 52px; height: 52px; }
 }
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   :root { --sidebar: 0px; --gutter: 16px; }
   body::before, .workspace-brand, .workspace-profile, .sidebar-label, .workspace-links { display: none; }
   body { padding-bottom: 84px; }
