@@ -551,6 +551,23 @@ class TrackerTest(unittest.TestCase):
         cleared = tracker.application_responses(roles, rows, marked + [{**marked[0], "checked": False}])
         self.assertEqual(len(cleared["roles"]), 1)
 
+    def test_closed_stage_is_preserved_separately_from_a_response_request(self):
+        self.write("applications", [{"role_url": self.external, "apply_channel": "external", "status": "submitted"}])
+        row = {"role_url": self.external, "response_status": "action_needed", "checked_at": "2026-12-19T04:30:00Z",
+               "email_date": "2026-12-11T10:24:49Z", "email_subject": "Application update",
+               "email_excerpt": "We will not progress the application. May we keep your CV?",
+               "response_summary": "CV retention decision requested.", "action_required": "true",
+               "stage": "Closed", "stage_datetime": "not on file"}
+        response = tracker.application_responses(list(self.roles().values()), [row], [])["roles"][0]
+        self.assertEqual(response["status"], "action_needed")
+        self.assertEqual(response["stage"], "Closed")
+        self.assertNotIn("stage_at", response)
+        self.assertNotIn("deadline_at", response)
+        public = tracker.response_statuses({"state": "ready", "checked_at": row["checked_at"], "roles": [response]})["roles"][0]
+        self.assertEqual(public["stage"], "Closed")
+        self.assertNotIn("excerpt", public)
+        self.assertNotIn("next_step", public)
+
     def test_responses_show_verified_application_action_deadlines_without_guessing(self):
         summary = "Complete the behavioral games assessment."
         outcome = tracker.response_action(

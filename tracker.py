@@ -662,7 +662,12 @@ def application_responses(roles, rows, events):
         order = (received if has_email else minimum, checked)
         if key in latest and order <= latest[key][0]:
             continue
-        latest[key] = (order, {"status": status,
+        stage = audit_text(row.get("stage", "")).strip()
+        stage_data = {"stage": stage} if stage in {"Applied", "Assessment", "Interview", "Offer", "Closed"} else {}
+        stage_at = audit_time({"at": row.get("stage_datetime", "")})
+        if stage_data and stage_at != minimum:
+            stage_data["stage_at"] = row["stage_datetime"]
+        latest[key] = (order, {"status": status, **stage_data,
                                **({"at": row["email_date"], "subject": subject, "excerpt": excerpt,
                                    "sender": audit_text(row.get("email_from", ""))[:200], "gmail_url": gmail_url,
                                    "summary": summary, **response_action(row, status, excerpt, summary)}
@@ -676,7 +681,7 @@ def application_responses(roles, rows, events):
 
 
 def response_statuses(snapshot):
-    visible = {"id", "company", "title", "status", "at", "deadline", "deadline_at"}
+    visible = {"id", "company", "title", "status", "at", "deadline", "deadline_at", "stage", "stage_at"}
     return {"state": snapshot["state"], "checked_at": snapshot["checked_at"], "email_evidence_hidden": True, "roles": [
         {key: value for key, value in role.items() if key in visible} for role in snapshot["roles"]
     ]}
