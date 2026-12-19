@@ -5050,7 +5050,8 @@ function render() {
     rows = payload.contacts.filter((contact) => {
       if (focusedPerson) return contact.url === focusedPerson;
       const group = selection.category;
-      if (group === "inactive" ? !contact.inactive : contact.inactive) return false;
+      if (group === "inactive" ? !contact.inactive
+        : contact.inactive && !(group === "active" && outreachDueNow(contactJourney(contact)))) return false;
       if (!["active", "inactive"].includes(group) && group !== contact.type) return false;
       return matches([contact.name, contact.company, contact.title, contact.type, ...contact.roles.map((role) => role.title)], selection.query);
     });
