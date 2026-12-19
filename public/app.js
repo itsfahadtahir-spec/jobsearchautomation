@@ -2658,8 +2658,11 @@ function careersCompanySection(title, description, roles, mode, limit = 0) {
     section.append(el("p", "Nothing here right now.", "detail"));
     return section;
   }
-  const groups = companyRoles(roles).map(([company, items]) => [company, items.sort((a, b) => (b.posted || "").localeCompare(a.posted || ""))])
-    .sort((a, b) => (b[1][0].posted || "").localeCompare(a[1][0].posted || ""));
+  const sort = careersSystemState.sort;
+  const byPosting = (a, b) => compareCareerPosting(a, b, sort === "oldest");
+  const groups = companyRoles(roles);
+  for (const [, items] of groups) items.sort(byPosting);
+  if (sort !== "company") groups.sort(([, a], [, b]) => byPosting(a[0], b[0]));
   const grid = el("div", "", "careers-company-grid");
   for (const [company, items] of groups.slice(0, limit || groups.length)) grid.append(careersCompanyCard(company, items, mode));
   section.append(grid);
@@ -2683,17 +2686,12 @@ function careerStageForFilter(role) {
   return isSubmitted(role) ? stageForRole(role) : "Open";
 }
 
-function careerPostedValue(role) {
-  const value = Date.parse(role.posted || "");
-  return Number.isNaN(value) ? 0 : value;
-}
-
-function careerSortRoles(roles) {
-  const sorted = [...roles];
-  if (careersSystemState.sort === "oldest") sorted.sort((a, b) => careerPostedValue(a) - careerPostedValue(b));
-  else if (careersSystemState.sort === "company") sorted.sort((a, b) => a.company.localeCompare(b.company) || careerPostedValue(b) - careerPostedValue(a));
-  else sorted.sort((a, b) => careerPostedValue(b) - careerPostedValue(a));
-  return sorted;
+function compareCareerPosting(a, b, oldestFirst) {
+  const first = Date.parse(a.posted);
+  const second = Date.parse(b.posted);
+  if (Number.isNaN(first)) return Number.isNaN(second) ? 0 : 1;
+  if (Number.isNaN(second)) return -1;
+  return oldestFirst ? first - second : second - first;
 }
 
 function careerSystemMatch(role) {
@@ -2868,10 +2866,10 @@ function careersRepliesSection() {
 
 function renderSprint() {
   const allRoles = payload.roles.filter(careerSystemMatch);
-  const submitted = careerSortRoles(allRoles.filter(isSubmitted));
-  const ready = careerSortRoles(prepRows().filter((role) => careerSystemMatch(role) && role.route === "linkedin" && !isHiddenFromHomePending(role)));
-  const employerOpen = careerSortRoles(allRoles.filter((role) => role.route === "external" && !isSubmitted(role) && !role.ineligible_reason && !isRoleClosed(role)));
-  const closedRoles = careerSortRoles(allRoles.filter((role) => !isSubmitted(role) && isRoleClosed(role)));
+  const submitted = allRoles.filter(isSubmitted);
+  const ready = prepRows().filter((role) => careerSystemMatch(role) && role.route === "linkedin" && !isHiddenFromHomePending(role));
+  const employerOpen = allRoles.filter((role) => role.route === "external" && !isSubmitted(role) && !role.ineligible_reason && !isRoleClosed(role));
+  const closedRoles = allRoles.filter((role) => !isSubmitted(role) && isRoleClosed(role));
   const needs = payload.roles.filter((role) => role.owner_action && !isSubmitted(role) && !isRoleClosed(role));
   const replies = submitted.filter((role) => {
     const response = responseForRole(role);
@@ -2911,7 +2909,7 @@ function renderSprint() {
   page.append(careersControlBar(payload.roles));
   page.append(careersRepliesSection());
   if (needs.length) page.append(careersCompanySection("Needs you", "Forms or decisions waiting on Fahad.", needs, "needs"));
-  page.append(careersCompanySection("Apply on LinkedIn", "Newest first. Each role has prepared answers, the job link and a Done button.", ready, "apply"));
+  page.append(careersCompanySection("Apply on LinkedIn", "Each role has prepared answers, the job link and a Done button.", ready, "apply"));
   page.append(careersCompanySection("Employer applications", "Open company-site applications and recruiter-led routes.", employerOpen, "external", 6));
   page.append(careersCompanySection("Applications, replies and follow-ups", "Every sent application with proof, replies, people, referral asks and the next step or follow-up date when Gmail has one.", submitted, "progress", 5));
   if (closedRoles.length) page.append(careersCompanySection("Closed / no longer available", "Roles marked closed or no longer available. Reopen any role at any time.", closedRoles, "apply"));
