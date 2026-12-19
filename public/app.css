@@ -370,9 +370,9 @@ body[data-view^="voice"] .bar-menu { flex-shrink: 0; }
 .voice-identity :is(h3, h4) { margin: 0; font-size: 16px; line-height: 1.3; }
 .voice-review-controls { display: flex; flex-wrap: wrap; align-items: start; gap: 8px; }
 .voice-review-controls > .button { min-height: 44px; }
-.voice-feedback-form { flex: 0 1 100%; display: grid; gap: 10px; max-width: min(100%, 35rem); margin-block: 10px; }
+.voice-feedback-form { flex: 0 1 100%; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; max-width: min(100%, 35rem); margin-block: 10px; }
 .voice-feedback-form .voice-note-label { display: grid; gap: 5px; font-weight: 650; }
-.voice-feedback-form textarea { min-height: 44px; max-width: 100%; padding: 8px; border: 1px solid var(--border-strong); border-radius: var(--radius); color: var(--text); background: var(--surface); font: inherit; resize: vertical; }
+.voice-feedback-form textarea { min-height: 44px; width: 100%; min-width: 0; padding: 8px; border: 1px solid var(--border-strong); border-radius: var(--radius); color: var(--text); background: var(--surface); font: inherit; resize: vertical; }
 .voice-feedback-form p { margin: 0; }
 .voice-feedback-form button { justify-self: start; }
 .voice-chat { display: grid; gap: 5px; padding-block: 8px; border-block-end: 1px solid var(--border); }
