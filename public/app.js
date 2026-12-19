@@ -1490,8 +1490,9 @@ function outreachHero(rows) {
   section.setAttribute("aria-label", "Outreach queue");
   const journeys = rows.map(contactJourney);
   const values = [
-    ["needs", "Needs you", journeys.filter((journey) => journey.todo).length],
-    ["waiting", "Waiting", journeys.filter((journey) => !journey.todo && !journey.reply && !journey.emailReply).length],
+    ["needs", "Due now", journeys.filter(outreachDueNow).length],
+    ["backlog", "Not requested", journeys.filter(outreachBacklog).length],
+    ["waiting", "Waiting", journeys.filter((journey) => !outreachDueNow(journey) && !outreachBacklog(journey) && !journey.reply && !journey.emailReply).length],
     ["replied", "Replied", journeys.filter((journey) => journey.reply || journey.emailReply).length],
     ["all", "All", rows.length],
   ];
@@ -1614,16 +1615,14 @@ function outreachCompanyCard(company, people, grouped) {
   const collapse = el("details", "", "career-company-collapse outreach-company-collapse");
   const summary = el("summary", "", "career-summary-line");
   const journeys = people.map((person) => contactJourney(person));
-  const waiting = journeys.filter((journey) => journey.todo).length;
   const sentCount = journeys.filter((journey) => journey.request).length;
   const acceptedCount = journeys.filter((journey) => journey.accepted).length;
   const repliedCount = journeys.filter((journey) => journey.state === "Replied").length;
-  const messageDue = journeys.filter((journey) => ["Message due", "Follow-up due"].includes(journey.state)).length;
-  const needRequests = people.length - sentCount;
-  const actionCount = needRequests + messageDue + journeys.filter((journey) => journey.state === "Switch to email").length;
-  summary.append(el("span", people.length + (people.length === 1 ? " person" : " people") + (actionCount ? " · " + actionCount + " need action" : " · waiting on LinkedIn"), "career-summary-count"));
+  const needRequests = journeys.filter(outreachBacklog).length;
+  const actionCount = journeys.filter(outreachDueNow).length;
+  summary.append(el("span", people.length + (people.length === 1 ? " person" : " people") + " · " + actionCount + " due now", "career-summary-count"));
   const context = el("span", "", "career-summary-context");
-  context.textContent = [sentCount + " sent", acceptedCount + " accepted", repliedCount + " replied", needRequests + " need request"].join(" · ");
+  context.textContent = [sentCount + " sent", acceptedCount + " accepted", repliedCount + " replied", needRequests + " not requested"].join(" · ");
   summary.append(context);
   collapse.append(summary);
   for (const person of people) {
@@ -1857,8 +1856,9 @@ function renderOutreachOverview(rows, sections, grouped, groupedByUrl) {
   page.append(outreachHero(rows));
   const visibleRows = rows.filter((person) => {
     const journey = contactJourney(person);
-    if (outreachPipelineFilter === "needs") return Boolean(journey.todo);
-    if (outreachPipelineFilter === "waiting") return !journey.todo && !journey.reply && !journey.emailReply;
+    if (outreachPipelineFilter === "needs") return outreachDueNow(journey);
+    if (outreachPipelineFilter === "backlog") return outreachBacklog(journey);
+    if (outreachPipelineFilter === "waiting") return !outreachDueNow(journey) && !outreachBacklog(journey) && !journey.reply && !journey.emailReply;
     if (outreachPipelineFilter === "replied") return Boolean(journey.reply || journey.emailReply);
     return true;
   });
@@ -3104,9 +3104,17 @@ function contactJourney(person) {
     tone = "submitted";
     todo = "";
   }
-  const dueBase = message?.at || request?.at;
-  const dueAt = todo && dueBase && Number.isFinite(Date.parse(dueBase)) ? Date.parse(dueBase) + 2 * 86400000 : null;
+  const dueBase = state === "Message due" ? accepted?.accepted_at : state === "Follow-up due" ? message?.at : state === "Switch to email" ? request?.at : null;
+  const dueAt = todo && dueBase && Number.isFinite(Date.parse(dueBase)) ? Date.parse(dueBase) + (state === "Message due" ? 0 : 2 * 86400000) : null;
   return { accepted, request, message, reply, emailed, emailReply, state, tone, todo, dueAt };
+}
+
+function outreachDueNow(journey) {
+  return ["Message due", "Follow-up due", "Switch to email"].includes(journey.state);
+}
+
+function outreachBacklog(journey) {
+  return ["Not started", "Mark Sent?"].includes(journey.state);
 }
 
 function botAvatar(name) {
@@ -3117,8 +3125,8 @@ function botAvatar(name) {
 
 function ownerNeeds() {
   const roles = payload.roles.filter((role) => !isSubmitted(role) && !role.ineligible_reason && role.owner_action);
-  const people = payload.contacts.filter((person) => !person.inactive).map((person) => ({ person, journey: contactJourney(person) }))
-    .filter(({ journey }) => journey.todo);
+  const people = payload.contacts.map((person) => ({ person, journey: contactJourney(person) }))
+    .filter(({ journey }) => outreachDueNow(journey));
   return { roles, people };
 }
 
@@ -3127,7 +3135,8 @@ function outreachCountSummary(journeys) {
     requests: journeys.filter((journey) => journey.request || journey.accepted).length,
     accepted: journeys.filter((journey) => journey.accepted).length,
     replies: journeys.filter((journey) => journey.reply || journey.emailReply).length,
-    waiting: journeys.filter((journey) => journey.todo).length,
+    waiting: journeys.filter(outreachDueNow).length,
+    backlog: journeys.filter(outreachBacklog).length,
   };
 }
 
@@ -3617,7 +3626,8 @@ function homeOutreachStats() {
     ["Requests sent", counts.requests],
     ["Accepted", counts.accepted],
     ["Replies", counts.replies],
-    ["Need action", counts.waiting],
+    ["Due now", counts.waiting],
+    ["Not requested", counts.backlog],
   ], "Lifetime outreach pipeline"));
   return wrap;
 }
@@ -3648,13 +3658,13 @@ function nextActionsSection() {
       onClick: (btn) => goTo("linkedin", defaultViewState.linkedin, "", btn),
     });
   }
-  const peopleWaiting = payload.contacts.filter((person) => !person.inactive && contactJourney(person).todo);
+  const peopleWaiting = payload.contacts.filter((person) => outreachDueNow(contactJourney(person)));
   if (peopleWaiting.length) {
     items.push({
       priority: 3,
       badge: "Outreach",
-      title: peopleWaiting.length + (peopleWaiting.length === 1 ? " contact needs action" : " contacts need action"),
-      detail: "Sorted by priority in Outreach.",
+      title: peopleWaiting.length + (peopleWaiting.length === 1 ? " outreach action due now" : " outreach actions due now"),
+      detail: "Messages, follow-ups and email switches only. Never-requested contacts are a separate backlog.",
       actionLabel: "Open Outreach",
       onClick: (btn) => goTo("people", defaultViewState.people, "", btn),
     });
@@ -3809,7 +3819,7 @@ function renderHome() {
   }
   const entries = homeActivity();
   const today = uaeDay(new Date());
-  const start = payload.workspace?.sprint_start || "2026-12-05";
+  const start = payload.workspace?.sprint_start || "2026-11-30";
   const dayMs = 86400000;
   const offset = Math.max(0, Math.floor((Date.parse(today) - Date.parse(start)) / dayMs));
   const last = new Date(Date.parse(start) + (Math.floor(offset / sprintLength) + 1) * sprintLength * dayMs - dayMs).toISOString().slice(0, 10);
@@ -3923,7 +3933,7 @@ function homeContactSearch() {
   };
   const personPasses = (person, filter) => {
     const journey = contactJourney(person);
-    if (filter === "needs") return Boolean(journey.todo);
+    if (filter === "needs") return outreachDueNow(journey);
     if (filter === "waiting") return ["Request sent", "Message due", "Follow-up due", "Switch to email"].includes(journey.state);
     if (filter === "closed") return false;
     return true;
@@ -4940,7 +4950,11 @@ function workspaceCopy(label, value, copyLabel) {
 function needsYouCount() {
   if (!payload?.roles) return 0;
   const needs = ownerNeeds();
-  return needs.roles.length + needs.people.length + voiceReviewTodoItems().length;
+  const dueResponses = (payload.application_responses?.roles || []).filter((item) => item.stage !== "Closed"
+    && ["assessment_invited", "interview_invited", "action_needed"].includes(item.status)
+    && Number.isFinite(Date.parse(item.deadline_at || item.deadline))
+    && Date.parse(item.deadline_at || item.deadline) <= Date.now());
+  return dueResponses.length + needs.people.length;
 }
 
 function updateNeedsCount() {
@@ -4948,7 +4962,8 @@ function updateNeedsCount() {
   if (!badge) return;
   const count = needsYouCount();
   badge.hidden = !count;
-  badge.textContent = count === 1 ? "1 item needs you" : count + " items need you";
+  badge.textContent = count === 1 ? "1 action due now" : count + " actions due now";
+  badge.title = "Due messages, follow-ups, email switches and dated application deadlines. Unsent backlog and undated review drafts are excluded.";
   badge.setAttribute("aria-label", badge.textContent);
 }
 
