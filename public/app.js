@@ -2366,8 +2366,22 @@ function postLog(today) {
       submit.disabled = false;
     }
   });
-  panel.append(form);
   const list = el("ul", "", "post-list");
+  const publishedDrafts = [...voicePosted.values()].sort((a, b) => b.day.localeCompare(a.day));
+  for (const posted of publishedDrafts) {
+    const proposal = payload?.workspace?.voice?.find((entry) => entry.id === posted.draft_id);
+    const title = proposal?.title || "Draft no longer in the source snapshot";
+    const item = el("li");
+    item.append(el("span", "Posted on " + posted.day + " · " + title, "name"),
+      el("p", "Manually recorded by you. No LinkedIn post link is on file for this entry.", "detail"));
+    if (proposal) {
+      const review = el("button", "View posted draft", "button");
+      review.type = "button";
+      review.addEventListener("click", () => goTo("voice-proposals", {}, proposal.id, review));
+      item.append(review);
+    }
+    list.append(item);
+  }
   for (const post of posts) {
     const item = el("li");
     const remove = el("button", "Remove", "button");
@@ -2384,8 +2398,12 @@ function postLog(today) {
     item.append(remove);
     list.append(item);
   }
-  if (!posts.length) panel.append(el("p", "No posts logged.", "detail"));
+  if (!posts.length && !publishedDrafts.length) panel.append(el("p", "No posts logged.", "detail"));
   panel.append(list);
+  const manual = el("details", "", "secondary-workflows");
+  rememberDisclosure(manual, "voice-manual-publication");
+  manual.append(el("summary", "Log a different LinkedIn post"), form);
+  panel.append(manual);
   return panel;
 }
 
