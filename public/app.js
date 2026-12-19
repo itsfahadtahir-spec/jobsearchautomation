@@ -2984,7 +2984,12 @@ function homeActivity() {
   for (const proposal of payload.workspace?.voice || []) {
     const review = voiceReviews.get(proposal.id);
     if (review?.at) add("voice", "observed", review.at,
-      proposal.title + " · " + voiceReviewState(proposal, review), proposal.id);
+      proposal.title + " · " + voiceReviewState(proposal, review, false), proposal.id);
+  }
+  for (const posted of voicePosted.values()) {
+    const proposal = voiceDraft(posted.draft_id);
+    add("voice", "reported", posted.day, "Publication logged · " + (proposal?.title || "Draft no longer in the source snapshot"),
+      "posted-" + posted.draft_id);
   }
   for (const post of posts) {
     add("voice", "reported", post.day, "Publication logged · " + post.topic, post.url || post.id || post.topic);
@@ -4592,8 +4597,8 @@ function voiceDraft(id) {
     .find((entry) => entry.id === id);
 }
 
-function voiceReviewState(proposal, review) {
-  if (voicePosted.has(proposal.id)) return "Posted · manually logged";
+function voiceReviewState(proposal, review, includePublication = true) {
+  if (includePublication && voicePosted.has(proposal.id)) return "Posted · manually logged";
   if (proposal.approval_ready && review?.decision === "approved") return "Approved · not published";
   if (review?.decision === "changes_requested") return "Changes requested";
   if (proposal.format === "slot") return "Planning only";
