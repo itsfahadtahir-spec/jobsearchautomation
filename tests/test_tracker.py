@@ -1,6 +1,8 @@
 import csv
 import json
 import unittest
+import wave
+from base64 import b64encode
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
@@ -795,6 +797,31 @@ class TrackerTest(unittest.TestCase):
             self.assertEqual(relay.call_count, 2)
         self.write("voice", [{**original, "caption": "Revised draft"}])
         self.assertEqual(self.request("/api/progress", "POST", {**review, "decision": "approved"})[0], "400 Bad Request")
+
+    def test_progress_accepts_large_voice_note_only_for_voice_feedback(self):
+        source = self.write("voice", [{"title": "Draft", "format": "post", "review_status": "approved", "caption": "First draft"}])
+        self.store = tracker.Store(self.root, source)
+        draft_id = self.store.read()["workspace"]["voice"][0]["id"]
+        stream = BytesIO()
+        with wave.open(stream, "wb") as wav:
+            wav.setparams((1, 1, 8000, 0, "NONE", "not compressed"))
+            wav.writeframes(b"\x80" * (900_000 - 44))
+        self.assertEqual(len(stream.getvalue()), 900_000)
+        self.assertIn("media-src 'self' data:;", self.request("/")[1]["Content-Security-Policy"])
+        voice_note = {"mime": "audio/wav", "name": "feedback.wav",
+                      "data": b64encode(stream.getvalue()).decode("ascii")}
+        review = {"step": "voice_review", "draft_id": draft_id, "decision": "changes_requested"}
+        with patch.object(tracker, "wake_voice_relay"):
+            self.assertEqual(self.request("/api/progress", "POST", {**review, "voice_note": voice_note})[0], "200 OK")
+        self.assertEqual(json.loads(self.request("/api/progress")[2])[-1]["voice_note"], voice_note)
+        for oversized in (
+            {**review, "voice_note": voice_note, "padding": " " * 20_000},
+            {**review, "note": "Feedback", "padding": " " * 4096},
+            {**review, "decision": "approved", "voice_note": voice_note},
+            {"step": "role_closed", "role_id": self.roles()["Analyst"]["id"], "checked": True, "padding": " " * 4096},
+        ):
+            self.assertEqual(self.request("/api/progress", "POST", oversized)[0], "400 Bad Request")
+        self.assertEqual(len(json.loads(self.request("/api/progress")[2])), 1)
 
     def test_voice_approval_requires_copy_and_rejects_planning_slots(self):
         rows = [

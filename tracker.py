@@ -959,9 +959,13 @@ def is_workspace_write(environ):
     return allowed and site in {"same-origin", "same-site"}
 
 
-def read_json_request(environ):
+JSON_REQUEST_LIMIT = 4096
+VOICE_REVIEW_REQUEST_LIMIT = 1_200_000 + 16 * 1024
+
+
+def read_json_request(environ, limit=JSON_REQUEST_LIMIT):
     length = int(environ.get("CONTENT_LENGTH") or "0")
-    if not 0 < length <= 4096:
+    if not 0 < length <= limit:
         raise ValueError
     return json.loads(environ["wsgi.input"].read(length))
 
@@ -1021,8 +1025,10 @@ def write_progress(environ):
     if not is_workspace_write(environ):
         return "403 Forbidden", b'{"error":"Progress can only be updated from the tracker."}'
     try:
-        data = read_json_request(environ)
+        data = read_json_request(environ, VOICE_REVIEW_REQUEST_LIMIT)
         event = validate_event(data, store.read(), progress, post_url, audit_text)
+        if int(environ["CONTENT_LENGTH"]) > JSON_REQUEST_LIMIT and "voice_note" not in event:
+            raise ValueError
         client_id = data.get("client_id")
         if client_id is not None:
             if not isinstance(client_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{8,80}", client_id):
@@ -1191,7 +1197,7 @@ def application(environ, start_response):
     method = environ["REQUEST_METHOD"]
     headers = [
         ("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "no-referrer"),
-        ("Content-Security-Policy", "default-src 'self'; img-src 'self' https://app.devin.ai; object-src 'none'; base-uri 'none'; form-action 'none'"),
+        ("Content-Security-Policy", "default-src 'self'; img-src 'self' https://app.devin.ai; media-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'"),
         ("Cache-Control", "no-store"),
     ]
     status, kind, body = "404 Not Found", "text/plain; charset=utf-8", b"Not found"
