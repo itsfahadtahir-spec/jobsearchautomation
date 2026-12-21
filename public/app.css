@@ -1447,3 +1447,24 @@ body[data-view="people"] .notice { margin-inline:0; }
 .voice-preview-card img { min-height:100%; }
 .button, .action, .quick-choice, .filter-chip { min-height:44px; }
 }
+
+/* Editorial Air */
+:root {
+  --bg:#faf9f7; --soft:#f6f5f2; --border:#e6e3dd; --border-strong:#cbc6bd;
+  --highlight:#eee5d7; --page-gap:36px; --card-padding:28px;
+}
+body { line-height:1.62; letter-spacing:-.01em; }
+.shell { max-width:1200px; }
+.compact-bar { padding-block:16px; }
+.workspace-links .view { border-radius:6px; }
+.home-hero h2, .careers-hero h3, .portal-page-hero h3 { font-size:clamp(28px,4vw,42px); font-weight:620; }
+.home-section > header h3 { font-size:clamp(25px,3vw,32px); font-weight:620; }
+.home-lanes { gap:16px; }
+.home-lane { border-top-width:2px; }
+:is(.home-hero,.careers-hero,.portal-page-hero,.outreach-hero,.home-lane,.careers-company-card,.pipeline-person-card,.community-next-card,.community-path-card,.voice-queue-card) { border-radius:8px; box-shadow:none; }
+.button:not(.primary) { border-radius:7px; }
+@media (max-width:620px) {
+  :root { --page-gap:28px; --card-padding:18px; }
+  .compact-bar { padding-block:4px; }
+  .home-lanes { gap:12px; }
+}
