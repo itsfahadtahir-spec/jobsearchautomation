@@ -3148,12 +3148,14 @@ function sprintTrendChart(start, dayNumber, submissions, responses) {
   chart.setAttribute("role", "group");
   chart.setAttribute("aria-label", "Daily sprint activity");
   const describe = (day) => day.label + ": " + day.applications + " applications · " + day.replies + " replies · " + day.interviews + " interviews";
-  const readout = el("output", describe(days.at(-1)), "trend-readout");
+  const selected = days.at(-1);
+  const readout = el("output", describe(selected), "trend-readout");
   for (const [index, day] of days.entries()) {
     const group = el("button", "", "trend-day");
     group.type = "button";
     group.setAttribute("aria-label", describe(day));
-    for (const event of ["focus", "pointerenter", "click"]) group.addEventListener(event, () => { readout.textContent = describe(day); });
+    if (day === selected) group.setAttribute("aria-current", "date");
+    for (const event of ["focus", "pointermove", "click"]) group.addEventListener(event, () => { readout.textContent = describe(day); });
     for (const [key, className] of [["applications", "applications"], ["replies", "replies"], ["interviews", "interviews"]]) {
       const bar = el("span", "", "trend-bar " + className);
       bar.style.height = Math.max(day[key] ? 18 : 2, day[key] / max * 88) + "%";
@@ -3164,6 +3166,14 @@ function sprintTrendChart(start, dayNumber, submissions, responses) {
     group.append(label);
     chart.append(group);
   }
+  chart.addEventListener("pointerleave", () => {
+    readout.textContent = chart.contains(document.activeElement)
+      ? document.activeElement.getAttribute("aria-label")
+      : describe(selected);
+  });
+  chart.addEventListener("focusout", (event) => {
+    if (!chart.contains(event.relatedTarget)) readout.textContent = describe(selected);
+  });
   wrap.append(header, chart, readout);
   return wrap;
 }
@@ -3558,7 +3568,6 @@ function renderHome() {
   const latestSubmission = latest ? { day: latest, count: datedSubmissions.filter((entry) => entry.day === latest).length } : null;
   const dayNumber = (Math.round((Date.parse(day) - Date.parse(start)) / dayMs) % sprintLength) + 1;
   const content = el("div", "", "home-content sprint-layout redesigned-home");
-  const briefingRow = el("div", "", "home-briefing-row");
   const hero = el("section", "", "home-hero");
   const portrait = el("img");
   portrait.src = "/fahad-portrait.webp";
@@ -3603,8 +3612,8 @@ function renderHome() {
   date.dateTime = day;
   heroCopy.append(date, controls);
   hero.append(portrait, heroCopy);
-  briefingRow.append(hero, sprintProgress(day, dayNumber));
-  content.append(briefingRow);
+  const progress = sprintProgress(day, dayNumber);
+  content.append(hero, progress);
   const filters = el("div", "", "home-totals home-activity-filters");
   filters.setAttribute("role", "group");
   filters.setAttribute("aria-label", "Filter this day’s bot activity");
@@ -3638,6 +3647,8 @@ function renderHome() {
     content.append(el("p", "Some data is unavailable. Counts show the records we could load.", "notice home-notice"));
   }
   root.replaceChildren(content);
+  const chart = progress.querySelector(".sprint-trend");
+  chart.scrollLeft = chart.scrollWidth;
 }
 
 function homeContactSearch() {

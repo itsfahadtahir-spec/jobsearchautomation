@@ -1270,7 +1270,6 @@ body { background:var(--bg); font-size:16px; letter-spacing:normal; }
 .records, .workspace-section, .filters { padding-inline:0; }
 .home-content, .careers-page, .community-landing, .voice-landing { gap:var(--page-gap); min-width:0; }
 .home-content { padding:0; }
-.home-briefing-row { display:grid; grid-template-columns:minmax(0,7fr) minmax(0,5fr); align-items:stretch; gap:16px; }
 .eyebrow { display:block; font:500 11px/1.5 var(--mono); letter-spacing:.08em; }
 .home-hero, .careers-hero, .portal-page-hero {
   border:1px solid var(--border); border-radius:12px; background:var(--surface); box-shadow:none; padding:var(--card-padding);
@@ -1343,7 +1342,7 @@ body[data-view="people"] .notice { margin-inline:0; }
 .sprint-progress-card .trend-day:is(:focus-visible,:hover) { outline:2px solid var(--highlight); outline-offset:-2px; }
 .sprint-progress-card .trend-bar { width:100%; }
 .trend-readout { display:block; margin-top:8px; font-size:12px; font-variant-numeric:tabular-nums; }
-.sprint-progress-card .trend-day:not(:first-child):not(:nth-child(5n)) small { visibility:hidden; }
+.sprint-progress-card .trend-day:not(:first-child):not(:nth-child(5n)):not([aria-current]) small { visibility:hidden; }
 .sprint-progress-copy { min-width:0; }
 .sprint-trend { max-width:100%; min-width:0; }
 .careers-hero .career-stage-ribbon, .careers-hero .career-metrics { gap:8px; margin:0; }
@@ -1391,7 +1390,6 @@ body[data-view="people"] .notice { margin-inline:0; }
   .home-lanes { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 @media (max-width:900px) {
-  .home-briefing-row { grid-template-columns:minmax(0,1fr); }
   .workspace-links { display:none; }
   .compact-bar { padding-block:4px; }
   .workspace-tools { flex:1 1 auto; }
@@ -1420,10 +1418,6 @@ body[data-view="people"] .notice { margin-inline:0; }
   .home-hero { grid-template-columns:minmax(0,1fr) 70px; gap:8px; align-items:start; }
   .home-hero h2 { font-size:clamp(1.6rem,6.7vw,2rem); }
   .home-hero-copy { display:contents; }
-  .home-briefing-row { display:contents; }
-  .home-briefing-row .sprint-progress-card { order:2; }
-  .home-content > :not(.home-briefing-row) { order:3; }
-  .home-content > .home-section:first-of-type { order:1; }
   .home-activity-filters { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .home-hero :is(.eyebrow,h2,.lede,.detail,.home-day-controls) { grid-column:1 / -1; }
   .home-hero .eyebrow { grid-area:1 / 1; }
