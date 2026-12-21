@@ -2417,6 +2417,10 @@ function rememberView(focus = "") {
   } }, "");
 }
 
+function viewHeading() {
+  return byId("home-view-title") || byId("view-title");
+}
+
 function goTo(target, settings = {}, role = "", trigger = null, person = "", replace = false, email = false) {
   const before = view;
   const changed = target !== view || role !== focusedRole || person !== focusedPerson;
@@ -2442,7 +2446,7 @@ function goTo(target, settings = {}, role = "", trigger = null, person = "", rep
     refreshEmailOutreach();
     refreshScreenshotUploads();
   }
-  byId("view-title").focus({ preventScroll: true });
+  viewHeading().focus({ preventScroll: true });
   byId("workspace").scrollIntoView({ block: "start" });
   if (email) focusContactEmail();
 }
@@ -2474,7 +2478,7 @@ function restoreView() {
   if (view === "people") refreshEmailOutreach();
   const trigger = saved?.focus ? document.querySelector(`[data-nav-anchor="${CSS.escape(saved.focus)}"]`) : null;
   const focusTarget = trigger?.closest("details:not([open])")?.querySelector("summary") || trigger
-    || (saved?.focus?.startsWith("voice-post-") && byId("voice-skipped")) || byId("view-title");
+    || (saved?.focus?.startsWith("voice-post-") && byId("voice-skipped")) || viewHeading();
   focusTarget.focus({ preventScroll: true });
   if (view === "people" && new URLSearchParams(location.hash.split("?")[1]).get("focus") === "email") focusContactEmail();
   else if (Number.isFinite(saved?.scroll)) window.scrollTo(0, saved.scroll);
@@ -3865,7 +3869,10 @@ function renderHome() {
   portrait.className = "home-portrait";
   const heroCopy = el("div", "", "home-hero-copy");
   const goal = day === today ? "Today’s goal: 5 applications and 5 outreach notes." : "Recorded activity for your selected day.";
-  heroCopy.append(el("h2", "Good day, Fahad."), el("p", goal, "lede"));
+  const heading = el("h2", "Good day, Fahad.");
+  heading.id = "home-view-title";
+  heading.tabIndex = -1;
+  heroCopy.append(heading, el("p", goal, "lede"));
   const controls = el("div", "", "home-day-controls");
   const setDay = (value, focus) => {
     if (!value || value < start || value > last) return;
@@ -5261,7 +5268,7 @@ byId("clear-filters").addEventListener("click", () => {
 });
 document.querySelector(".skip").addEventListener("click", (event) => {
   event.preventDefault();
-  byId("view-title").focus({ preventScroll: true });
+  viewHeading().focus({ preventScroll: true });
   byId("workspace").scrollIntoView({ block: "start" });
 });
 for (const id of ["query", "category", "status", "fit"]) {
