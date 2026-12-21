@@ -1447,3 +1447,27 @@ body[data-view="people"] .notice { margin-inline:0; }
 .voice-preview-card img { min-height:100%; }
 .button, .action, .quick-choice, .filter-chip { min-height:44px; }
 }
+
+/* Studio Balance */
+:root {
+  --bg:#f2f4f8; --soft:#f5f7fb; --border:#dfe4ed; --border-strong:#c6cfdf;
+  --highlight:#e3ebf8; --text-muted:#525e73; --accent:#415780; --link:#344b73;
+  --page-gap:30px; --card-padding:24px;
+}
+body { line-height:1.62; letter-spacing:-.012em; }
+.shell { max-width:1248px; }
+.compact-bar { border-bottom-color:var(--border); }
+.workspace-links { background:var(--surface); border:1px solid var(--border); border-radius:999px; gap:4px; padding:3px; }
+.workspace-links .view { border-radius:999px; }
+.workspace-links .view[aria-current] { color:#253d63; }
+.home-hero h2, .careers-hero h3, .portal-page-hero h3 { font-size:clamp(28px,4vw,44px); font-weight:620; }
+.home-section > header h3 { font-size:clamp(26px,3vw,34px); font-weight:620; }
+:is(.home-hero,.careers-hero,.portal-page-hero,.outreach-hero,.home-lane,.careers-company-card,.pipeline-person-card,.community-next-card,.community-path-card,.voice-queue-card) { border-radius:16px; box-shadow:0 2px 4px #1c223308; }
+.home-lane { border-top-width:1px; }
+.home-lane .bot-avatar { outline:2px solid var(--lane-color); outline-offset:2px; }
+.career-metric { border-radius:12px; }
+.button { border-radius:10px; }
+.mobile-nav a[aria-current="page"] { border-radius:999px; color:#253d63; }
+@media (max-width:620px) {
+  :root { --page-gap:26px; --card-padding:18px; }
+}
