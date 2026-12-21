@@ -1335,8 +1335,9 @@ body[data-view="people"] .notice { margin-inline:0; }
 .sprint-progress-card .progress-ring::after { inset:6px; }
 .sprint-progress-card .sprint-progress-copy { gap:8px; }
 .sprint-progress-card .sprint-progress-copy h3 { font-size:22px; }
+.sprint-progress-card .sprint-meter { max-width:none; }
 .sprint-progress-card .sprint-meter span { height:12px; }
-.sprint-progress-card .trend-wrap { grid-column:1 / -1; min-width:0; }
+.sprint-progress-card .trend-wrap { grid-column:1 / -1; min-width:0; max-width:none; }
 .sprint-progress-card .sprint-trend { height:116px; grid-auto-columns:minmax(24px,1fr); gap:2px; overflow-x:auto; }
 .sprint-progress-card .trend-day { grid-template-columns:repeat(3,minmax(0,1fr)); gap:2px; padding:0 2px; min-width:0; border:0; border-radius:4px; background:transparent; cursor:pointer; }
 .sprint-progress-card .trend-day:is(:focus-visible,:hover) { outline:2px solid var(--highlight); outline-offset:-2px; }
