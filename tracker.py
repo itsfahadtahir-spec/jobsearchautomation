@@ -50,7 +50,7 @@ SYNC_FILES = {relative: fields for name, (relative, fields) in FILES.items() if 
 MAX_SYNC_REQUEST = 4 * 1024 * 1024
 ASSETS = {"/": "index.html", **{
     f"/{name}": name for name in (
-        "app.css", "app.js", "community.js", "fahad-portrait.webp", "favicon.ico", "icon.svg", "icon-192.png", "icon-512.png", "manifest.webmanifest",
+        "app.css", "precision.css", "app.js", "community.js", "fahad-portrait.webp", "favicon.ico", "icon.svg", "icon-192.png", "icon-512.png", "manifest.webmanifest",
         "geist.woff2", "geist-mono.woff2", "geist-OFL.txt",
     )
 }, **{f"/{file.name}": file.name for file in (ROOT / "public").glob("company-*.png") if not file.is_symlink()}}
@@ -662,7 +662,12 @@ def application_responses(roles, rows, events):
         order = (received if has_email else minimum, checked)
         if key in latest and order <= latest[key][0]:
             continue
-        latest[key] = (order, {"status": status,
+        stage = audit_text(row.get("stage", "")).strip()
+        stage_data = {"stage": stage} if stage in {"Applied", "Assessment", "Interview", "Offer", "Closed"} else {}
+        stage_at = audit_time({"at": row.get("stage_datetime", "")})
+        if stage_data and stage_at != minimum:
+            stage_data["stage_at"] = row["stage_datetime"]
+        latest[key] = (order, {"status": status, **stage_data,
                                **({"at": row["email_date"], "subject": subject, "excerpt": excerpt,
                                    "sender": audit_text(row.get("email_from", ""))[:200], "gmail_url": gmail_url,
                                    "summary": summary, **response_action(row, status, excerpt, summary)}
@@ -676,7 +681,7 @@ def application_responses(roles, rows, events):
 
 
 def response_statuses(snapshot):
-    visible = {"id", "company", "title", "status", "at", "deadline", "deadline_at"}
+    visible = {"id", "company", "title", "status", "at", "deadline", "deadline_at", "stage", "stage_at"}
     return {"state": snapshot["state"], "checked_at": snapshot["checked_at"], "email_evidence_hidden": True, "roles": [
         {key: value for key, value in role.items() if key in visible} for role in snapshot["roles"]
     ]}
@@ -1174,8 +1179,8 @@ def email_outreach_response(environ, method):
             snapshot = store.read()
             profile = profile_url(data["linkedin_url"])
             company = data["company"].casefold()
-            contact = next((row for row in snapshot["contacts"] if not row["inactive"]
-                            and row["url"] == profile and row["company"].casefold() == company), None)
+            contact = next((row for row in snapshot["contacts"]
+                            if row["url"] == profile and row["company"].casefold() == company), None)
             if not contact:
                 raise ValueError
             if preference:
@@ -1221,8 +1226,8 @@ def email_outreach_response(environ, method):
                 (contact["url"], contact["company"].casefold()): {
                     "linkedin_url": contact["url"], "company": contact["company"], "drafts": []
                 }
-                for contact in snapshot["contacts"] if not contact["inactive"]
-                and (contact["url"], contact["company"].casefold()) in marked
+                for contact in snapshot["contacts"]
+                if (contact["url"], contact["company"].casefold()) in marked
             }
             for role in roles:
                 for draft in role["outreach_drafts"]:
