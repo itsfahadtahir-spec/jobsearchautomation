@@ -33,9 +33,6 @@ const companyIcons = {
   "Radisson Hotel Group": "radisson", "Rohde & Schwarz": "rohde-schwarz",
   "Skybound Wealth Management": "skybound", Spinneys: "spinneys", Stake: "stake",
   "Synergy Project Management": "synergy-pm", Talabat: "talabat", Tamara: "tamara", Wahed: "wahed",
-  TrueForge: "trueforge", "Talent Bridge HR Consultancy": "talent-bridge", Dautom: "dautom",
-  "AI Muhaseb": "ai-muhaseb", Bagason: "bagason", "BEUMER Group": "beumer", "Ajax Systems": "ajax",
-  "Majid Al Futtaim": "majid-al-futtaim", "Alcazar Energy": "alcazar", Sanad: "sanad",
 };
 const receiptCrops = {
   "carma-fpa-lead-owner-receipt.png": [0, 60, 100, 40],
@@ -1668,8 +1665,7 @@ function outreachPersonCard(person, related) {
   const name = el("button", person.name, "role-title-button");
   name.type = "button";
   name.addEventListener("click", () => goTo("people", {}, "", name, person.url));
-  copy.append(el("strong", person.company, "pipeline-company-name"), name,
-    el("p", (person.title || "Contact").split(";")[0], "detail"));
+  copy.append(name, el("p", [(person.title || "Contact").split(";")[0], person.company].filter(Boolean).join(" · "), "detail"));
   identity.append(copy);
   const stateLabel = outreachPipeline.find(([key]) => key === bucket)?.[1] || journey.state;
   const headBadges = el("div", "", "pipeline-card-badges");
@@ -3258,27 +3254,6 @@ function sprintProgress(start, day, dayNumber) {
   return section;
 }
 
-function sprintFocus(day, dayNumber) {
-  const start = new Date(Date.parse(day) - (dayNumber - 1) * 86400000).toISOString().slice(0, 10);
-  const submitted = payload.roles.filter((role) => sourceSubmitted(role)
-    && activityDay(role.submitted_at) >= start && activityDay(role.submitted_at) <= day).length;
-  const focus = el("section", "", "sprint-focus");
-  focus.setAttribute("aria-label", "Application sprint progress");
-  const copy = el("div", "", "sprint-focus-copy");
-  copy.append(el("strong", "Day " + dayNumber + " of 30"),
-    el("span", submitted + " of 150 sprint applications logged", "detail"));
-  const progress = el("progress");
-  progress.max = 150;
-  progress.value = submitted;
-  progress.setAttribute("aria-label", submitted + " of 150 sprint applications logged");
-  progress.textContent = submitted + " of 150";
-  const open = el("button", "View applications", "button");
-  open.type = "button";
-  open.addEventListener("click", () => goTo("applied", defaultViewState.applied, "", open));
-  focus.append(copy, progress, open);
-  return focus;
-}
-
 function proofLinkFor(entry) {
   const url = entry.role?.proof?.[0] || entry.proof || "";
   if (!url) return null;
@@ -3672,7 +3647,6 @@ function nextActionsSection() {
     if (["assessment_invited", "interview_invited", "action_needed"].includes(item.status)) {
       items.push({
         priority: item.stage === "Closed" ? 4 : 1,
-        company: item.company,
         badge: item.stage === "Closed" ? "Closed · response requested" : statusName(item.status),
         title: item.company + " · " + item.title,
         detail: item.stage === "Closed" ? "Application closed in the response log. A separate response needs review. Stage date " + (item.stage_at ? activityTime(item.stage_at) : "not on file") + "."
@@ -3716,7 +3690,7 @@ function nextActionsSection() {
     });
   }
   for (const role of payload.roles.filter((role) => role.owner_action && !isSubmitted(role) && !isRoleClosed(role))) {
-    items.push({ priority: 2, company: role.company, badge: "Decision", title: role.company + " · " + role.title,
+    items.push({ priority: 2, badge: "Decision", title: role.company + " · " + role.title,
       detail: role.owner_action.next_step || role.owner_action.reason, actionLabel: "Review decision",
       onClick: (btn) => goTo("sprint", { ...defaultViewState.sprint }, "", btn) });
   }
@@ -3728,7 +3702,7 @@ function nextActionsSection() {
   if (!items.length) list.append(el("p", payload.stale || historyEvents === null ? "Some records are unavailable. Refresh data before checking your queue." : "All caught up. Your bots’ latest work is below.", "empty"));
   const appendAction = (item, index) => {
     const row = el("article", "", "next-action-row");
-    row.append(item.company ? companyMark(item.company) : el("span", String(index + 1).padStart(2, "0"), "action-rank"));
+    row.append(el("span", String(index + 1).padStart(2, "0"), "action-rank"));
     const copy = el("div", "", "next-action-copy");
     copy.append(el("span", item.badge, "tag" + (item.priority === 1 ? " attention" : "")), el("strong", item.title), el("span", item.detail, "detail"));
     const btn = el("button", item.actionLabel, "button");
@@ -3872,7 +3846,7 @@ function renderHome() {
   const heading = el("h2", "Good day, Fahad.");
   heading.id = "home-view-title";
   heading.tabIndex = -1;
-  heroCopy.append(heading, el("p", goal, "lede"));
+  heroCopy.append(el("p", "YOUR DAY, IN FOCUS", "eyebrow"), heading, el("p", goal, "lede"));
   const controls = el("div", "", "home-day-controls");
   const setDay = (value, focus) => {
     if (!value || value < start || value > last) return;
@@ -3907,7 +3881,7 @@ function renderHome() {
   controls.append(field);
   heroCopy.append(el("p", dayLabel.format(new Date(day + "T00:00:00Z")) + " · UAE time · Sprint day " + dayNumber + " of 30", "detail"));
   hero.append(portrait, heroCopy, controls);
-  content.append(hero, sprintFocus(day, dayNumber));
+  content.append(hero);
   const nextActions = nextActionsSection();
   if (nextActions) content.append(nextActions);
   if (payload.stale || workspaceLoadError || historyEvents === null) {
@@ -4304,21 +4278,8 @@ function voiceLanding(content) {
     button.type = "button";
     button.setAttribute("aria-pressed", String(proposal.id === selected.id));
     const format = proposal.format === "reel" ? "Reel" : proposal.format === "slot" ? "Plan" : proposal.images?.length || proposal.media_url ? "Image post" : "Text post";
-    const thumbnail = proposal.images?.[0]?.url || proposal.poster_url || (proposal.format === "image" ? proposal.media_url : "");
-    if (thumbnail) {
-      const image = el("img", "", "voice-queue-thumb");
-      image.src = thumbnail;
-      image.alt = "";
-      image.loading = "lazy";
-      image.width = 52;
-      image.height = 64;
-      image.addEventListener("error", () => image.remove(), { once: true });
-      button.append(image);
-    }
-    const copy = el("span", "", "voice-queue-copy");
-    copy.append(el("span", format + (proposal.revision ? " · Revision " + proposal.revision : ""), "detail"),
+    button.append(el("span", format + (proposal.revision ? " · Revision " + proposal.revision : ""), "detail"),
       el("strong", proposal.title), el("span", voiceReviewState(proposal, voiceReviews.get(proposal.id)), "detail"));
-    button.append(copy);
     button.addEventListener("click", () => { viewState.voice.selected = proposal.id; rememberView(); render(); });
     queue.append(button);
   }
@@ -4351,20 +4312,14 @@ function communityLanding(content) {
   const night = nights.find((entry) => choices.readiness?.[entry.night] !== "done" && (!entry.date || entry.date >= uaeDay(new Date())));
   const main = el("div", "", "community-overview-grid");
   const feature = el("section", "", "workspace-block community-next-card");
-  feature.append(el("h2", "Next Finance Night", "event-section-title"));
+  feature.append(el("p", "NEXT FINANCE NIGHT", "eyebrow"));
   if (night) {
     const chosen = ideas.find((idea) => idea.id === choices.lineup?.[night.night]);
     const suggested = ideas.find((idea) => idea.id === night.recommended_idea_id);
     const runnerUp = ideas.find((idea) => idea.id === night.runner_up_idea_id);
     const venue = Object.values(plan.venues || {}).flat().find((item) => item.id === choices.venues?.[night.night]);
-    const date = el("time", "", "event-date-tile");
-    if (night.date) {
-      date.dateTime = night.date;
-      const eventDay = new Date(night.date + "T00:00:00Z");
-      date.append(el("span", new Intl.DateTimeFormat("en", { month: "short", timeZone: "UTC" }).format(eventDay)),
-        el("strong", new Intl.DateTimeFormat("en", { day: "numeric", timeZone: "UTC" }).format(eventDay)),
-        el("span", new Intl.DateTimeFormat("en", { weekday: "short", timeZone: "UTC" }).format(eventDay) + " · " + eventDay.getUTCFullYear()));
-    } else date.textContent = "Date not set";
+    const date = el("time", night.date ? dayLabel.format(new Date(night.date + "T00:00:00Z")) : "Date not set", "event-date-tile");
+    if (night.date) date.dateTime = night.date;
     feature.append(date, el("h3", chosen?.title || suggested?.title || "Choose this night’s idea"),
       el("p", chosen ? "Saved lineup choice" : "Suggested option · not yet chosen", "tag"),
       el("p", [night.time || "Time not set", venue ? venue.name : "Venue not picked"].join(" · "), "event-facts"),

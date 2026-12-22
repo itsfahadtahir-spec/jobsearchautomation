@@ -2,25 +2,6 @@
 
 Official website or employer careers page artwork, stored as local PNGs for identification.
 
-## Preview B refinement — verified 21 December 2026
-
-These marks were downloaded from the employer's official site or its branded careers page, not inferred from a company-name search. Artwork is proportionally fitted into a white 192px PNG; company names remain visible and unverified companies retain initials. Assets are served locally, so opening the portal makes no third-party logo requests.
-
-| Company | Local key | Official source page | Artwork |
-| --- | --- | --- | --- |
-| TrueForge | `trueforge` | [Official site](https://trueforge.ae/) | [Brand mark](https://trueforge.ae/_assets/trueforge_bildmarke_bronze.DHYFLMGz.svg) |
-| Talent Bridge HR Consultancy | `talent-bridge` | [Employer careers page](https://www.careers-page.com/talent-bridge-dubai/job/8XY748VR) | [Careers logo](https://manatal-backend-public-assets.s3.amazonaws.com/media/career_portal_logo_direct_upload/597603c5-8d4d-40e1-988f-98d9cdc3b156_Talent%20Bridge%20TBHRC%20logos.png) |
-| Dautom | `dautom` | [Employer careers page](https://www.careers-page.com/dautom/job/L77X664X) | [Careers logo](https://manatal-backend-public-assets.s3.amazonaws.com/media/career_portal_logo_direct_upload/fe062471-15b9-4a91-8020-65c2458b62d5_Dautom%20image.png) |
-| AI Muhaseb | `ai-muhaseb` | [Official site](https://aimuhaseb.com/) | [Site mark](https://aimuhaseb.com/favicon.svg) |
-| Bagason | `bagason` | [Official site](https://www.bagason.com/) | [Header logo](https://www.bagason.com/web/image/website/7/logo/BAGASON%20GROUP?unique=9692406) |
-| BEUMER Group | `beumer` | [Official site](https://www.beumergroup.com/) | [Site mark](https://www.beumergroup.com/app/uploads/fbrfg/apple-touch-icon.png) |
-| Ajax Systems | `ajax` | [Official site](https://www.ajax.systems/) | [Site mark](https://www.ajax.systems/assets/images/favicons/apple-touch-icon.png) |
-| Majid Al Futtaim | `majid-al-futtaim` | [Official site](https://www.majidalfuttaim.com/) | [Header logo](https://www.majidalfuttaim.com/images/default-source/logos/logo.png?sfvrsn=dcbb0c0d_5) |
-| Alcazar Energy | `alcazar` | [Official site](https://www.alcazarenergy.com/) | [Site mark](https://alcazarenergy.com/wp-content/uploads/2022/11/cropped-alcazar-logo-192x192.png) |
-| Sanad | `sanad` | [Official site](https://www.sanad.ae/) | [Site mark](https://www.sanad.ae/wp-content/uploads/2019/09/cropped-sanas-fav1-192x192.png) |
-
-## Existing marks
-
 - [Amazon Jobs](https://www.amazon.jobs/)
 - [Chalhoub Group](https://www.chalhoubgroup.com/)
 - [Damen](https://www.damen.com/)
